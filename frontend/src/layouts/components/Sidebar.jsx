@@ -37,7 +37,7 @@ const NAV_GROUPS = [
     key: "produccion", label: "Producción", icon: <Factory size={18} />,
     items: [
       { id: "produccion", label: "Producción", icon: <Factory size={18} /> },
-      { id: "insumos", label: "Insumos", icon: <Package size={18} /> },
+      { id: "productos", label: "Productos", icon: <Package size={18} /> },
       { id: "empleados", label: "Empleados", icon: <UserCog size={18} /> },
     ]
   },
@@ -45,6 +45,7 @@ const NAV_GROUPS = [
     key: "compras", label: "Compras", icon: <ShoppingCart size={18} />,
     items: [
       { id: "compras", label: "Compras", icon: <ShoppingCart size={18} /> },
+      { id: "insumos", label: "Insumos", icon: <Package size={18} /> },
       { id: "proveedores", label: "Proveedores", icon: <Truck size={18} /> },
     ]
   },
@@ -93,21 +94,21 @@ export function Sidebar({ activePage, onNavigate, collapsed, onToggle }) {
   };
 
   const handleGroupClick = (group) => {
-  const hasSubmenu =
-    group.items.length > 1 ||
-    ["usuarios", "configuracion"].includes(group.key);
+    const hasSubmenu =
+      group.items.length > 1 ||
+      ["usuarios", "configuracion"].includes(group.key);
 
-  if (!hasSubmenu) {
-    onNavigate(group.items[0].id);
-    return;
-  }
+    if (!hasSubmenu) {
+      onNavigate(group.items[0].id);
+      return;
+    }
 
-  if (collapsed) {
-    onNavigate(group.items[0].id);
-  } else {
-    toggleGroup(group.key);
-  }
-};
+    if (collapsed) {
+      onNavigate(group.items[0].id);
+    } else {
+      toggleGroup(group.key);
+    }
+  };
 
   const drawerWidth = collapsed ? 64 : 232;
 
