@@ -25,11 +25,11 @@ function Campo({ etiqueta, helperText, error, children }) {
   )
 }
 
-export default function CamposCategoria({ valores, onCambio, errorUrl, onTocarUrl }) {
+export default function CamposCategoria({ valores, onCambio, errorUrl, errorDuplicado, onTocarUrl }) {
   const theme = useTheme()
   return (
     <Stack spacing={3}>
-      <Campo etiqueta="NOMBRE">
+      <Campo etiqueta="NOMBRE" error={errorDuplicado ? 'Ya existe una categoría con ese nombre' : undefined}>
         <Input
           placeholder="ej. Repostería"
           value={valores.nombre}
