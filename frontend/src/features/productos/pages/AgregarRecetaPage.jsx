@@ -213,7 +213,7 @@ export default function AgregarRecetaPage() {
               onAgregarInsumo={handleAgregarInsumo}
               onEditInsumo={handleEditarInsumo}
               onDeleteInsumo={handleEliminarInsumo}
-              codigoProducto={codigo}
+              productoId={productoId}
             />
           </CardContent>
         </Card>

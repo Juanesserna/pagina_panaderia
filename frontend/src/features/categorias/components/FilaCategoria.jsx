@@ -1,4 +1,4 @@
-import { Box, TableCell, TableRow, Typography } from '@mui/material'
+import { Box, TableCell, TableRow, Typography, useTheme } from '@mui/material'
 import { alpha } from '@mui/material/styles'
 import EstadoCategoria from './EstadoCategoria'
 import TipoBadge from './TipoBadge'
@@ -6,6 +6,7 @@ import AccionesCategoria from './AccionesCategoria'
 import { CELL_SX } from './comunes/tablaEstilos'
 
 export default function FilaCategoria({ categoria, index, onCambiarEstado, onEditar, onEliminar }) {
+  const theme = useTheme()
   return (
     <TableRow
       sx={{
@@ -30,7 +31,7 @@ export default function FilaCategoria({ categoria, index, onCambiarEstado, onEdi
             />
           ) : (
             <Box sx={{ width: '100%', height: '100%', backgroundColor: categoria.color, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <Typography variant="caption" sx={{ color: '#FFFFFF', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+              <Typography variant="caption" sx={{ color: theme.palette.common.white, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                 {categoria.nombre.charAt(0)}
               </Typography>
             </Box>

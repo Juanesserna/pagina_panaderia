@@ -55,8 +55,8 @@ export default function CamposProducto({
     handleChange('esVendible')({ target: { value: nuevoTipo === 'TERMINADO' } })
   }
 
-  const handleVendible = (_e, checked) => {
-    handleChange('esVendible')({ target: { value: checked } })
+  const handleVendible = (e) => {
+    handleChange('esVendible')(e)
   }
 
   return (
@@ -112,19 +112,21 @@ export default function CamposProducto({
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 3 }}>
         <Box>
           <FieldLabel required={false}>VENDIBLE</FieldLabel>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-            <Switch
-              checked={esVendible}
-              onChange={handleVendible}
-              disabled={!esIntermedio}
-              color="primary"
-              inputProps={{ 'aria-label': 'Producto vendible' }}
-            />
-            <Typography variant="subtitle1" sx={{ color: theme.palette.text.primary }}>
-              {esVendible ? 'Sí' : 'No'}
-            </Typography>
-          </Box>
-          <Typography variant="caption" sx={{ color: theme.palette.text.secondary, display: 'block' }}>
+          <TextField
+            select
+            fullWidth
+            size="small"
+            variant="outlined"
+            value={esVendible}
+            onChange={handleVendible}
+            onBlur={() => tocar('esVendible')}
+            disabled={!esIntermedio}
+            sx={inputSx(theme)}
+          >
+            <MenuItem value={true}>Sí</MenuItem>
+            <MenuItem value={false}>No</MenuItem>
+          </TextField>
+          <Typography variant="caption" sx={{ color: theme.palette.text.secondary, mt: 0.5, display: 'block' }}>
             {esIntermedio
               ? 'Si no es vendible, solo se usa como componente de recetas.'
               : 'Un producto Terminado siempre es vendible.'}

@@ -2,14 +2,15 @@ import { useState } from 'react'
 import {
   Box,
   IconButton,
+  MenuItem,
   TableCell,
   TableRow,
   TextField,
-  Typography,
   useTheme,
 } from '@mui/material'
 import { IconCheck, IconX } from '@tabler/icons-react'
 import { CELL_SX } from '../comunes/tablaEstilos'
+import { inputSx } from '../formulario/estilos'
 import SelectorReceta from './SelectorReceta'
 
 // MUI puede entregar el elemento hijo en vez del valor: toma el valor real
@@ -24,6 +25,7 @@ export default function EditableRow({
   onConfirm,
   onCancel,
   insumosCatalogo,
+  productosCatalogo,
   unidadesMedida,
   loading,
   showActions,
@@ -34,10 +36,21 @@ export default function EditableRow({
   // La cantidad solo muestra error después de salir del campo
   const [cantidadTocada, setCantidadTocada] = useState(false)
 
+  // Según el origen, el catálogo es de insumos o de productos intermedios
+  const catalogo = fila.origen === 'PRODUCTO' ? productosCatalogo : insumosCatalogo
+
+  // Al cambiar el origen limpia la selección para evitar referencias inválidas
+  const handleOrigenChange = (e) => {
+    const origen = e.target.value
+    onChange('origen', origen)
+    onChange('insumoId', '')
+    onChange('insumoNombre', '')
+  }
+
   // Al elegir un insumo guarda su id y nombre, y autocompleta su unidad por defecto (editable)
   const handleInsumoChange = (event, value) => {
     const insumoId = String(valorSeleccionado(value))
-    const insumoSeleccionado = insumosCatalogo.find((i) => String(i.id) === insumoId)
+    const insumoSeleccionado = catalogo.find((i) => String(i.id) === insumoId)
     if (!insumoSeleccionado) {
       onChange('insumoId', '')
       onChange('insumoNombre', '')
@@ -75,16 +88,18 @@ export default function EditableRow({
   }
 
   const cantidadValida = Number(fila.cantidad) > 0
-  const esDuplicado = insumosUsados.includes(String(fila.insumoId))
+  // Clave del componente de esta fila: origen + id (INSUMO-15 y PRODUCTO-15 son distintos)
+  const claveFila = `${fila.origen ?? 'INSUMO'}:${fila.insumoId}`
+  const esDuplicado = insumosUsados.includes(claveFila)
   // La fila es válida si hay insumo (no repetido), unidad y una cantidad mayor que cero
   const isValid =
     Boolean(fila.insumoId) && Boolean(fila.unidadId) && cantidadValida && !esDuplicado
   const mostrarErrorCantidad = Boolean(fila.unidadId) && cantidadTocada && !cantidadValida
 
-  const opcionesInsumo = insumosCatalogo.map((i) => ({
+  const opcionesInsumo = catalogo.map((i) => ({
     value: String(i.id),
     etiqueta: i.nombre,
-    disabled: insumosUsados.includes(String(i.id)),
+    disabled: insumosUsados.includes(`${fila.origen ?? 'INSUMO'}:${i.id}`),
   }))
   // Si el insumo de la fila ya no está activo, se muestra igual para no dejar el selector vacío
   if (
@@ -106,11 +121,21 @@ export default function EditableRow({
 
   return (
     <TableRow sx={{ backgroundColor: theme.palette.background.paper }}>
-      {/* Id (o NUEVO si es fila nueva sin id) */}
+      {/* Origen del componente (insumo o producto intermedio) */}
       <TableCell sx={CELL_SX}>
-        <Typography variant="subtitle1" component="p" sx={{ color: theme.palette.text.primary }}>
-          {isNew ? (fila.idTemp || 'NUEVO') : fila.id}
-        </Typography>
+        <TextField
+          select
+          fullWidth
+          size="small"
+          variant="outlined"
+          value={fila.origen || 'INSUMO'}
+          onChange={handleOrigenChange}
+          disabled={loading}
+          sx={inputSx(theme)}
+        >
+          <MenuItem value="INSUMO">Insumo</MenuItem>
+          <MenuItem value="PRODUCTO">Producto Intermedio</MenuItem>
+        </TextField>
       </TableCell>
       {/* Selector de insumo (los ya usados salen deshabilitados) */}
       <TableCell sx={CELL_SX}>
