@@ -4,6 +4,8 @@ import { useState, useEffect } from 'react'
 import { fetchInsumos, getUnidadesMedida } from '@features/insumos'
 // Importa la API de productos para cargar el catálogo de productos intermedios
 import { productosApi } from '../../api/productosApi'
+// Importa la clave única de un componente (origen + id) para detectar duplicados
+import { claveComponente } from './recetaUtils'
 
 // Un insumo está activo si su estado es true (datos de ejemplo) o 'Activo' (formularios)
 const estaActivo = (insumo) => insumo.estado === true || insumo.estado === 'Activo'
@@ -11,6 +13,7 @@ const estaActivo = (insumo) => insumo.estado === true || insumo.estado === 'Acti
 // Fila vacía para agregar un insumo nuevo
 const filaVacia = () => ({
   idTemp: null,
+  origen: 'INSUMO',
   insumoId: '',
   insumoNombre: '',
   cantidad: '',
@@ -20,7 +23,7 @@ const filaVacia = () => ({
 
 // Hook con toda la lógica de la tabla de receta: estados, catálogos y handlers.
 // "insumos" son los insumos que ya tiene la receta (para evitar repetidos).
-export default function useRecetaTabla({ insumos = [], onAgregarInsumo, onEditInsumo }) {
+export default function useRecetaTabla({ insumos = [], onAgregarInsumo, onEditInsumo, productoId }) {
   // Indica si se está mostrando la fila para agregar un insumo nuevo
   const [agregandoFila, setAgregandoFila] = useState(false)
   // Guarda el id del insumo que se está editando (null si ninguno)
@@ -61,10 +64,16 @@ export default function useRecetaTabla({ insumos = [], onAgregarInsumo, onEditIn
     cargarCatalogos()
   }, [])
 
-  // Ids de insumos que ya están en la receta (solo INSUMO, sin contar la fila que se está editando)
+  // Claves (origen + id) de los componentes que ya están en la receta
+  // (sin contar la fila que se está editando). Permite INSUMO-15 y PRODUCTO-15 a la vez.
   const insumosUsados = insumos
-    .filter((i) => i.id !== editandoFilaId && (i.origen ?? 'INSUMO') === 'INSUMO')
-    .map((i) => String(i.idComponente ?? i.idInsumo))
+    .filter((i) => i.id !== editandoFilaId)
+    .map((i) => claveComponente(i))
+
+  // Excluye el producto actual del catálogo de intermedios para evitar autoreferencia
+  const productosCatalogoFiltrado = productosCatalogo.filter(
+    (p) => String(p.id) !== String(productoId)
+  )
 
   // Se ejecuta al pulsar "Agregar insumo": prepara una fila nueva vacía
   const handleAgregarClick = () => {
@@ -82,6 +91,7 @@ export default function useRecetaTabla({ insumos = [], onAgregarInsumo, onEditIn
     setFilaEditando({
       id: insumo.id,
       idTemp: insumo.id,
+      origen: insumo.origen ?? 'INSUMO',
       insumoId: insumo.idComponente ?? insumo.idInsumo,
       insumoNombre: insumo.nombre ?? insumo.insumo,
       cantidad: insumo.cantidad,
@@ -108,14 +118,19 @@ export default function useRecetaTabla({ insumos = [], onAgregarInsumo, onEditIn
     if (!fila.insumoId || !fila.unidadId || Number(fila.cantidad) <= 0) {
       return
     }
-    // No permite repetir un insumo que ya está en la receta
-    if (insumosUsados.includes(String(fila.insumoId))) {
+    // No permite repetir un componente (mismo origen + id) que ya está en la receta
+    if (insumosUsados.includes(`${fila.origen ?? 'INSUMO'}:${fila.insumoId}`)) {
+      return
+    }
+    // No permite que el producto se agregue a sí mismo (autoreferencia)
+    if ((fila.origen ?? 'INSUMO') === 'PRODUCTO' && String(fila.insumoId) === String(productoId)) {
       return
     }
 
     if (editandoFilaId !== null) {
       // Modo edición: arma los datos actualizados y avisa al padre
       const datosActualizados = {
+        origen: fila.origen ?? 'INSUMO',
         idComponente: fila.insumoId,
         nombre: fila.insumoNombre,
         cantidad: Number(fila.cantidad),
@@ -130,7 +145,7 @@ export default function useRecetaTabla({ insumos = [], onAgregarInsumo, onEditIn
       // Modo agregar: arma el insumo nuevo
       const filaFinal = {
         id: fila.idTemp,
-        origen: 'INSUMO',
+        origen: fila.origen ?? 'INSUMO',
         idComponente: fila.insumoId,
         nombre: fila.insumoNombre,
         cantidad: Number(fila.cantidad),
@@ -160,7 +175,7 @@ export default function useRecetaTabla({ insumos = [], onAgregarInsumo, onEditIn
     nuevaFila,
     filaEditando,
     insumosCatalogo,
-    productosCatalogo,
+    productosCatalogo: productosCatalogoFiltrado,
     unidadesMedida,
     insumosUsados,
     loading,

@@ -170,7 +170,7 @@ export default function EditarProductoModal({
                 onAgregarInsumo={handleAgregarInsumo}
                 onEditInsumo={handleEditarInsumo}
                 onDeleteInsumo={handleEliminarInsumo}
-                codigoProducto={producto?.codigo}
+                productoId={producto?.id}
               />
             </CardContent>
           </Card>
