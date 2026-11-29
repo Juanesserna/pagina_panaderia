@@ -1,12 +1,8 @@
 import { Box, Stack, Typography, useTheme } from '@mui/material'
 import { IconPhoto } from '@tabler/icons-react'
 import { Input, Select } from '@shared/ui'
-import { TIPOS_CATEGORIA, ESTADOS_CATEGORIA } from '../comunes/opcionesCategoria'
+import { OPCIONES_TIPO, OPCIONES_ESTADO } from '../comunes/opcionesCategoria'
 import { imagePreviewSx } from './estilos'
-
-const aOpciones = (lista) => lista.map((valor) => ({ value: valor, label: valor }))
-const OPCIONES_TIPO = aOpciones(TIPOS_CATEGORIA)
-const OPCIONES_ESTADO = aOpciones(ESTADOS_CATEGORIA)
 
 function Campo({ etiqueta, helperText, error, children }) {
   const theme = useTheme()

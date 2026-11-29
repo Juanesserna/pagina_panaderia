@@ -4,16 +4,11 @@ import { IconPlus, IconFilter } from '@tabler/icons-react'
 import { Button, SearchInput } from '@shared/ui'
 import CampoFiltro from './filtros/CampoFiltro'
 import {
-  TIPOS_CATEGORIA,
-  ESTADOS_CATEGORIA,
+  OPCIONES_TIPO_FILTRO,
+  OPCIONES_ESTADO_FILTRO,
   FILTRO_TODOS_TIPOS,
   FILTRO_TODAS_ESTADOS,
 } from './comunes/opcionesCategoria'
-
-const aOpciones = (lista) => lista.map((valor) => ({ value: valor, label: valor }))
-
-const OPCIONES_TIPO = [{ value: FILTRO_TODOS_TIPOS, label: FILTRO_TODOS_TIPOS }, ...aOpciones(TIPOS_CATEGORIA)]
-const OPCIONES_ESTADO = [{ value: FILTRO_TODAS_ESTADOS, label: FILTRO_TODAS_ESTADOS }, ...aOpciones(ESTADOS_CATEGORIA)]
 
 export default function CatalogoCategorias({
   onBuscar,
@@ -82,14 +77,14 @@ export default function CatalogoCategorias({
         >
           <CampoFiltro
             etiqueta="Tipo"
-            opciones={OPCIONES_TIPO}
+            opciones={OPCIONES_TIPO_FILTRO}
             value={filtros?.tipo ?? FILTRO_TODOS_TIPOS}
             onChange={cambiarFiltro('tipo')}
             minWidth={220}
           />
           <CampoFiltro
             etiqueta="Estado"
-            opciones={OPCIONES_ESTADO}
+            opciones={OPCIONES_ESTADO_FILTRO}
             value={filtros?.estado ?? FILTRO_TODAS_ESTADOS}
             onChange={cambiarFiltro('estado')}
             minWidth={200}

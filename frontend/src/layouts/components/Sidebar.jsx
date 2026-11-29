@@ -6,12 +6,19 @@ import {
 import { useTheme } from "@mui/material/styles";
 import {
   LayoutDashboard, TrendingUp, Factory, ShoppingCart, Truck,
-  Package, Layers, Users, UserRound, UserCog, Tag, Shield,
+  Package, Users, UserRound, UserCog, Shield,
   Settings, ClipboardList, ChevronLeft, ChevronRight, ChevronDown,
 } from "lucide-react";
 import { useColorMode } from "@app/providers/ThemeProvider";
+import { getModuleIcon } from "@shared/utils/moduleIcons";
 import logoOscuro from "@assets/img/logo_oscuro.webp";
 import logoClaro from "@assets/img/logo_claro.webp";
+
+// Devuelve el ícono registrado en moduleIcons para un módulo dado
+const iconoModulo = (nombre) => {
+  const Icon = getModuleIcon(nombre);
+  return <Icon size={18} />;
+};
 
 const NAV_GROUPS = [
   {
@@ -42,9 +49,10 @@ const NAV_GROUPS = [
     ]
   },
   {
-    key: "categorias", label: "Categorías", icon: <Layers size={18} />,
+    key: "catalogo", label: "Catálogo", icon: iconoModulo("Catálogo"),
     items: [
-      { id: "categorias", label: "Categorías", icon: <Tag size={18} /> },
+      { id: "productos", label: "Productos", icon: iconoModulo("Productos") },
+      { id: "categorias", label: "Categorías", icon: iconoModulo("Categorías") },
     ]
   },
   {

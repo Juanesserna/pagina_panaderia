@@ -30,7 +30,7 @@ export default function RecetaTabla({
   onDeleteInsumo,
   mostrarEncabezado = true,
   showActions = true,
-  codigoProducto,
+  productoId,
 }) {
   const theme = useTheme()
   // Toda la lógica (estados, catálogos y handlers) vive en el hook
@@ -40,6 +40,7 @@ export default function RecetaTabla({
     nuevaFila,
     filaEditando,
     insumosCatalogo,
+    productosCatalogo,
     unidadesMedida,
     insumosUsados,
     loading,
@@ -48,7 +49,7 @@ export default function RecetaTabla({
     handleChange,
     handleConfirmar,
     handleCancelar,
-  } = useRecetaTabla({ insumos, onAgregarInsumo, onEditInsumo, codigoProducto })
+  } = useRecetaTabla({ insumos, onAgregarInsumo, onEditInsumo, productoId })
 
   // Props comunes de la fila editable (sea nueva o de edición)
   const propsFilaEditable = {
@@ -56,6 +57,7 @@ export default function RecetaTabla({
     onConfirm: handleConfirmar,
     onCancel: handleCancelar,
     insumosCatalogo,
+    productosCatalogo,
     unidadesMedida,
     insumosUsados,
     loading,
