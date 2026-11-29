@@ -4,7 +4,7 @@ import FormularioCategoria from './formulario/FormularioCategoria'
 
 export default function NuevaCategoriaModal({ open, onClose, onSubmit }) {
   const { valores, cambiar, reiniciar, validar, tocarUrl } = useFormularioCategoria()
-  const { esValido, errorUrl } = validar()
+  const { esValido, errorUrl, errorDuplicado } = validar()
 
   const handleSubmit = (e) => {
     e.preventDefault()
@@ -33,6 +33,7 @@ export default function NuevaCategoriaModal({ open, onClose, onSubmit }) {
         textoGuardar="Crear categoría"
         esValido={esValido}
         errorUrl={errorUrl}
+        errorDuplicado={errorDuplicado}
         onTocarUrl={tocarUrl}
       />
     </Modal>
