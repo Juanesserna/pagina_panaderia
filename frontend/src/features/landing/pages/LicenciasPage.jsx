@@ -25,6 +25,10 @@ import {
   IconServer,
   IconDatabase,
   IconBrowser,
+  IconTypography,
+  IconPhoto,
+  IconDeviceMobile,
+  IconCloud,
 } from '@tabler/icons-react'
 import { fonts } from '@app/theme/colors'
 import { ROUTES } from '@app/router/routes'
@@ -37,7 +41,7 @@ const LICENCIAS_DATA = [
     categoria: 'Propietaria',
     licencia: 'Propietaria / Privada',
     ambito: 'Plataforma',
-    descripcion: 'Código fuente, reglas de negocio, diseño de interfaces y componentes propios desarrollados para la panadería Al Horno.',
+    descripcion: 'Código fuente, reglas de negocio, diseño de interfaces y componentes propios desarrollados in-house para la panadería Al Horno (SENA).',
     permisos: 'Todos los derechos reservados. Uso exclusivo institucional y comercial del proyecto.',
   },
   // RUNTIME & DATABASE
@@ -161,12 +165,12 @@ const LICENCIAS_DATA = [
     permisos: 'Permisiva: uso comercial, modificación y distribución.',
   },
   {
-    nombre: 'Material UI (MUI v9)',
-    tipo: 'Sistema de Componentes de Diseño',
+    nombre: 'Material UI & MUI Icons (v9)',
+    tipo: 'Sistema de Componentes e Iconografía',
     categoria: 'MIT',
     licencia: 'MIT License',
     ambito: 'Frontend',
-    descripcion: 'Componentes de interfaz accesibles, botones, modales, tablas y sistema de temas.',
+    descripcion: 'Componentes de interfaz accesibles (@mui/material), iconos (@mui/icons-material), modales, tablas y sistema de temas.',
     permisos: 'Permisiva: uso comercial, modificación y distribución.',
   },
   {
@@ -223,9 +227,38 @@ const LICENCIAS_DATA = [
     descripcion: 'Creación e impresión en el navegador de comprobantes de venta y tickets de pedidos.',
     permisos: 'Permisiva: uso comercial, modificación y distribución.',
   },
-  // BUILD TOOLS
+  // APLICACIÓN MÓVIL
   {
-    nombre: 'Vite',
+    nombre: 'Flutter & Dart',
+    tipo: 'Framework Multiplataforma Móvil',
+    categoria: 'BSD',
+    licencia: 'BSD-3-Clause',
+    ambito: 'Móvil',
+    descripcion: 'Desarrollo de la aplicación móvil de Al Horno para consulta y gestión de producción en Android e iOS.',
+    permisos: 'Permisiva: uso comercial, modificación y distribución conservando avisos.',
+  },
+  // TIPOGRAFÍA Y RECURSOS VISUALES
+  {
+    nombre: 'Inter & Cormorant Garamond',
+    tipo: 'Tipografías Web (Google Fonts)',
+    categoria: 'OFL 1.1',
+    licencia: 'SIL OFL 1.1',
+    ambito: 'Tipografía',
+    descripcion: 'Familias tipográficas cargadas en la interfaz: Inter para lectura y UI, y Cormorant Garamond para títulos editoriales.',
+    permisos: 'Uso, incrustación y distribución libre, incluso comercial; no vender las fuentes por separado.',
+  },
+  {
+    nombre: 'Unsplash',
+    tipo: 'Fotografías de Productos y Catálogo',
+    categoria: 'Unsplash',
+    licencia: 'Unsplash License',
+    ambito: 'Medios',
+    descripcion: 'Banco fotográfico empleado para las imágenes de panadería, repostería y secciones visuales de la plataforma.',
+    permisos: 'Uso gratuito con fines comerciales y no comerciales, sin atribución obligatoria.',
+  },
+  // BUILD TOOLS & INFRAESTRUCTURA
+  {
+    nombre: 'Vite & @vitejs/plugin-react',
     tipo: 'Empaquetador y Servidor de Desarrollo',
     categoria: 'MIT',
     licencia: 'MIT License',
@@ -239,7 +272,7 @@ const LICENCIAS_DATA = [
     categoria: 'MIT',
     licencia: 'MIT License',
     ambito: 'Herramientas',
-    descripcion: 'Control estricto de calidad de código, estándares sintácticos y buenas prácticas.',
+    descripcion: 'Control estricto de calidad de código, plugins de React (hooks/refresh), estándares sintácticos y formato.',
     permisos: 'Permisiva: uso comercial, modificación y distribución.',
   },
   {
@@ -251,9 +284,47 @@ const LICENCIAS_DATA = [
     descripcion: 'Ejecución automatizada de pruebas sobre endpoints y middlewares del servidor.',
     permisos: 'Permisiva: uso comercial, modificación y distribución.',
   },
+  {
+    nombre: 'Render',
+    tipo: 'Plataforma de Despliegue Cloud',
+    categoria: 'Comercial / Otros',
+    licencia: 'Términos de Uso',
+    ambito: 'Cloud',
+    descripcion: 'Servicio en la nube para el despliegue de servicios web backend y base de datos PostgreSQL.',
+    permisos: 'Uso sujeto al plan contratado (gratuito o de pago) y términos de servicio de Render.',
+  },
+  {
+    nombre: 'Git & GitHub',
+    tipo: 'Control de Versiones y Repositorio',
+    categoria: 'Comercial / Otros',
+    licencia: 'GPL v2 / Términos de Uso',
+    ambito: 'Herramientas',
+    descripcion: 'Git (GPL v2) para control de versiones distribuido y GitHub (servicio comercial en la nube) para alojamiento del código.',
+    permisos: 'Git es software libre (GPL v2 no afecta el código del proyecto); GitHub se rige por sus términos de uso.',
+  },
+  {
+    nombre: 'Visual Studio Code',
+    tipo: 'Editor de Código Fuente',
+    categoria: 'Comercial / Otros',
+    licencia: 'Microsoft / MIT',
+    ambito: 'Herramientas',
+    descripcion: 'Entorno de desarrollo empleado por el equipo. Distribución binaria bajo licencia de Microsoft y código fuente bajo MIT.',
+    permisos: 'Uso gratuito para desarrollo comercial y académico bajo términos de licencia de Microsoft.',
+  },
 ]
 
-const CATEGORIAS_FILTRO = ['Todas', 'MIT', 'BSD', 'Apache-2.0', 'ISC', 'PostgreSQL', 'Propietaria']
+const CATEGORIAS_FILTRO = [
+  'Todas',
+  'MIT',
+  'BSD',
+  'Apache-2.0',
+  'ISC',
+  'PostgreSQL',
+  'OFL 1.1',
+  'Unsplash',
+  'Comercial / Otros',
+  'Propietaria',
+]
 
 const colorLicencia = (cat) => {
   switch (cat) {
@@ -267,6 +338,12 @@ const colorLicencia = (cat) => {
       return { bg: 'rgba(156, 39, 176, 0.12)', color: '#9c27b0', border: 'rgba(156, 39, 176, 0.3)' }
     case 'PostgreSQL':
       return { bg: 'rgba(51, 103, 145, 0.15)', color: '#336791', border: 'rgba(51, 103, 145, 0.4)' }
+    case 'OFL 1.1':
+      return { bg: 'rgba(0, 121, 107, 0.12)', color: '#00796b', border: 'rgba(0, 121, 107, 0.32)' }
+    case 'Unsplash':
+      return { bg: 'rgba(94, 53, 177, 0.12)', color: '#5e35b1', border: 'rgba(94, 53, 177, 0.32)' }
+    case 'Comercial / Otros':
+      return { bg: 'rgba(121, 85, 72, 0.14)', color: '#795548', border: 'rgba(121, 85, 72, 0.35)' }
     default:
       return { bg: 'rgba(192, 133, 82, 0.15)', color: '#C08552', border: 'rgba(192, 133, 82, 0.35)' }
   }
@@ -280,6 +357,14 @@ const iconoAmbito = (ambito) => {
       return <IconDatabase size={14} />
     case 'Frontend':
       return <IconBrowser size={14} />
+    case 'Móvil':
+      return <IconDeviceMobile size={14} />
+    case 'Tipografía':
+      return <IconTypography size={14} />
+    case 'Medios':
+      return <IconPhoto size={14} />
+    case 'Cloud':
+      return <IconCloud size={14} />
     case 'Runtime':
     case 'Herramientas':
       return <IconCode size={14} />
@@ -302,7 +387,8 @@ export default function LicenciasPage() {
         item.nombre.toLowerCase().includes(q) ||
         item.tipo.toLowerCase().includes(q) ||
         item.licencia.toLowerCase().includes(q) ||
-        item.ambito.toLowerCase().includes(q)
+        item.ambito.toLowerCase().includes(q) ||
+        item.descripcion.toLowerCase().includes(q)
       return coincideCat && coincideTexto
     })
   }, [categoriaSeleccionada, busqueda])
@@ -435,10 +521,10 @@ export default function LicenciasPage() {
                 </Typography>
               </Stack>
               <Typography sx={{ fontFamily: fonts.serif, fontSize: 28, fontWeight: 500, color: textTitle }}>
-                0 Licencias GPL
+                0 GPL en Prod
               </Typography>
               <Typography sx={{ fontFamily: fonts.sans, fontSize: 12, color: textMuted, mt: 0.5 }}>
-                El código del negocio se preserva seguro y privado
+                Sin copyleft en dependencias; código del negocio privado
               </Typography>
             </Box>
           </Grid>
@@ -461,10 +547,10 @@ export default function LicenciasPage() {
                 </Typography>
               </Stack>
               <Typography sx={{ fontFamily: fonts.serif, fontSize: 28, fontWeight: 500, color: textTitle }}>
-                24+ Módulos
+                {LICENCIAS_DATA.length} Recursos
               </Typography>
               <Typography sx={{ fontFamily: fonts.sans, fontSize: 12, color: textMuted, mt: 0.5 }}>
-                Auditados exhaustivamente en frontend y backend
+                Web, móvil, fuentes, medios e infraestructura auditados
               </Typography>
             </Box>
           </Grid>
@@ -487,10 +573,10 @@ export default function LicenciasPage() {
                 </Typography>
               </Stack>
               <Typography sx={{ fontFamily: fonts.serif, fontSize: 28, fontWeight: 500, color: textTitle }}>
-                6 Licencias
+                10 Modelos
               </Typography>
               <Typography sx={{ fontFamily: fonts.sans, fontSize: 12, color: textMuted, mt: 0.5 }}>
-                MIT, BSD-3, BSD-2, Apache 2.0, ISC y PostgreSQL
+                MIT, BSD, Apache 2.0, ISC, PostgreSQL, OFL 1.1, Unsplash y más
               </Typography>
             </Box>
           </Grid>
@@ -783,6 +869,50 @@ export default function LicenciasPage() {
                 </Typography>
                 <Typography sx={{ fontFamily: fonts.sans, fontSize: 12.5, color: textMuted, lineHeight: 1.6 }}>
                   Licencia libre similar a BSD y MIT creada por el PostgreSQL Global Development Group. Permite la integración y uso comercial del motor y sus conectores en soluciones propietarias y empresariales.
+                </Typography>
+              </Box>
+            </Grid>
+
+            <Grid item xs={12} md={6}>
+              <Box sx={{ p: 2, borderRadius: 2, bgcolor: isDark ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.02)' }}>
+                <Typography sx={{ fontFamily: fonts.sans, fontSize: 14, fontWeight: 700, color: '#9c27b0', mb: 0.5 }}>
+                  Licencia ISC
+                </Typography>
+                <Typography sx={{ fontFamily: fonts.sans, fontSize: 12.5, color: textMuted, lineHeight: 1.6 }}>
+                  Licencia permisiva funcionalmente equivalente a MIT, redactada de forma más concisa. Permite usar, copiar, modificar y distribuir con fines comerciales conservando el aviso de copyright y permiso.
+                </Typography>
+              </Box>
+            </Grid>
+
+            <Grid item xs={12} md={6}>
+              <Box sx={{ p: 2, borderRadius: 2, bgcolor: isDark ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.02)' }}>
+                <Typography sx={{ fontFamily: fonts.sans, fontSize: 14, fontWeight: 700, color: '#00796b', mb: 0.5 }}>
+                  SIL Open Font License 1.1 (OFL)
+                </Typography>
+                <Typography sx={{ fontFamily: fonts.sans, fontSize: 12.5, color: textMuted, lineHeight: 1.6 }}>
+                  Licencia libre diseñada para tipografías (Inter y Cormorant Garamond). Permite usar, incrustar y distribuir las fuentes en proyectos comerciales, con la única restricción de no vender las fuentes por separado.
+                </Typography>
+              </Box>
+            </Grid>
+
+            <Grid item xs={12} md={6}>
+              <Box sx={{ p: 2, borderRadius: 2, bgcolor: isDark ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.02)' }}>
+                <Typography sx={{ fontFamily: fonts.sans, fontSize: 14, fontWeight: 700, color: '#5e35b1', mb: 0.5 }}>
+                  Unsplash License
+                </Typography>
+                <Typography sx={{ fontFamily: fonts.sans, fontSize: 12.5, color: textMuted, lineHeight: 1.6 }}>
+                  Permite descargar, copiar, modificar y utilizar fotografías de forma gratuita, incluyendo usos comerciales en catálogos y sitios web, sin requerir atribución obligatoria.
+                </Typography>
+              </Box>
+            </Grid>
+
+            <Grid item xs={12} md={6}>
+              <Box sx={{ p: 2, borderRadius: 2, bgcolor: isDark ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.02)' }}>
+                <Typography sx={{ fontFamily: fonts.sans, fontSize: 14, fontWeight: 700, color: '#C08552', mb: 0.5 }}>
+                  Propietaria, Servicios Comerciales & Herramientas (GPL v2)
+                </Typography>
+                <Typography sx={{ fontFamily: fonts.sans, fontSize: 12.5, color: textMuted, lineHeight: 1.6 }}>
+                  El software ALHORNO es propietario (desarrollo in-house). Servicios como Render y GitHub se rigen por sus términos de uso comerciales, mientras que herramientas de desarrollo como Git (GPL v2) no imponen copyleft sobre el código de la aplicación.
                 </Typography>
               </Box>
             </Grid>
