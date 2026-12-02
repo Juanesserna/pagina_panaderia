@@ -52,12 +52,16 @@ CREATE TABLE tb_usuarios (
 
 -- ---------------------------------------------------------------------
 -- 2. Personas (el id es el número de documento)
+--    Tipos: CC = cédula de ciudadanía · TI = tarjeta de identidad ·
+--    CE = cédula de extranjería · NIT · PAS = pasaporte ·
+--    PPT = Permiso por Protección Temporal · NN = cliente genérico.
+--    Los empleados solo pueden tener CC, CE o PPT.
 -- ---------------------------------------------------------------------
 
 CREATE TABLE tb_clientes (
   id_cliente     varchar(20)  PRIMARY KEY,         -- documento; 'NN' = cliente genérico
   nombre         varchar(120) NOT NULL,
-  tipo_documento varchar(3)   NOT NULL CHECK (tipo_documento IN ('CC', 'TI', 'CE', 'NIT', 'PAS', 'NN')),
+  tipo_documento varchar(3)   NOT NULL CHECK (tipo_documento IN ('CC', 'TI', 'CE', 'NIT', 'PAS', 'PPT', 'NN')),
   registrado     boolean      NOT NULL DEFAULT false,
   id_usuario     integer      UNIQUE REFERENCES tb_usuarios (id_usuario) ON DELETE SET NULL
 );
@@ -65,7 +69,7 @@ CREATE TABLE tb_clientes (
 CREATE TABLE tb_empleados (
   id_empleado    varchar(20)  PRIMARY KEY,         -- documento
   nombre         varchar(120) NOT NULL,
-  tipo_documento varchar(3)   NOT NULL CHECK (tipo_documento IN ('CC', 'TI', 'CE', 'NIT', 'PAS')),
+  tipo_documento varchar(3)   NOT NULL CHECK (tipo_documento IN ('CC', 'CE', 'PPT')),
   telefono       varchar(20),
   horario        varchar(100),                     -- solo de contexto
   id_usuario     integer      UNIQUE REFERENCES tb_usuarios (id_usuario) ON DELETE SET NULL
