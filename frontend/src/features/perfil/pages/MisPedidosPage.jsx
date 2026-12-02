@@ -27,7 +27,7 @@ import { ROUTES } from '@app/router/routes' // ← ajusta esta ruta
 // ---------- Pedidos de muestra (borrar cuando haya datos reales) ----------
 const pedidosMuestra = [
     {
-        id: '#9001',
+        id: 9001,
         cliente: usuarioAutenticado.nombre,
         nit: usuarioAutenticado.nit,
         metodo: 'Efectivo',
@@ -44,7 +44,7 @@ const pedidosMuestra = [
         ],
     },
     {
-        id: '#9003',
+        id: 9003,
         cliente: usuarioAutenticado.nombre,
         nit: usuarioAutenticado.nit,
         metodo: 'tarjeta',
@@ -60,7 +60,7 @@ const pedidosMuestra = [
         ],
     },
     {
-        id: '#9002',
+        id: 9002,
         cliente: usuarioAutenticado.nombre,
         nit: usuarioAutenticado.nit,
         metodo: 'Transferencia',
@@ -211,7 +211,7 @@ export default function MisPedidosPage() {
                 if (existe) {
                     return prev.map((a) => (a.idVenta === idVenta && a.slot === 1 ? { ...a, urlComprobante, fecha: fechaHoyFormateada() } : a))
                 }
-                return [...prev, { id: `AB-${idVenta.replace('#', '')}-1`, idVenta, slot: 1, fecha: fechaHoyFormateada(), urlComprobante }]
+                return [...prev, { id: `AB-${idVenta}-1`, idVenta, slot: 1, fecha: fechaHoyFormateada(), urlComprobante }]
             })
         }
         reader.readAsDataURL(file)
@@ -224,7 +224,7 @@ export default function MisPedidosPage() {
 
     const filtered = useMemo(() => {
         let data = ventas
-        if (search) data = data.filter((v) => v.id.includes(search) || (v.cliente ?? '').toLowerCase().includes(search.toLowerCase()))
+        if (search) data = data.filter((v) => String(v.id).includes(search) || (v.cliente ?? '').toLowerCase().includes(search.toLowerCase()))
         if (estadoFilter) data = data.filter((v) => v.estado === estadoFilter)
         if (metodoFilter) data = data.filter((v) => (v.metodo ?? '').toLowerCase() === metodoFilter)
         if (fechaDesde) {
@@ -235,7 +235,7 @@ export default function MisPedidosPage() {
             const hasta = new Date(`${fechaHasta}T23:59:59`)
             data = data.filter((v) => parseFechaVenta(v) <= hasta)
         }
-        return [...data].sort((a, b) => parseInt(b.id.replace('#', '')) - parseInt(a.id.replace('#', '')))
+        return [...data].sort((a, b) => b.id - a.id)
     }, [ventas, search, estadoFilter, metodoFilter, fechaDesde, fechaHasta])
 
     const paginated = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)

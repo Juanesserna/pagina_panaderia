@@ -14,7 +14,7 @@ const qs = (params) => {
   const s = new URLSearchParams(clean).toString()
   return s ? `?${s}` : ''
 }
-const idUrl = (id) => id.replace('#', '')
+const idUrl = (id) => encodeURIComponent(id)
 
 export const ventasApi = {
   // params: { search, estado, metodo, cantidadMin, cantidadMax, totalMin, totalMax, fechaDesde, fechaHasta, sortKey, sortDir, page, pageSize }

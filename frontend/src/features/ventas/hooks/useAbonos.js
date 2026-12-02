@@ -53,7 +53,7 @@ export function useAbonos({ onPagoParcial }) {
         }
         return [
           ...prev,
-          { id: `AB-${idVenta.replace('#', '')}-${slot}`, idVenta, slot, fecha: fechaHoyFormateada(), urlComprobante },
+          { id: `AB-${idVenta}-${slot}`, idVenta, slot, fecha: fechaHoyFormateada(), urlComprobante },
         ]
       })
 
