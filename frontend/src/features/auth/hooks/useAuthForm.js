@@ -10,8 +10,8 @@ import {
 export const EMPTY_FORM = {
   documentType: '',
   documentNumber: '',
-  name: '',
-  phone: '',
+  firstName: '',
+  lastName: '',
   email: '',
   password: '',
   confirmPassword: '',
@@ -25,8 +25,8 @@ export const LOGIN_FIELDS = ['email', 'password']
 export const REGISTER_FIELDS = [
   'documentType',
   'documentNumber',
-  'name',
-  'phone',
+  'firstName',
+  'lastName',
   'email',
   'password',
   'confirmPassword',
@@ -86,11 +86,18 @@ export default function useAuthForm({
   }
 
   const touch = (name) => {
-    setTouched((prev) => ({
+  if (name === 'firstName' || name === 'lastName') {
+    setForm((prev) => ({
       ...prev,
-      [name]: true,
+      [name]: normalizarNombre(prev[name]),
     }))
   }
+
+  setTouched((prev) => ({
+    ...prev,
+    [name]: true,
+  }))
+}
 
   // Impide avanzar con TAB o Shift + TAB
   // cuando el campo contiene información inválida.
@@ -147,8 +154,13 @@ export default function useAuthForm({
       fields.map((name) => [name, form[name]])
     )
 
-    if ('name' in payload) {
-      payload.name = normalizarNombre(payload.name)
+    // Normaliza nombres y apellidos de forma independiente.
+    if ('firstName' in payload) {
+      payload.firstName = normalizarNombre(payload.firstName)
+    }
+
+    if ('lastName' in payload) {
+      payload.lastName = normalizarNombre(payload.lastName)
     }
 
     if ('email' in payload) {

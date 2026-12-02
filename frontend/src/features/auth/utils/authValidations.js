@@ -12,6 +12,8 @@ export const NUMERIC_DOCS = ['CC', 'TI', 'CE', 'PPT']
 
 export const EMAIL_MAX_LENGTH = 120
 export const PASSWORD_MAX_LENGTH = 72
+export const NAME_MIN_LENGTH = 2
+export const NAME_MAX_LENGTH = 40
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const NAME_RE = /^[\p{L}\p{M}]+(?:[ '\u2019-][\p{L}\p{M}]+)*$/u
@@ -19,8 +21,8 @@ const NAME_RE = /^[\p{L}\p{M}]+(?:[ '\u2019-][\p{L}\p{M}]+)*$/u
 const REQUIRED = {
   documentType: 'Selecciona un tipo de documento.',
   documentNumber: 'Ingresa tu número de documento.',
-  name: 'Ingresa tu nombre completo.',
-  phone: 'Ingresa tu número de celular.',
+  firstName: 'Ingresa tus nombres.',
+  lastName: 'Ingresa tus apellidos.',
   email: 'Ingresa tu correo electrónico.',
   password: 'Ingresa tu contraseña.',
   confirmPassword: 'Confirma tu contraseña.',
@@ -63,15 +65,53 @@ export const PASSWORD_RULES = [
 ]
 
 export function normalizarNombre(value) {
-  return value.trim().replace(/\s+/g, ' ').normalize('NFC')
+  const particulas = new Set([
+    'de', 'del', 'la', 'las', 'los', 'y',
+  ])
+
+  return value
+    .trim()
+    .replace(/\s+/g, ' ')
+    .normalize('NFC')
+    .toLocaleLowerCase('es-CO')
+    .split(' ')
+    .map((palabra, index) => {
+      if (index > 0 && particulas.has(palabra)) {
+        return palabra
+      }
+
+      return palabra.replace(
+        /(^|[-'\u2019])\p{L}/gu,
+        (letra) => letra.toLocaleUpperCase('es-CO')
+      )
+    })
+    .join(' ')
 }
 
 export function normalizarCorreo(value) {
   return value.trim().toLowerCase()
 }
 
+// Validación compartida para nombres y apellidos.
+function validarNombre(value, campo) {
+  const nombre = normalizarNombre(value)
+
+  const esValido =
+    nombre.length >= NAME_MIN_LENGTH &&
+    nombre.length <= NAME_MAX_LENGTH &&
+    NAME_RE.test(nombre)
+
+  if (esValido) return ''
+
+  return campo === 'firstName'
+    ? `Ingresa nombres válidos de ${NAME_MIN_LENGTH} a ${NAME_MAX_LENGTH} caracteres.`
+    : `Ingresa apellidos válidos de ${NAME_MIN_LENGTH} a ${NAME_MAX_LENGTH} caracteres.`
+}
+
 function validarDocumento(value, tipo) {
-  if (!tipo) return 'Selecciona primero el tipo de documento.'
+  if (!tipo) {
+    return 'Selecciona primero el tipo de documento.'
+  }
 
   if (NUMERIC_DOCS.includes(tipo)) {
     return /^\d{5,15}$/.test(value)
@@ -112,7 +152,9 @@ export function validarCampo(name, form, mode = 'login') {
       : 'Debes autorizar el tratamiento de tus datos personales.'
   }
 
-  if (!value) return REQUIRED[name] ?? 'Este campo es obligatorio.'
+  if (!value) {
+    return REQUIRED[name] ?? 'Este campo es obligatorio.'
+  }
 
   switch (name) {
     case 'documentType':
@@ -123,23 +165,13 @@ export function validarCampo(name, form, mode = 'login') {
     case 'documentNumber':
       return validarDocumento(value, form.documentType)
 
-    case 'name': {
-      const nombre = normalizarNombre(value)
-
-      return nombre.length >= 3 &&
-        nombre.length <= 80 &&
-        NAME_RE.test(nombre)
-        ? ''
-        : 'Ingresa un nombre válido de 3 a 80 caracteres.'
-    }
-
-    case 'phone':
-      return /^3\d{9}$/.test(value)
-        ? ''
-        : 'Ingresa un celular válido de 10 números.'
+    case 'firstName':
+    case 'lastName':
+      return validarNombre(value, name)
 
     case 'email':
-      return value.length <= EMAIL_MAX_LENGTH && EMAIL_RE.test(value)
+      return value.length <= EMAIL_MAX_LENGTH &&
+        EMAIL_RE.test(value)
         ? ''
         : 'Ingresa un correo electrónico válido.'
 
@@ -152,7 +184,9 @@ export function validarCampo(name, form, mode = 'login') {
           : 'La contraseña supera la longitud permitida.'
       }
 
-      const failed = PASSWORD_RULES.find((rule) => !rule.test(value))
+      const failed = PASSWORD_RULES.find(
+        (rule) => !rule.test(value)
+      )
 
       return failed
         ? `Requisito pendiente: ${failed.label.toLowerCase()}.`
@@ -177,20 +211,22 @@ export function validarCampo(name, form, mode = 'login') {
 // Restringe caracteres según el tipo de campo.
 export function limpiarCampo(name, value, tipo) {
   switch (name) {
-    case 'name':
+    case 'firstName':
+    case 'lastName':
       return value
         .replace(/[^\p{L}\p{M} '\u2019-]/gu, '')
-        .slice(0, 80)
-
-    case 'phone':
-      return value.replace(/\D/g, '').slice(0, 10)
+        .slice(0, NAME_MAX_LENGTH)
 
     case 'code':
-      return value.replace(/\D/g, '').slice(0, 6)
+      return value
+        .replace(/\D/g, '')
+        .slice(0, 6)
 
     case 'documentNumber':
       if (NUMERIC_DOCS.includes(tipo)) {
-        return value.replace(/\D/g, '').slice(0, 15)
+        return value
+          .replace(/\D/g, '')
+          .slice(0, 15)
       }
 
       if (tipo === 'NIT') {
