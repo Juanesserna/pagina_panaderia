@@ -17,7 +17,7 @@ export default function FilaCategoria({ categoria, index, onCambiarEstado, onEdi
     >
       <TableCell sx={CELL_SX}>
         <Typography variant="body1" color="text.primary">
-          {categoria.codigo}
+          {categoria.id}
         </Typography>
       </TableCell>
       <TableCell sx={CELL_SX}>

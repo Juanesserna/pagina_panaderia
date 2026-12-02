@@ -19,10 +19,10 @@ export function useCategorias() {
   const filteredCategorias = useMemo(() => {
     const busqueda = searchTerm.trim().toLowerCase()
     const resultado = todas.filter((categoria) => {
-      // Búsqueda parcial e insensible a mayúsculas por código, nombre o tipo
+      // Búsqueda parcial e insensible a mayúsculas por id, nombre o tipo
       const coincideBusqueda =
         !busqueda ||
-        String(categoria.codigo).toLowerCase().includes(busqueda) ||
+        String(categoria.id).includes(busqueda) ||
         categoria.nombre.toLowerCase().includes(busqueda) ||
         String(categoria.tipo).toLowerCase().includes(busqueda)
       const coincideTipo =
