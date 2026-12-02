@@ -3,7 +3,7 @@ import { IconSearch } from '@tabler/icons-react'
 import { Input } from '@shared/ui'
 import FilterLabel from '@features/produccion/components/common/FilterLabel'
 
-export default function CatalogoProductos({ productos, busqueda, onBusquedaChange, onAgregar, onAgregarPrimero }) {
+export default function CatalogoProductos({ productos, unidades, busqueda, onBusquedaChange, onAgregar, onAgregarPrimero }) {
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.25, minWidth: 0 }}>
       <FilterLabel>Catálogo de productos</FilterLabel>
@@ -49,7 +49,10 @@ export default function CatalogoProductos({ productos, busqueda, onBusquedaChang
                 {nombre.charAt(0)}
               </Typography>
             </Box>
-            <Typography variant="body2">{nombre}</Typography>
+            <Typography variant="body1">{nombre}</Typography>
+            <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+              Unidad: {unidades[nombre]}
+            </Typography>
           </Box>
         ))}
         {productos.length === 0 && (

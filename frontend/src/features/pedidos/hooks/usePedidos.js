@@ -1,10 +1,17 @@
-import { useState, useEffect, useCallback } from 'react'
-import { initialPedidos } from '../data/pedidosMockData'
+import { useState, useEffect, useCallback, useSyncExternalStore } from 'react'
 import { pedidosApi } from '../api/pedidosApi'
-import { esTransicionValida, calcularResumenFinanciero } from '../utils/pedidosHelpers'
+import { pedidosService } from '../services/pedidosService'
+import {
+  calcularResumenFinanciero,
+  errorSeguridadAnulacion,
+  esTransicionValida,
+  motivoBloqueoPago,
+  requierePagoMinimo,
+} from '../utils/pedidosHelpers'
 
 export function usePedidos({ mostrarNotificacion } = {}) {
-  const [pedidos, setPedidos] = useState(() => initialPedidos)
+  const pedidos = useSyncExternalStore(pedidosService.suscribir, pedidosService.obtener)
+  const setPedidos = pedidosService.actualizar
   const [cargando, setCargando] = useState(false)
 
   const notify = useCallback((tipo, titulo, mensaje) => {
@@ -21,7 +28,7 @@ export function usePedidos({ mostrarNotificacion } = {}) {
         setCargando(true)
         const resp = await pedidosApi.listar({ pageSize: 50 })
         if (montado && resp?.items && resp.items.length > 0) {
-          setPedidos(resp.items)
+          pedidosService.combinarConServidor(resp.items)
         }
       } catch (err) {
         console.info('[usePedidos] Operando con datos locales de pedidos:', err.message)
@@ -33,40 +40,40 @@ export function usePedidos({ mostrarNotificacion } = {}) {
     return () => { montado = false }
   }, [])
 
-  // Tarea 3 y 4: Cambio de estado con confirmación y bloqueo en "anulado"
-  const cambiarEstado = useCallback(async (id, nuevoEstado, motivo = '') => {
-    const pedidoActual = pedidos.find((p) => p.id === id)
-    if (!pedidoActual) return false
+  // Devuelve { ok, error }. Si algo falla, el pedido conserva su estado anterior.
+  // Los pedidos del backend solo cambian si el servidor acepta; los locales, de inmediato.
+  const cambiarEstado = useCallback(async (id, nuevoEstado, { motivo = '', password = '' } = {}) => {
+    const pedido = pedidosService.obtener().find((p) => p.id === id)
+    if (!pedido) return { ok: false, error: 'El pedido ya no existe' }
 
-    // Tarea 4: Bloqueo estricto si el pedido ya está en estado Anulado
-    if (pedidoActual.estado === 'anulado') {
-      notify('error', 'Modificación no permitida', 'No se puede modificar un pedido que se encuentra en estado Anulado.')
-      return false
+    if (!esTransicionValida(pedido.estado, nuevoEstado)) {
+      return { ok: false, error: `No se puede pasar de "${pedido.estado}" a "${nuevoEstado}"` }
+    }
+    if (nuevoEstado === 'anulado') {
+      const errorAcceso = errorSeguridadAnulacion(pedidosService.obtenerUsuarioActual(), password)
+      if (errorAcceso) return { ok: false, error: errorAcceso }
+    }
+    if (requierePagoMinimo(nuevoEstado)) {
+      const bloqueo = motivoBloqueoPago(pedido)
+      if (bloqueo) return { ok: false, error: bloqueo }
     }
 
-    if (!esTransicionValida(pedidoActual.estado, nuevoEstado)) {
-      notify('error', 'Transición no permitida', `Transición no permitida de "${pedidoActual.estado}" a "${nuevoEstado}".`)
-      return false
+    if (pedido.enServidor) {
+      try {
+        await pedidosApi.cambiarEstado(id, nuevoEstado, motivo)
+      } catch (err) {
+        return { ok: false, error: err.message }
+      }
     }
 
-    // Actualización local inmediata
-    setPedidos((prev) =>
-      prev.map((p) => (p.id === id ? { ...p, estado: nuevoEstado } : p))
-    )
-
-    try {
-      await pedidosApi.cambiarEstado(id, nuevoEstado, motivo)
-    } catch (error) {
-      console.warn('[cambiarEstado backend notice]: persistido en estado local', error.message)
-    }
-
+    setPedidos((prev) => prev.map((p) => (p.id === id ? { ...p, estado: nuevoEstado } : p)))
     notify('exito', 'Estado actualizado', `Pedido ${id} actualizado con éxito a "${nuevoEstado}".`)
-    return true
-  }, [pedidos, notify])
+    return { ok: true }
+  }, [notify, setPedidos])
 
   // Tarea 5: Registro de abonos y actualización financiera automática e inmediata
   const registrarAbono = useCallback(async (id, slot, urlComprobante, monto) => {
-    const pedido = pedidos.find((p) => p.id === id)
+    const pedido = pedidosService.obtener().find((p) => p.id === id)
     if (!pedido) return false
 
     const montoNum = typeof monto === 'number' && monto > 0 ? monto : (pedido.total / (pedido.pagoUnico ? 1 : 2))
@@ -78,43 +85,33 @@ export function usePedidos({ mostrarNotificacion } = {}) {
       urlComprobante,
     }
 
+    const abonos = [...(pedido.abonos ?? []).filter((a) => a.slot !== slot), nuevoAbono].sort((a, b) => a.slot - b.slot)
+    const resumen = calcularResumenFinanciero(pedido, abonos)
+
     // Actualización local inmediata de los abonos y recálculo financiero (Tarea 5)
     setPedidos((prev) =>
       prev.map((p) => {
         if (p.id !== id) return p
-        const abonosExistentes = p.abonos ? [...p.abonos] : []
-        const index = abonosExistentes.findIndex((a) => a.slot === slot)
-        if (index >= 0) abonosExistentes[index] = nuevoAbono
-        else abonosExistentes.push(nuevoAbono)
-
-        const resumen = calcularResumenFinanciero(p, abonosExistentes)
-        const nuevoEstado = (resumen.diferenciaPorPagar > 0 && p.estado === 'pendiente')
-          ? 'pago parcial'
-          : p.estado
-
-        return {
-          ...p,
-          abonos: abonosExistentes,
-          estado: nuevoEstado,
-          resumenFinanciero: resumen,
-        }
+        const nuevoEstado = (resumen.diferenciaPorPagar > 0 && p.estado === 'pendiente') ? 'pago parcial' : p.estado
+        return { ...p, abonos, estado: nuevoEstado, resumenFinanciero: resumen }
       })
     )
 
+    const saldo = `Saldo pendiente: $${resumen.diferenciaPorPagar.toFixed(2)}.`
     try {
       await pedidosApi.registrarAbono(id, slot, urlComprobante, montoNum)
-      notify('exito', 'Comprobante cargado', `Comprobante de pago cargado exitosamente para el pedido ${id}.`)
+      notify('exito', 'Comprobante cargado', `Comprobante de pago cargado exitosamente para el pedido ${id}. ${saldo}`)
       return true
     } catch (err) {
       console.warn('[registrarAbono backend notice]: comprobante persistido en estado local', err.message)
-      notify('exito', 'Comprobante registrado', `Comprobante registrado correctamente para el pedido ${id}.`)
+      notify('exito', 'Comprobante registrado', `Comprobante registrado correctamente para el pedido ${id}. ${saldo}`)
       return true
     }
-  }, [pedidos, notify])
+  }, [notify, setPedidos])
 
   const agregarPedido = useCallback((nuevoPedido) => {
     setPedidos((prev) => [nuevoPedido, ...prev])
-  }, [])
+  }, [setPedidos])
 
   return {
     pedidos,

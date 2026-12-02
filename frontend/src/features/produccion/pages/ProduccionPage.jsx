@@ -1,10 +1,13 @@
 import { useState } from 'react'
 import { Box, Typography, Divider } from '@mui/material'
-import { esEstadoFinal, estadoEfectivo } from '@features/produccion/utils/produccionHelpers'
+import { NotificacionesContainer, useNotificaciones } from '@shared/notifications'
 import { useOrdenes } from '@features/produccion/hooks/useOrdenes'
 import { useCatalogoProductos } from '@features/produccion/hooks/useCatalogoProductos'
 import { useOrdenesFiltros } from '@features/produccion/hooks/useOrdenesFiltros'
 import { useOrdenForm } from '@features/produccion/hooks/useOrdenForm'
+import { useAhora } from '@features/produccion/hooks/useAhora'
+import { useCambioEstado } from '@features/produccion/hooks/useCambioEstado'
+import { useEliminarOrden } from '@features/produccion/hooks/useEliminarOrden'
 import ProduccionKPIs from '@features/produccion/components/ProduccionKPIs'
 import ProduccionToolbar from '@features/produccion/components/ProduccionToolbar'
 import ProduccionFiltros from '@features/produccion/components/ProduccionFiltros'
@@ -15,34 +18,23 @@ import CambiarEstadoModal from '@features/produccion/components/modals/CambiarEs
 import EliminarOrdenModal from '@features/produccion/components/modals/EliminarOrdenModal'
 
 export default function ProduccionPage() {
-  const { ordenes, usuario, siguienteId, crearOrden, actualizarItems, cambiarEstado, eliminarOrden } = useOrdenes()
-  const { catalogo, recetas } = useCatalogoProductos()
-  const filtros = useOrdenesFiltros(ordenes)
-  const form = useOrdenForm(catalogo)
+  const { ordenes, usuario, siguienteId, crearOrden, actualizarItems, cambiarEstadoProducto, cancelarOrden, eliminarOrden } = useOrdenes()
+  const { catalogo, recetas, tiempos, unidades } = useCatalogoProductos()
+  const ahora = useAhora()
+  const filtros = useOrdenesFiltros(ordenes, ahora)
+  const form = useOrdenForm(catalogo, tiempos, unidades)
+  const { notificaciones, mostrarNotificacion } = useNotificaciones()
+  const cambio = useCambioEstado({ cambiarEstadoProducto, cancelarOrden, mostrarNotificacion })
+  const eliminacion = useEliminarOrden({ eliminarOrden, mostrarNotificacion })
 
   // Estado puramente de UI de la página
   const [showFiltros, setShowFiltros] = useState(false)
-  const [selected, setSelected] = useState(null)
+  const [selectedId, setSelectedId] = useState(null)
   const [showDetalle, setShowDetalle] = useState(false)
-  const [deleteId, setDeleteId] = useState(null)
-  const [estadoEditId, setEstadoEditId] = useState(null)
-  const [estadoEditValue, setEstadoEditValue] = useState('pendiente')
 
   const handleVerDetalle = (orden) => {
-    setSelected(orden)
+    setSelectedId(orden.id)
     setShowDetalle(true)
-  }
-
-  const handleAbrirCambioEstado = (orden) => {
-    if (esEstadoFinal(orden.estado)) return
-    setEstadoEditId(orden.id)
-    setEstadoEditValue(estadoEfectivo(orden))
-  }
-
-  const handleConfirmarEstado = () => {
-    if (!estadoEditId) return
-    cambiarEstado(estadoEditId, estadoEditValue)
-    setEstadoEditId(null)
   }
 
   const handleConfirmarOrden = () => {
@@ -55,14 +47,9 @@ export default function ProduccionPage() {
     form.cerrar()
   }
 
-  const handleConfirmarEliminar = () => {
-    if (deleteId) eliminarOrden(deleteId)
-    setDeleteId(null)
-  }
-
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-      <ProduccionKPIs ordenes={ordenes} />
+      <ProduccionKPIs ordenes={ordenes} ahora={ahora} />
 
       <Box sx={{ borderRadius: 2.5, overflow: 'hidden', bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider' }}>
         <ProduccionToolbar
@@ -77,29 +64,37 @@ export default function ProduccionPage() {
         <ProduccionFiltros open={showFiltros} filtros={filtros} />
         <OrdenesTable
           ordenes={filtros.paginated}
+          usuario={usuario}
+          ahora={ahora}
           page={filtros.page}
           total={filtros.total}
           onPageChange={filtros.setPage}
+          sortKey={filtros.sortKey}
+          sortDir={filtros.sortDir}
+          onSort={filtros.handleSort}
           onVerDetalle={handleVerDetalle}
           onEditar={form.abrirEditar}
-          onEliminar={setDeleteId}
-          onCambiarEstado={handleAbrirCambioEstado}
+          onEliminar={eliminacion.abrir}
+          onCancelar={cambio.abrirCancelacion}
         />
       </Box>
 
-      <OrdenDetalleModal open={showDetalle} onClose={() => setShowDetalle(false)} orden={selected} recetas={recetas} />
+      <OrdenDetalleModal
+        open={showDetalle}
+        onClose={() => setShowDetalle(false)}
+        orden={ordenes.find((o) => o.id === selectedId)}
+        recetas={recetas}
+        ahora={ahora}
+        onCambiarEstado={cambio.abrirProducto}
+      />
 
       <OrdenFormModal form={form} usuario={usuario} onConfirmar={handleConfirmarOrden} />
 
-      <CambiarEstadoModal
-        ordenId={estadoEditId}
-        value={estadoEditValue}
-        onChange={setEstadoEditValue}
-        onClose={() => setEstadoEditId(null)}
-        onConfirm={handleConfirmarEstado}
-      />
+      <CambiarEstadoModal cambio={cambio} />
 
-      <EliminarOrdenModal ordenId={deleteId} onClose={() => setDeleteId(null)} onConfirm={handleConfirmarEliminar} />
+      <EliminarOrdenModal eliminacion={eliminacion} />
+
+      <NotificacionesContainer notificaciones={notificaciones} />
 
       <Typography
         variant="caption"

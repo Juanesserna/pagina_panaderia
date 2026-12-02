@@ -1,6 +1,6 @@
 import { Box, Collapse, Stack } from '@mui/material'
 import { Button, Input, Select } from '@shared/ui'
-import { estadoOptions, metodoOptions, canalOptions } from '../constants/pedidos.constants'
+import { estadoOptions, metodoOptions } from '../constants/pedidos.constants'
 import FilterLabel from './FilterLabel'
 
 const TODOS = { value: '', label: 'Todos' }
@@ -37,14 +37,6 @@ export default function PedidosFiltros({ abierto, filtros, onChange, onLimpiar, 
             onChange={(e) => onChange('metodo', e.target.value)}
           />
         </Box>
-        <Box sx={{ width: 130 }}>
-          <FilterLabel>Canal</FilterLabel>
-          <Select
-            options={[TODOS, ...canalOptions]}
-            value={filtros.canal}
-            onChange={(e) => onChange('canal', e.target.value)}
-          />
-        </Box>
 
         {CAMPOS_RANGO.map((c) => (
           <Box key={c.key} sx={{ width: c.width }}>
@@ -67,4 +59,3 @@ export default function PedidosFiltros({ abierto, filtros, onChange, onLimpiar, 
     </Collapse>
   )
 }
-

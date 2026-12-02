@@ -3,9 +3,8 @@ export const PAGE_SIZE = 6
 // Variante de StatusBadge por estado de la orden.
 export const estadoVariant = {
   completado: 'success',
-  'en proceso': 'accent',
+  'en proceso': 'process',
   pendiente: 'warning',
-  retrasado: 'danger',
   cancelado: 'danger',
 }
 
@@ -13,14 +12,23 @@ export const estadoOptions = [
   { value: 'pendiente', label: 'Pendiente' },
   { value: 'en proceso', label: 'En proceso' },
   { value: 'completado', label: 'Completado' },
-  { value: 'retrasado', label: 'Retrasado' },
   { value: 'cancelado', label: 'Cancelado' },
+]
+
+// Estados de cada producto dentro de una orden. El estado de la orden se calcula a partir de ellos.
+export const estadoProductoOptions = [
+  { value: 'pendiente', label: 'Pendiente' },
+  { value: 'en proceso', label: 'En proceso' },
+  { value: 'completado', label: 'Completado' },
 ]
 
 export const origenOptions = [
   { value: 'Manual', label: 'Manual' },
-  { value: 'Pagina', label: 'Página' },
+  { value: 'Automatica', label: 'Automática' },
 ]
 
-// Una orden con 2 días o más desde su solicitud, sin estado final, se muestra como 'retrasado'.
-export const DOS_DIAS_MS = 2 * 24 * 60 * 60 * 1000
+// El retraso es un indicador aparte: no es un estado y se combina con cualquiera de ellos.
+export const retrasoOptions = [
+  { value: 'retrasada', label: 'Retrasadas' },
+  { value: 'a tiempo', label: 'A tiempo' },
+]

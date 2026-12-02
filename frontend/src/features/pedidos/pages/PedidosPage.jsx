@@ -6,6 +6,9 @@ import { useCambiarEstadoPedido } from '../hooks/useCambiarEstadoPedido'
 import { useAbonosPedido } from '../hooks/useAbonosPedido'
 import { useDetallePedido } from '../hooks/useDetallePedido'
 import { useNuevoPedido } from '../hooks/useNuevoPedido'
+import { useGenerarOrden } from '../hooks/useGenerarOrden'
+import { useOrdenesDePedidos } from '../hooks/useOrdenesDePedidos'
+import { pedidosService } from '../services/pedidosService'
 
 import PedidosKPIs from '../components/PedidosKPIs'
 import PedidosToolbar from '../components/PedidosToolbar'
@@ -15,6 +18,7 @@ import CambiarEstadoPedidoModal from '../components/estado/CambiarEstadoPedidoMo
 import ComprobantePedidoModal from '../components/comprobante/ComprobantePedidoModal'
 import PagosPedidoModal from '../components/pagos/PagosPedidoModal'
 import NuevoPedidoModal from '../components/nuevo-pedido/NuevoPedidoModal'
+import GenerarOrdenModal from '../components/orden/GenerarOrdenModal'
 
 export default function PedidosPage() {
   const { notificaciones, mostrarNotificacion } = useNotificaciones()
@@ -23,6 +27,8 @@ export default function PedidosPage() {
   const listado = usePedidosFiltros(pedidos)
   const estadoModal = useCambiarEstadoPedido(cambiarEstado)
   const comprobante = useDetallePedido()
+  const ordenDePedido = useOrdenesDePedidos()
+  const generarOrden = useGenerarOrden({ ordenDePedido, cambiarEstado, mostrarNotificacion })
   const pagos = useAbonosPedido({ onRegistrarAbono: registrarAbono })
   const nuevoPedido = useNuevoPedido({
     pedidos,
@@ -79,19 +85,24 @@ export default function PedidosPage() {
           onCambiarEstado={estadoModal.abrir}
           onPagos={pagos.abrir}
           onVerDetalle={comprobante.abrir}
+          ordenDePedido={ordenDePedido}
+          onGenerarOrden={generarOrden.abrir}
         />
       </Box>
 
       <CambiarEstadoPedidoModal
         abierto={estadoModal.abierto}
         pedido={estadoModal.pedido}
+        usuario={pedidosService.obtenerUsuarioActual()}
+        ordenActiva={estadoModal.pedido ? ordenDePedido(estadoModal.pedido.id) : undefined}
         estadoSeleccionado={estadoModal.estadoSeleccionado}
         onSeleccionar={estadoModal.setEstadoSeleccionado}
         pasoConfirmacion={estadoModal.pasoConfirmacion}
         onSolicitarConfirmacion={estadoModal.solicitarConfirmacion}
         onRegresarASeleccion={estadoModal.regresarASeleccion}
-        motivo={estadoModal.motivo}
-        onMotivoChange={estadoModal.setMotivo}
+        password={estadoModal.password}
+        onPasswordChange={estadoModal.setPassword}
+        error={estadoModal.error}
         procesando={estadoModal.procesando}
         onCerrar={estadoModal.cerrar}
         onConfirmar={estadoModal.confirmar}
@@ -104,6 +115,7 @@ export default function PedidosPage() {
       />
 
       <PagosPedidoModal pagos={pagos} />
+      <GenerarOrdenModal generar={generarOrden} />
       <NuevoPedidoModal nuevoPedido={nuevoPedido} />
     </Box>
   )

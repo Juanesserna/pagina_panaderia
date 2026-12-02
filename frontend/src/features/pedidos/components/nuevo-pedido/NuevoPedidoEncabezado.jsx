@@ -1,7 +1,7 @@
 import { Autocomplete, Box, Checkbox, FormControlLabel, InputAdornment, TextField, Typography } from '@mui/material'
 import { IconSearch } from '@tabler/icons-react'
 import { Input, Select } from '@shared/ui'
-import { metodoOptions, canalOptions } from '../../constants/pedidos.constants'
+import { metodoOptions } from '../../constants/pedidos.constants'
 import FilterLabel from '../FilterLabel'
 
 const autocompleteSx = {
@@ -23,18 +23,21 @@ export default function NuevoPedidoEncabezado({
   onClienteInputChange,
   metodo,
   onMetodoChange,
-  canal,
-  onCanalChange,
   pagoDividido,
   onPagoDivididoChange,
+  fechaEntrega,
+  onFechaEntregaChange,
+  horaEntrega,
+  onHoraEntregaChange,
+  errorEntrega,
 }) {
   return (
     <Box
       sx={{
         display: 'grid',
-        gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', md: '0.8fr 1.2fr 1.5fr 1fr 1fr 1.6fr' },
+        gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', md: '0.8fr 1.2fr 1.5fr 1fr' },
         gap: 2,
-        alignItems: 'end',
+        alignItems: 'start',
       }}
     >
       <Box sx={{ minWidth: 0 }}>
@@ -75,16 +78,26 @@ export default function NuevoPedidoEncabezado({
       </Box>
 
       <Box sx={{ minWidth: 0 }}>
-        <FilterLabel>Canal</FilterLabel>
-        <Select options={canalOptions} value={canal} onChange={(e) => onCanalChange(e.target.value)} />
-      </Box>
-
-      <Box sx={{ minWidth: 0 }}>
         <FilterLabel>Método de pago</FilterLabel>
         <Select options={metodoOptions} value={metodo} onChange={(e) => onMetodoChange(e.target.value)} />
       </Box>
 
       <Box sx={{ minWidth: 0 }}>
+        <FilterLabel>Fecha de entrega</FilterLabel>
+        <Input type="date" value={fechaEntrega} onChange={(e) => onFechaEntregaChange(e.target.value)} />
+      </Box>
+
+      <Box sx={{ minWidth: 0 }}>
+        <FilterLabel>Hora de entrega</FilterLabel>
+        <Input type="time" value={horaEntrega} onChange={(e) => onHoraEntregaChange(e.target.value)} />
+        {errorEntrega && (
+          <Typography variant="caption" sx={{ display: 'block', mt: 0.5, color: 'error.main' }}>
+            {errorEntrega}
+          </Typography>
+        )}
+      </Box>
+
+      <Box sx={{ minWidth: 0, alignSelf: 'center' }}>
         <FormControlLabel
           control={<Checkbox size="small" checked={pagoDividido} onChange={(e) => onPagoDivididoChange(e.target.checked)} />}
           label={<Typography variant="body2" sx={{ color: 'text.primary' }}>Pago dividido (2 pagos de 50%)</Typography>}
@@ -94,4 +107,3 @@ export default function NuevoPedidoEncabezado({
     </Box>
   )
 }
-

@@ -1,4 +1,5 @@
-import { Box, Divider, Stack } from '@mui/material'
+import { Alert, Box, Divider, Stack } from '@mui/material'
+import { formatDuracion } from '@features/produccion/utils/produccionHelpers'
 import { Button, Modal } from '@shared/ui'
 import CatalogoProductos from './CatalogoProductos'
 import NuevoPedidoEncabezado from './NuevoPedidoEncabezado'
@@ -25,13 +26,23 @@ export default function NuevoPedidoModal({ nuevoPedido: np }) {
           cliente={np.cliente}
           onClienteChange={np.setCliente}
           onClienteInputChange={np.onClienteInputChange}
-          canal={np.canal}
-          onCanalChange={np.setCanal}
           metodo={np.metodo}
           onMetodoChange={np.setMetodo}
           pagoDividido={np.pagoDividido}
           onPagoDivididoChange={np.setPagoDividido}
+          fechaEntrega={np.fechaEntrega}
+          onFechaEntregaChange={np.setFechaEntrega}
+          horaEntrega={np.horaEntrega}
+          onHoraEntregaChange={np.setHoraEntrega}
+          errorEntrega={np.errorFechaEntrega}
         />
+
+        {np.minutosFaltantes > 0 && (
+          <Alert severity="warning">
+            El tiempo disponible es insuficiente: faltan {formatDuracion(np.minutosFaltantes)} para producir este pedido antes
+            de la entrega.
+          </Alert>
+        )}
 
         <Divider />
 

@@ -2,7 +2,7 @@ import { forwardRef } from 'react'
 import { Box, Typography } from '@mui/material'
 import { StatusBadge } from '@shared/ui'
 import { estadoVariant } from '../../constants/pedidos.constants'
-import { cap, obtenerNombreCliente } from '../../utils/pedidosHelpers'
+import { cap, obtenerNombreCliente, textoEntrega } from '../../utils/pedidosHelpers'
 
 const filaEntre = { display: 'flex', justifyContent: 'space-between' }
 const seccion = {
@@ -67,6 +67,12 @@ const ComprobanteTicketPedido = forwardRef(function ComprobanteTicketPedido({ pe
           <span>Fecha</span>
           <span>{pedido.fecha} · {pedido.hora}</span>
         </Box>
+        {textoEntrega(pedido) && (
+          <Box sx={filaEntre}>
+            <span>Entrega</span>
+            <span>{pedido.fechaEntrega} · {pedido.horaEntrega}</span>
+          </Box>
+        )}
         {pedido.nit && (
           <Box sx={filaEntre}>
             <span>NIT/Cédula</span>
@@ -78,8 +84,12 @@ const ComprobanteTicketPedido = forwardRef(function ComprobanteTicketPedido({ pe
           <span>{pedido.metodo ? cap(pedido.metodo) : '—'}</span>
         </Box>
         <Box sx={filaEntre}>
-          <span>Canal</span>
-          <span>{pedido.canal ? cap(pedido.canal) : 'Encargo'}</span>
+          <span>Empleado</span>
+          <span>{pedido.empleado?.nombre ?? 'No registrado'}</span>
+        </Box>
+        <Box sx={filaEntre}>
+          <span>ID empleado</span>
+          <span>{pedido.empleado?.documento ?? '—'}</span>
         </Box>
       </Box>
 
@@ -121,4 +131,3 @@ const ComprobanteTicketPedido = forwardRef(function ComprobanteTicketPedido({ pe
 })
 
 export default ComprobanteTicketPedido
-

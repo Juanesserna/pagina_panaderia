@@ -1,12 +1,14 @@
 import { useState, useMemo } from 'react'
 import { PAGE_SIZE } from '@features/produccion/constants/produccion.constants'
-import { estadoEfectivo, parseFechaSolicitud, totalCantidad } from '@features/produccion/utils/produccionHelpers'
+import { coincideBusqueda, estaATiempo, estaRetrasada, ordenarOrdenes, parseFechaSolicitud, totalCantidad } from '@features/produccion/utils/produccionHelpers'
 
 // Búsqueda, filtros avanzados y paginación del listado. Cada cambio de filtro vuelve a la página 1.
-export function useOrdenesFiltros(ordenes) {
+export function useOrdenesFiltros(ordenes, ahora) {
   const [page, setPage] = useState(1)
+  const [sortDir, setSortDir] = useState('desc')
   const [search, setSearchState] = useState('')
   const [estadoFilter, setEstadoState] = useState('')
+  const [retrasoFilter, setRetrasoState] = useState('')
   const [origenFilter, setOrigenState] = useState('')
   const [fechaDesde, setFechaDesdeState] = useState('')
   const [fechaHasta, setFechaHastaState] = useState('')
@@ -20,17 +22,9 @@ export function useOrdenesFiltros(ordenes) {
 
   const filtered = useMemo(() => {
     let data = ordenes
-    if (search) {
-      const q = search.toLowerCase()
-      data = data.filter(
-        (o) =>
-          o.producto.toLowerCase().includes(q) ||
-          o.id.toLowerCase().includes(q) ||
-          o.generadoPor.documento.toLowerCase().includes(q) ||
-          o.items.some((i) => i.nombre.toLowerCase().includes(q))
-      )
-    }
-    if (estadoFilter) data = data.filter((o) => estadoEfectivo(o) === estadoFilter)
+    if (search) data = data.filter((o) => coincideBusqueda(o, search, ahora))
+    if (estadoFilter) data = data.filter((o) => o.estado === estadoFilter)
+    if (retrasoFilter) data = data.filter((o) => (retrasoFilter === 'retrasada' ? estaRetrasada(o, ahora) : estaATiempo(o, ahora)))
     if (origenFilter) data = data.filter((o) => o.producto === origenFilter)
     if (fechaDesde) {
       const desde = new Date(`${fechaDesde}T00:00:00`)
@@ -48,17 +42,24 @@ export function useOrdenesFiltros(ordenes) {
       const max = parseInt(cantidadMax, 10)
       if (!isNaN(max)) data = data.filter((o) => totalCantidad(o) <= max)
     }
-    return data
-  }, [ordenes, search, estadoFilter, origenFilter, fechaDesde, fechaHasta, cantidadMin, cantidadMax])
+    return ordenarOrdenes(data, sortDir)
+  }, [ordenes, ahora, sortDir, search, estadoFilter, retrasoFilter, origenFilter, fechaDesde, fechaHasta, cantidadMin, cantidadMax])
+
+  // Solo se ordena por id.
+  const handleSort = () => {
+    setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))
+    setPage(1)
+  }
 
   const paginated = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
 
-  const valoresFiltros = [estadoFilter, origenFilter, fechaDesde, fechaHasta, cantidadMin, cantidadMax]
+  const valoresFiltros = [estadoFilter, retrasoFilter, origenFilter, fechaDesde, fechaHasta, cantidadMin, cantidadMax]
   const filtrosActivos = valoresFiltros.some(Boolean)
   const cantidadFiltrosActivos = valoresFiltros.filter(Boolean).length
 
   const limpiarFiltros = () => {
     setEstadoState('')
+    setRetrasoState('')
     setOrigenState('')
     setFechaDesdeState('')
     setFechaHastaState('')
@@ -72,6 +73,8 @@ export function useOrdenesFiltros(ordenes) {
     setSearch: conReset(setSearchState),
     estadoFilter,
     setEstadoFilter: conReset(setEstadoState),
+    retrasoFilter,
+    setRetrasoFilter: conReset(setRetrasoState),
     origenFilter,
     setOrigenFilter: conReset(setOrigenState),
     fechaDesde,
@@ -85,6 +88,9 @@ export function useOrdenesFiltros(ordenes) {
     filtrosActivos,
     cantidadFiltrosActivos,
     limpiarFiltros,
+    sortKey: 'id',
+    sortDir,
+    handleSort,
     page,
     setPage,
     total: filtered.length,

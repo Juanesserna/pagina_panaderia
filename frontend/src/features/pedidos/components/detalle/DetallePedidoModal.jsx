@@ -44,7 +44,7 @@ export default function DetallePedidoModal({ abierto, pedido, resumen, onCerrar,
               </Typography>
             </Stack>
             <Typography variant="caption" sx={{ display: 'block', mt: 0.5, color: 'text.secondary' }}>
-              Canal: {cap(pedido.canal || 'encargo')} · Método: {cap(pedido.metodo || 'transferencia')}
+              Método: {cap(pedido.metodo || 'transferencia')}
             </Typography>
           </Box>
         </Box>
@@ -216,4 +216,3 @@ export default function DetallePedidoModal({ abierto, pedido, resumen, onCerrar,
     </Modal>
   )
 }
-

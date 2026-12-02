@@ -112,6 +112,7 @@ export function useNuevaVenta({ ventas, onVentaCreada, mostrarNotificacion }) {
     const nuevaVenta = {
       id,
       usuario: usuario.nombre,
+      empleado: { nombre: usuario.nombre, documento: usuario.nit },
       cliente: cliente.nombre || 'Cliente no especificado',
       nit: cliente.nit,
       origen: 'manual',
