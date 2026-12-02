@@ -33,10 +33,3 @@ export const metodoOptions = [
   { value: 'tarjeta', label: 'Tarjeta' },
   { value: 'transferencia', label: 'Transferencia' },
 ]
-
-export const canalOptions = [
-  { value: 'encargo', label: 'Encargo' },
-  { value: 'pagina', label: 'Página' },
-  { value: 'presencial', label: 'Presencial' },
-]
-

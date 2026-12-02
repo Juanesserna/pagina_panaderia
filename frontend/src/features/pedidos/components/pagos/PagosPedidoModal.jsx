@@ -1,6 +1,6 @@
-import { Box, Stack, Typography } from '@mui/material'
+import { Alert, Box, Stack, Typography } from '@mui/material'
 import { Button, Modal } from '@shared/ui'
-import { obtenerNombreCliente } from '../../utils/pedidosHelpers'
+import { motivoBloqueoPago, obtenerNombreCliente } from '../../utils/pedidosHelpers'
 import FilterLabel from '../FilterLabel'
 import PagoSlotPedido from './PagoSlotPedido'
 
@@ -64,6 +64,12 @@ export default function PagosPedidoModal({ pagos }) {
               </Typography>
             </Box>
           </Box>
+
+          {pedido.estado !== 'anulado' && (
+            <Alert severity={motivoBloqueoPago(pedido) ? 'warning' : 'success'}>
+              {motivoBloqueoPago(pedido) ?? 'El pago mínimo está cubierto: se puede iniciar la producción'}.
+            </Alert>
+          )}
 
           <FilterLabel>Comprobantes de pago</FilterLabel>
 

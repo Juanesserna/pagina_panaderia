@@ -5,7 +5,6 @@ import { normalizarTexto } from '../utils/pedidosHelpers'
 const FILTROS_INICIALES = {
   estado: '',
   metodo: '',
-  canal: '',
   totalMin: '',
   totalMax: '',
   fechaDesde: '',
@@ -69,10 +68,6 @@ export function usePedidosFiltros(pedidos = []) {
       resultado = resultado.filter((p) => p.metodo === filtros.metodo)
     }
 
-    if (filtros.canal) {
-      resultado = resultado.filter((p) => p.canal === filtros.canal)
-    }
-
     if (filtros.totalMin !== '') {
       const min = parseFloat(filtros.totalMin)
       if (!Number.isNaN(min)) resultado = resultado.filter((p) => p.total >= min)
@@ -126,4 +121,3 @@ export function usePedidosFiltros(pedidos = []) {
     total: ordenados.length,
   }
 }
-

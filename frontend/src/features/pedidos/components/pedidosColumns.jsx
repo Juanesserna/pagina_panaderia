@@ -1,10 +1,10 @@
-import { IconButton, Stack, Typography } from '@mui/material'
-import { IconReceipt, IconToggleRight } from '@tabler/icons-react'
+import { Box, IconButton, Stack, Typography } from '@mui/material'
+import { IconReceipt, IconToggleRight, IconToolsKitchen2 } from '@tabler/icons-react'
 import { Button, StatusBadge } from '@shared/ui'
-import { estadoVariant, canalOptions } from '../constants/pedidos.constants'
-import { cap, obtenerNombreCliente } from '../utils/pedidosHelpers'
+import { estadoVariant } from '../constants/pedidos.constants'
+import { cap, estaCerrado, obtenerNombreCliente, textoEntrega } from '../utils/pedidosHelpers'
 
-export function getPedidosColumns({ onCambiarEstado, onPagos, onVerDetalle }) {
+export function getPedidosColumns({ ordenDePedido, onCambiarEstado, onPagos, onVerDetalle, onGenerarOrden }) {
   return [
     {
       key: 'id',
@@ -30,15 +30,6 @@ export function getPedidosColumns({ onCambiarEstado, onPagos, onVerDetalle }) {
       key: 'metodo',
       header: 'Método',
       accessor: (r) => <Typography variant="body2">{r.metodo ? cap(r.metodo) : '—'}</Typography>,
-    },
-    {
-      key: 'canal',
-      header: 'Canal',
-      accessor: (r) => (
-        <Typography variant="body2">
-          {r.canal ? canalOptions.find((o) => o.value === r.canal)?.label ?? cap(r.canal) : '—'}
-        </Typography>
-      ),
     },
     {
       key: 'total',
@@ -76,7 +67,7 @@ export function getPedidosColumns({ onCambiarEstado, onPagos, onVerDetalle }) {
     },
     {
       key: 'fecha',
-      header: 'Fecha',
+      header: 'Fecha solicitud',
       accessor: (r) => (
         <Typography variant="caption">
           {r.fecha} {r.hora}
@@ -84,34 +75,57 @@ export function getPedidosColumns({ onCambiarEstado, onPagos, onVerDetalle }) {
       ),
     },
     {
+      key: 'entrega',
+      header: 'Fecha entrega',
+      accessor: (r) => <Typography variant="caption">{textoEntrega(r) ?? '—'}</Typography>,
+    },
+    {
       key: 'acciones',
       header: '',
       align: 'right',
-      accessor: (r) => (
-        <Stack direction="row" alignItems="center" justifyContent="flex-end" spacing={0.5} sx={{ width: '100%' }}>
-          <Button
-            variant="ghost"
-            size="sm"
-            leftIcon={<IconReceipt size={12} />}
-            onClick={(e) => {
-              e.stopPropagation()
-              onPagos(r)
-            }}
-          >
-            Abonos
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={(e) => {
-              e.stopPropagation()
-              onVerDetalle(r)
-            }}
-          >
-            Ver comprobante
-          </Button>
-        </Stack>
-      ),
+      accessor: (r) => {
+        const orden = ordenDePedido(r.id)
+        const cerrado = estaCerrado(r)
+        return (
+          <Stack direction="row" spacing={0.5} sx={{ width: '100%', alignItems: 'center', justifyContent: 'flex-end' }}>
+            <Box component="span" title={orden ? `Ver orden de producción ${orden.id}` : cerrado ? `El pedido está ${r.estado}` : 'Generar orden de producción'}>
+              <IconButton
+                size="small"
+                aria-label={orden ? `Orden ${orden.id}` : 'Generar orden'}
+                disabled={cerrado && !orden}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  onGenerarOrden(r)
+                }}
+                sx={{ color: orden ? 'primary.main' : 'text.secondary' }}
+              >
+                <IconToolsKitchen2 size={16} />
+              </IconButton>
+            </Box>
+            <Button
+              variant="ghost"
+              size="sm"
+              leftIcon={<IconReceipt size={12} />}
+              onClick={(e) => {
+                e.stopPropagation()
+                onPagos(r)
+              }}
+            >
+              Abonos
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={(e) => {
+                e.stopPropagation()
+                onVerDetalle(r)
+              }}
+            >
+              Ver comprobante
+            </Button>
+          </Stack>
+        )
+      },
     },
   ]
 }

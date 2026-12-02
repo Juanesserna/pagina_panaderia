@@ -1,26 +1,57 @@
-import { useState, useEffect } from 'react'
 import { Box, Stack, Typography } from '@mui/material'
-import { IconChevronDown, IconChevronUp } from '@tabler/icons-react'
 import { Button, Modal, StatusBadge } from '@shared/ui'
 import { estadoVariant } from '@features/produccion/constants/produccion.constants'
-import { cap, estadoEfectivo, totalCantidad, calcularInsumos, formatCantidadInsumo } from '@features/produccion/utils/produccionHelpers'
+import {
+  calcularInsumos,
+  cap,
+  contarCompletados,
+  documentoGenerador,
+  nombreGenerador,
+  nombreOrigen,
+  textoCantidadTotal,
+  textoFechaFabricacion,
+} from '@features/produccion/utils/produccionHelpers'
 import DimLabel from '@features/produccion/components/common/DimLabel'
+import IndicadorRetraso from '@features/produccion/components/common/IndicadorRetraso'
+import HistorialEstados from '@features/produccion/components/detalle/HistorialEstados'
+import InsumosRequeridos from '@features/produccion/components/detalle/InsumosRequeridos'
+import ProductosOrden from '@features/produccion/components/detalle/ProductosOrden'
 
-function DetalleContenido({ orden, recetas, insumosAbiertos, onToggleInsumos, onClose }) {
-  const insumos = calcularInsumos(orden.items, recetas)
-  const efectivo = estadoEfectivo(orden)
+const columna = { display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }
+
+function DetalleContenido({ orden, recetas, ahora, onCambiarEstado, onClose }) {
   const detalleItems = [
-    ...(orden.producto !== 'Manual' && orden.ventaId ? [{ label: 'Venta relacionada', value: orden.ventaId }] : []),
-    { label: 'Cantidad', value: `${totalCantidad(orden)}${orden.unidad !== 'piezas' ? ` ${orden.unidad}` : ''}` },
+    { label: 'Origen', value: nombreOrigen(orden) },
+    ...(orden.ventaId ? [{ label: 'Pedido relacionado', value: orden.ventaId }] : []),
+    { label: 'Cantidad solicitada', value: textoCantidadTotal(orden) },
     { label: 'Fecha solicitud', value: orden.fechaSolicitud },
-    { label: 'Fecha fabricación', value: orden.fechaFabricacion || 'Por definir' },
-    { label: 'Generado por', value: orden.generadoPor.nombre },
-    { label: 'NIT/Cédula', value: orden.generadoPor.documento },
+    ...(orden.fechaEntrega
+      ? [
+          { label: 'Fecha de entrega', value: orden.fechaEntrega },
+          { label: 'Inicio planificado', value: orden.fechaInicio },
+        ]
+      : []),
+    { label: 'Fecha prevista', value: orden.fechaPrevista },
+    { label: 'Fecha fabricación', value: textoFechaFabricacion(orden) },
+    { label: 'Generado por', value: nombreGenerador(orden) },
+    { label: 'NIT/Cédula', value: documentoGenerador(orden) },
   ]
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-      <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1.5 }}>
+    <Box sx={{ ...columna, pt: 2 }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1 }}>
+        <Typography variant="body2">
+          Estado:
+        </Typography>
+        <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
+          <IndicadorRetraso orden={orden} ahora={ahora} conTiempo />
+          <StatusBadge variant={estadoVariant[orden.estado]} dot>
+            {cap(orden.estado)}
+          </StatusBadge>
+        </Stack>
+      </Box>
+
+      <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 1.5 }}>
         {detalleItems.map((item) => (
           <Box
             key={item.label}
@@ -36,111 +67,29 @@ function DetalleContenido({ orden, recetas, insumosAbiertos, onToggleInsumos, on
             }}
           >
             <DimLabel>{item.label}</DimLabel>
-            <Typography variant="subtitle1">
-              {item.label === 'Fecha fabricación' && !orden.fechaFabricacion ? (
-                <Box component="span" sx={{ fontStyle: 'italic', opacity: 0.55 }}>
-                  {item.value}
-                </Box>
-              ) : (
-                item.value
-              )}
-            </Typography>
+            <Typography variant="subtitle2">{item.value}</Typography>
           </Box>
         ))}
       </Box>
 
-      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-        <DimLabel>Productos asociados</DimLabel>
-        <Box sx={{ display: 'flex', flexDirection: 'column', borderRadius: 1.5, overflow: 'hidden', border: '1px solid', borderColor: 'divider' }}>
-          {orden.items.map((item, idx) => (
-            <Box
-              key={idx}
-              sx={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                px: 1.5,
-                py: 1,
-                bgcolor: 'background.alt',
-                borderTop: idx > 0 ? '1px solid' : 'none',
-                borderColor: 'divider',
-              }}
-            >
-              <Typography variant="body1" sx={{ color: 'text.primary' }}>
-                {item.nombre}
-              </Typography>
-              <Typography variant="body1" sx={{ color: 'text.secondary' }}>
-                {item.cantidad}
-                {orden.unidad !== 'piezas' ? ` ${orden.unidad}` : ''}
-              </Typography>
-            </Box>
-          ))}
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 1.5fr) minmax(0, 1fr)' }, gap: 2 }}>
+        <Box sx={{ ...columna, gap: 1 }}>
+          <DimLabel>
+            Productos asociados ({contarCompletados(orden.items)} de {orden.items.length} completados)
+          </DimLabel>
+          <ProductosOrden orden={orden} recetas={recetas} onCambiarEstado={onCambiarEstado} />
         </Box>
-      </Box>
 
-      {insumos.length > 0 && (
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-          <Box
-            component="button"
-            type="button"
-            onClick={onToggleInsumos}
-            sx={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              borderRadius: 1.5,
-              px: 1.5,
-              py: 1.25,
-              bgcolor: 'background.alt',
-              border: '1px solid',
-              borderColor: 'divider',
-              color: 'text.secondary',
-              cursor: 'pointer',
-              '&:hover': { opacity: 0.9 },
-            }}
-          >
-            <DimLabel sx={{ color: 'text.secondary' }}>Insumos requeridos ({insumos.length})</DimLabel>
-            {insumosAbiertos ? <IconChevronUp size={15} /> : <IconChevronDown size={15} />}
+        <Box sx={columna}>
+          <Box sx={{ ...columna, gap: 1 }}>
+            <DimLabel>Historial de estados</DimLabel>
+            <HistorialEstados historial={orden.historial} />
           </Box>
-          {insumosAbiertos && (
-            <Box sx={{ display: 'flex', flexDirection: 'column', borderRadius: 1.5, overflow: 'hidden', border: '1px solid', borderColor: 'divider' }}>
-              {insumos.map((insumo, idx) => (
-                <Box
-                  key={insumo.nombre}
-                  sx={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    px: 1.5,
-                    py: 1,
-                    bgcolor: 'background.alt',
-                    borderTop: idx > 0 ? '1px solid' : 'none',
-                    borderColor: 'divider',
-                  }}
-                >
-                  <Typography variant="body1" sx={{ color: 'text.primary' }}>
-                    {insumo.nombre}
-                  </Typography>
-                  <Typography variant="mono" sx={{ color: 'text.secondary' }}>
-                    {formatCantidadInsumo(insumo.cantidad)} {insumo.unidad}
-                  </Typography>
-                </Box>
-              ))}
-            </Box>
-          )}
+          <InsumosRequeridos insumos={calcularInsumos(orden.items, recetas)} />
         </Box>
-      )}
-
-      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Typography variant="body1" sx={{ color: 'text.secondary' }}>
-          Estado:
-        </Typography>
-        <StatusBadge variant={estadoVariant[efectivo]} dot>
-          {cap(efectivo)}
-        </StatusBadge>
       </Box>
 
-      <Stack direction="row" justifyContent="flex-end" spacing={1}>
+      <Stack direction="row" spacing={1} sx={{ justifyContent: 'flex-end' }}>
         <Button variant="secondary" size="sm" onClick={onClose}>
           Cerrar
         </Button>
@@ -149,22 +98,16 @@ function DetalleContenido({ orden, recetas, insumosAbiertos, onToggleInsumos, on
   )
 }
 
-export default function OrdenDetalleModal({ open, onClose, orden, recetas }) {
-  const [insumosAbiertos, setInsumosAbiertos] = useState(false)
-
-  // Cada vez que se abre el detalle de una orden, la sección de insumos arranca colapsada.
-  useEffect(() => {
-    if (open) setInsumosAbiertos(false)
-  }, [open, orden])
-
+export default function OrdenDetalleModal({ open, onClose, orden, recetas, ahora, onCambiarEstado }) {
   return (
-    <Modal open={open} onClose={onClose} title={`Detalle orden ${orden?.id ?? ''}`} size="md" showDivider>
+    <Modal open={open} onClose={onClose} title={`Detalle orden ${orden?.id ?? ''}`} size="lg" showDivider>
       {orden && (
         <DetalleContenido
+          key={orden.id}
           orden={orden}
           recetas={recetas}
-          insumosAbiertos={insumosAbiertos}
-          onToggleInsumos={() => setInsumosAbiertos((v) => !v)}
+          ahora={ahora}
+          onCambiarEstado={onCambiarEstado}
           onClose={onClose}
         />
       )}

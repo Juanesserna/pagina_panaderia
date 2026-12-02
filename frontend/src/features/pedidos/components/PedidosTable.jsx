@@ -14,8 +14,10 @@ export default function PedidosTable({
   onCambiarEstado,
   onPagos,
   onVerDetalle,
+  ordenDePedido,
+  onGenerarOrden,
 }) {
-  const columns = getPedidosColumns({ onCambiarEstado, onPagos, onVerDetalle })
+  const columns = getPedidosColumns({ ordenDePedido, onCambiarEstado, onPagos, onVerDetalle, onGenerarOrden })
 
   return (
     <>

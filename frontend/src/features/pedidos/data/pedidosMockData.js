@@ -1,3 +1,13 @@
+// Fechas de entrega relativas a hoy, para poder probar la planificación.
+const pad = (n) => String(n).padStart(2, '0')
+const aFecha = (d) => `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`
+const entregaEn = (dias, hora) => {
+  const d = new Date()
+  d.setDate(d.getDate() + dias)
+  return { fechaEntrega: aFecha(d), horaEntrega: hora }
+}
+const dentroDeUnaHora = new Date(Date.now() + 60 * 60000)
+
 export const initialPedidos = [
   {
     id: '101',
@@ -5,6 +15,7 @@ export const initialPedidos = [
     cliente: 'María López',
     nit: '1085822412',
     origen: 'manual',
+    empleado: { nombre: 'Andrea Gómez', documento: '1020304050' },
     canal: 'encargo',
     pagoUnico: false,
     productos: 4,
@@ -13,6 +24,7 @@ export const initialPedidos = [
     metodo: 'transferencia',
     fecha: '20/10/2026',
     hora: '10:30',
+    ...entregaEn(1, '15:00'),
     items: [
       { nombre: 'Torta de chocolate', cantidad: 1, precio: 45.0 },
       { nombre: 'Croissant', cantidad: 10, precio: 12.0 },
@@ -36,6 +48,7 @@ export const initialPedidos = [
     cliente: 'Carlos Ruiz',
     nit: '1014942603',
     origen: 'manual',
+    empleado: { nombre: 'Andrea Gómez', documento: '1020304050' },
     canal: 'encargo',
     pagoUnico: true,
     productos: 2,
@@ -44,6 +57,8 @@ export const initialPedidos = [
     metodo: 'tarjeta',
     fecha: '20/10/2026',
     hora: '11:15',
+    fechaEntrega: '21/10/2026',
+    horaEntrega: '10:00',
     items: [
       { nombre: 'Torta de chocolate', cantidad: 2, precio: 45.0 },
     ],
@@ -64,6 +79,7 @@ export const initialPedidos = [
     cliente: 'Ana García',
     nit: '1003356886',
     origen: 'manual',
+    empleado: { nombre: 'Andrea Gómez', documento: '1020304050' },
     canal: 'encargo',
     pagoUnico: false,
     productos: 6,
@@ -72,6 +88,7 @@ export const initialPedidos = [
     metodo: 'transferencia',
     fecha: '21/10/2026',
     hora: '09:00',
+    ...entregaEn(3, '10:00'),
     items: [
       { nombre: 'Muffin de arándano', cantidad: 10, precio: 14.0 },
       { nombre: 'Donut glaseado', cantidad: 7, precio: 10.0 },
@@ -85,6 +102,7 @@ export const initialPedidos = [
     cliente: 'José Martínez',
     nit: '1099529223',
     origen: 'manual',
+    empleado: { nombre: 'Andrea Gómez', documento: '1020304050' },
     canal: 'encargo',
     pagoUnico: true,
     productos: 3,
@@ -93,6 +111,8 @@ export const initialPedidos = [
     metodo: 'efectivo',
     fecha: '21/10/2026',
     hora: '10:45',
+    fechaEntrega: '23/10/2026',
+    horaEntrega: '09:00',
     items: [
       { nombre: 'Pan integral', cantidad: 10, precio: 15.0 },
     ],
@@ -105,6 +125,7 @@ export const initialPedidos = [
     cliente: 'Laura Sánchez',
     nit: '1036913810',
     origen: 'manual',
+    empleado: { nombre: 'Andrea Gómez', documento: '1020304050' },
     canal: 'encargo',
     pagoUnico: false,
     productos: 5,
@@ -113,6 +134,7 @@ export const initialPedidos = [
     metodo: 'transferencia',
     fecha: '22/10/2026',
     hora: '08:30',
+    ...entregaEn(2, '09:00'),
     items: [
       { nombre: 'Torta de chocolate', cantidad: 6, precio: 45.0 },
       { nombre: 'Cupcake de vainilla', cantidad: 10, precio: 18.0 },
@@ -127,5 +149,35 @@ export const initialPedidos = [
       },
     ],
     notas: 'Anticipo del 50% recibido',
+  },
+  // Pagado por completo, pero con entrega en una hora: el tiempo no alcanza.
+  {
+    id: '106',
+    usuario: 'Carlos Ruiz',
+    cliente: 'Carlos Ruiz',
+    nit: '1014942603',
+    origen: 'manual',
+    empleado: { nombre: 'Andrea Gómez', documento: '1020304050' },
+    canal: 'encargo',
+    pagoUnico: true,
+    productos: 4,
+    total: 180.0,
+    estado: 'pendiente',
+    metodo: 'transferencia',
+    fecha: aFecha(new Date()),
+    hora: `${pad(new Date().getHours())}:${pad(new Date().getMinutes())}`,
+    fechaEntrega: aFecha(dentroDeUnaHora),
+    horaEntrega: `${pad(dentroDeUnaHora.getHours())}:${pad(dentroDeUnaHora.getMinutes())}`,
+    items: [{ nombre: 'Torta de chocolate', cantidad: 4, precio: 45.0 }],
+    abonos: [
+      {
+        id: 'AB-106-1',
+        slot: 1,
+        monto: 180.0,
+        fecha: aFecha(new Date()),
+        urlComprobante: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=400&auto=format&fit=crop&q=60',
+      },
+    ],
+    notas: 'Pago único recibido',
   },
 ]

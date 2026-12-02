@@ -1,24 +1,30 @@
 import { useState } from 'react'
 
+// cambiarEstadoFn(id, estado, { motivo, password }) devuelve { ok, error }.
 export function useCambiarEstadoPedido(cambiarEstadoFn) {
   const [pedido, setPedido] = useState(null)
   const [estadoSeleccionado, setEstadoSeleccionado] = useState(null)
   const [pasoConfirmacion, setPasoConfirmacion] = useState(false)
   const [procesando, setProcesando] = useState(false)
-  const [motivo, setMotivo] = useState('')
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState(null)
+
+  const limpiar = () => {
+    setPasoConfirmacion(false)
+    setPassword('')
+    setError(null)
+  }
 
   const abrir = (item) => {
     setPedido(item)
     setEstadoSeleccionado(item?.estado ?? null)
-    setPasoConfirmacion(false)
-    setMotivo('')
+    limpiar()
   }
 
   const cerrar = () => {
     setPedido(null)
     setEstadoSeleccionado(null)
-    setPasoConfirmacion(false)
-    setMotivo('')
+    limpiar()
   }
 
   // Paso 1: Solicitar confirmación visual
@@ -28,23 +34,20 @@ export function useCambiarEstadoPedido(cambiarEstadoFn) {
     }
   }
 
-  const regresarASeleccion = () => {
-    setPasoConfirmacion(false)
-  }
+  const regresarASeleccion = () => limpiar()
 
-  // Paso 2: Ejecutar confirmación con manejo de error
+  // Paso 2: Ejecutar. Si falla, se muestra el error y el pedido conserva su estado.
   const confirmar = async () => {
     if (!pedido || !estadoSeleccionado || estadoSeleccionado === pedido.estado) return
 
     setProcesando(true)
+    setError(null)
     try {
-      const exito = await cambiarEstadoFn(pedido.id, estadoSeleccionado, motivo)
-      if (exito) {
-        cerrar()
-      } else {
-        // En caso de fallo, se regresa el estado al previo y se cierra confirmación
-        setPasoConfirmacion(false)
-      }
+      const res = await cambiarEstadoFn(pedido.id, estadoSeleccionado, { password })
+      if (res.ok) cerrar()
+      else setError(res.error)
+    } catch {
+      setError('Ocurrió un error inesperado')
     } finally {
       setProcesando(false)
     }
@@ -58,12 +61,12 @@ export function useCambiarEstadoPedido(cambiarEstadoFn) {
     pasoConfirmacion,
     solicitarConfirmacion,
     regresarASeleccion,
-    motivo,
-    setMotivo,
+    password,
+    setPassword,
+    error,
     procesando,
     abrir,
     cerrar,
     confirmar,
   }
 }
-

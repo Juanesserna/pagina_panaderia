@@ -1,7 +1,10 @@
 import { useMemo, useRef, useState } from 'react'
+import { ordenesService } from '@features/produccion/services/ordenesService'
 import { pedidosService } from '../services/pedidosService'
 import {
   contieneCaracterEspecial,
+  errorEntrega,
+  fechaDesdeCampo,
   fechaHoyFormateada,
   horaActualFormateada,
   normalizarTexto,
@@ -18,9 +21,11 @@ export function useNuevoPedido({ pedidos = [], onPedidoCreado, mostrarNotificaci
   const [fecha, setFecha] = useState('')
   const [hora, setHora] = useState('')
   const [cliente, setCliente] = useState(null)
-  const [canal, setCanal] = useState('encargo')
   const [metodo, setMetodo] = useState('transferencia')
   const [pagoDividido, setPagoDividido] = useState(false) // false = pago único (100%) · true = 2 abonos del 50%
+  const [fechaEntrega, setFechaEntrega] = useState('') // "YYYY-MM-DD"
+  const [horaEntrega, setHoraEntrega] = useState('') // "HH:mm"
+  const [aperturaMs, setAperturaMs] = useState(0)
   const [busqueda, setBusqueda] = useState('')
 
   const clienteTuvoCaracterEspecialRef = useRef(false)
@@ -37,7 +42,14 @@ export function useNuevoPedido({ pedidos = [], onPedidoCreado, mostrarNotificaci
   }, [catalogo, busqueda])
 
   const total = items.reduce((s, i) => s + i.cantidad * i.precio, 0)
-  const puedeRegistrar = items.length > 0 && Boolean(cliente)
+  const errorFechaEntrega = errorEntrega(fechaEntrega, horaEntrega, aperturaMs)
+  const puedeRegistrar = items.length > 0 && Boolean(cliente) && !errorFechaEntrega
+
+  // Minutos que faltarían para cumplir con la entrega si se produjera desde ya (0 = alcanza).
+  const minutosFaltantes =
+    errorFechaEntrega || items.length === 0
+      ? 0
+      : ordenesService.planificar(items, `${fechaDesdeCampo(fechaEntrega)} ${horaEntrega}`, aperturaMs).minutosFaltantes
 
   // Avisa cuando el texto contiene símbolos especiales
   const validarCaracterEspecial = (valor, ref) => {
@@ -60,9 +72,10 @@ export function useNuevoPedido({ pedidos = [], onPedidoCreado, mostrarNotificaci
   const resetFormulario = () => {
     setItems([])
     setCliente(null)
-    setCanal('encargo')
     setMetodo('transferencia')
     setPagoDividido(false)
+    setFechaEntrega('')
+    setHoraEntrega('')
     setBusqueda('')
     clienteTuvoCaracterEspecialRef.current = false
     productoTuvoCaracterEspecialRef.current = false
@@ -73,6 +86,7 @@ export function useNuevoPedido({ pedidos = [], onPedidoCreado, mostrarNotificaci
     setId(siguienteIdPedido(pedidos))
     setFecha(fechaHoyFormateada())
     setHora(horaActualFormateada())
+    setAperturaMs(Date.now())
     setAbierto(true)
   }
 
@@ -116,14 +130,20 @@ export function useNuevoPedido({ pedidos = [], onPedidoCreado, mostrarNotificaci
 
   const confirmar = () => {
     if (!puedeRegistrar) return
+    const errorActual = errorEntrega(fechaEntrega, horaEntrega)
+    if (errorActual) {
+      mostrarNotificacion?.('error', 'Fecha de entrega no válida', errorActual)
+      return
+    }
     const usuario = pedidosService.obtenerUsuarioActual()
     const nuevoPedido = {
       id,
       usuario: usuario.nombre,
+      empleado: { nombre: usuario.nombre, documento: usuario.nit },
       cliente: cliente.nombre || 'Cliente no especificado',
       nit: cliente.nit,
       origen: 'manual',
-      canal,
+      canal: 'encargo', // todo pedido es un encargo
       pagoUnico: !pagoDividido,
       productos: items.reduce((s, i) => s + i.cantidad, 0),
       total,
@@ -131,6 +151,8 @@ export function useNuevoPedido({ pedidos = [], onPedidoCreado, mostrarNotificaci
       metodo,
       fecha,
       hora,
+      fechaEntrega: fechaDesdeCampo(fechaEntrega),
+      horaEntrega,
       items,
       abonos: [],
       notas: '',
@@ -153,12 +175,16 @@ export function useNuevoPedido({ pedidos = [], onPedidoCreado, mostrarNotificaci
     hora,
     cliente,
     setCliente,
-    canal,
-    setCanal,
     metodo,
     setMetodo,
     pagoDividido,
     setPagoDividido,
+    fechaEntrega,
+    setFechaEntrega,
+    horaEntrega,
+    setHoraEntrega,
+    errorFechaEntrega,
+    minutosFaltantes,
     busqueda,
     onBusquedaChange,
     onClienteInputChange,

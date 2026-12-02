@@ -1,8 +1,8 @@
 import { useState, useMemo } from 'react'
-import { esEstadoFinal, formatFecha } from '@features/produccion/utils/produccionHelpers'
+import { calcularFechaPrevista, crearItem, esEstadoFinal, formatFecha } from '@features/produccion/utils/produccionHelpers'
 
 // Estado del formulario "Nueva orden" / "Editar orden" (modal master-detail).
-export function useOrdenForm(catalogo) {
+export function useOrdenForm(catalogo, tiempos, unidades) {
   const [open, setOpen] = useState(false)
   const [mode, setMode] = useState('nueva')
   const [editingId, setEditingId] = useState(null)
@@ -36,20 +36,24 @@ export function useOrdenForm(catalogo) {
     setEditingOrden(orden)
     setBusqueda('')
     setItems(orden.items.map((i) => ({ ...i })))
+    setFechaSolicitud(orden.fechaSolicitud)
     setOpen(true)
   }
 
   const cerrar = () => setOpen(false)
 
+  // Un producto completado ya no admite cambios en lo solicitado.
+  const estaCompletado = (nombre) => items.some((i) => i.nombre === nombre && i.estadoActual === 'completado')
+
   // Agrega 1 unidad (la cantidad se modifica solo en el resumen). Devuelve true si se agregó.
   const agregarProducto = (nombre) => {
-    if (!nombre) return false
+    if (!nombre || estaCompletado(nombre)) return false
     setItems((prev) => {
       const existente = prev.find((i) => i.nombre === nombre)
       if (existente) {
-        return prev.map((i) => (i.nombre === nombre ? { ...i, cantidad: i.cantidad + 1 } : i))
+        return prev.map((i) => (i.nombre === nombre ? { ...i, cantidadSolicitada: i.cantidadSolicitada + 1 } : i))
       }
-      return [...prev, { nombre, cantidad: 1 }]
+      return [...prev, crearItem(nombre, unidades[nombre])]
     })
     return true
   }
@@ -60,16 +64,20 @@ export function useOrdenForm(catalogo) {
   }
 
   const quitarProducto = (nombre) => {
+    if (estaCompletado(nombre)) return
     setItems((prev) => prev.filter((i) => i.nombre !== nombre))
   }
 
   const actualizarCantidad = (nombre, nuevaCantidad) => {
+    if (estaCompletado(nombre)) return
     if (nuevaCantidad <= 0) {
       quitarProducto(nombre)
       return
     }
-    setItems((prev) => prev.map((i) => (i.nombre === nombre ? { ...i, cantidad: nuevaCantidad } : i)))
+    setItems((prev) => prev.map((i) => (i.nombre === nombre ? { ...i, cantidadSolicitada: nuevaCantidad } : i)))
   }
+
+  const fechaPrevista = items.length > 0 ? calcularFechaPrevista(fechaSolicitud, items, tiempos, editingOrden?.fechaEntrega) : 'Por definir'
 
   return {
     open,
@@ -81,7 +89,9 @@ export function useOrdenForm(catalogo) {
     setBusqueda,
     formId,
     fechaSolicitud,
+    fechaPrevista,
     productosFiltrados,
+    unidades,
     abrirNueva,
     abrirEditar,
     cerrar,
