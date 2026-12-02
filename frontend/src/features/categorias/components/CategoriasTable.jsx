@@ -17,7 +17,7 @@ import { HEADER_SX, EMPTY_STATE_SX } from './comunes/tablaEstilos'
 import FilaCategoria from './FilaCategoria'
 
 const COLUMNAS = [
-  { titulo: 'CÓDIGO', ancho: 90, columna: 'codigo' },
+  { titulo: 'ID', ancho: 90, columna: 'id' },
   { titulo: 'IMAGEN', ancho: 100 },
   { titulo: 'CATEGORÍA', ancho: 280, columna: 'nombre' },
   { titulo: 'TIPO', ancho: 200, columna: 'tipo' },

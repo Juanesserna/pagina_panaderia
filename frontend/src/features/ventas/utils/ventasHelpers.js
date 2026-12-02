@@ -46,10 +46,9 @@ export const obtenerNombreCliente = (venta) => {
 // Las ventas por página las hace el cliente: solo las manuales tienen empleado asociado.
 export const tieneEmpleado = (venta) => venta.canal !== 'pagina'
 
-// Siguiente id disponible a partir de las ventas existentes ("#2851" → "#2852")
+// Siguiente id disponible a partir de las ventas existentes (2851 → 2852)
 export const siguienteIdVenta = (ventas) => {
-  const maxNum = ventas.reduce((max, v) => Math.max(max, parseInt(v.id.replace('#', ''), 10) || 0), 0)
-  return `#${maxNum + 1}`
+  return ventas.reduce((max, v) => Math.max(max, v.id), 0) + 1
 }
 
 // ---------- Fechas ----------

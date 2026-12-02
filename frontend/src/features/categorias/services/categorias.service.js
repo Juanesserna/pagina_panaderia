@@ -4,7 +4,6 @@ import { COLORES_CATEGORIA } from '../constants/coloresCategoria'
 export const categorias = [
   {
     id: 1,
-    codigo: 'CAT-001',
     nombre: 'Panadería',
     color: COLORES_CATEGORIA.cafe,
     tipo: 'Ambos',
@@ -16,7 +15,6 @@ export const categorias = [
   },
   {
     id: 2,
-    codigo: 'CAT-002',
     nombre: 'Repostería',
     color: COLORES_CATEGORIA.verde,
     tipo: 'Producto',
@@ -28,7 +26,6 @@ export const categorias = [
   },
   {
     id: 3,
-    codigo: 'CAT-003',
     nombre: 'Snacks',
     color: COLORES_CATEGORIA.naranja,
     tipo: 'Producto',
@@ -40,7 +37,6 @@ export const categorias = [
   },
   {
     id: 4,
-    codigo: 'CAT-004',
     nombre: 'Café y bebidas',
     color: COLORES_CATEGORIA.azul,
     tipo: 'Insumo',
@@ -52,7 +48,6 @@ export const categorias = [
   },
   {
     id: 5,
-    codigo: 'CAT-005',
     nombre: 'Combos',
     color: COLORES_CATEGORIA.morado,
     tipo: 'Ambos',
@@ -64,7 +59,6 @@ export const categorias = [
   },
   {
     id: 6,
-    codigo: 'CAT-006',
     nombre: 'Temporada',
     color: COLORES_CATEGORIA.rosado,
     tipo: 'Producto',
@@ -76,7 +70,6 @@ export const categorias = [
   },
   {
     id: 7,
-    codigo: 'CAT-007',
     nombre: 'Sin gluten',
     color: COLORES_CATEGORIA.gris,
     tipo: 'Producto',
@@ -88,7 +81,6 @@ export const categorias = [
   },
   {
     id: 8,
-    codigo: 'CAT-008',
     nombre: 'Empaques e insumos',
     color: COLORES_CATEGORIA.celeste,
     tipo: 'Insumo',

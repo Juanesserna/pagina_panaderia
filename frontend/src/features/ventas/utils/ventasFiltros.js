@@ -24,7 +24,7 @@ export function filtrarVentas(ventas, search, filtros) {
         v.usuario.toLowerCase().includes(q) ||
         (v.cliente ?? '').toLowerCase().includes(q) ||
         (v.nit ?? '').toLowerCase().includes(q) ||
-        v.id.includes(search)
+        String(v.id).includes(search)
     )
   }
   if (filtros.estado) data = data.filter((v) => v.estado === filtros.estado)
@@ -57,12 +57,10 @@ export function filtrarVentas(ventas, search, filtros) {
   return data
 }
 
-const numeroDeId = (venta) => parseInt(venta.id.replace('#', ''), 10)
-
 export function ordenarVentas(ventas, sortKey, sortDir) {
   return [...ventas].sort((a, b) => {
     let cmp = 0
-    if (sortKey === 'id') cmp = numeroDeId(a) - numeroDeId(b)
+    if (sortKey === 'id') cmp = a.id - b.id
     if (sortKey === 'total') cmp = a.total - b.total
     return sortDir === 'asc' ? cmp : -cmp
   })

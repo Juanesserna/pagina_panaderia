@@ -5,15 +5,15 @@
 // Canal de la venta: "pagina" | "encargo" | "presencial"
 // pagoUnico: true = un solo pago del 100% · false = dos abonos del 50% (solo aplica a "encargo")
 export const initialVentas = [
-  { id: "#2851", usuario: "María López", origen: "pagina", canal: "pagina", pagoUnico: true, nit: "1085822412", productos: 5, total: 285.0, estado: "completado", fecha: "20/06/2026", hora: "09:42", metodo: "tarjeta" },
-  { id: "#2850", usuario: "Carlos Ruiz", origen: "pagina", canal: "presencial", empleado: { nombre: "Andrea Gómez", documento: "1020304050" }, pagoUnico: true, nit: "1014942603", productos: 1, total: 520.0, estado: "en proceso", fecha: "20/06/2026", hora: "09:35", metodo: "efectivo" },
-  { id: "#2849", usuario: "Ana García", origen: "pagina", canal: "pagina", pagoUnico: true, nit: "1003356886", productos: 4, total: 160.0, estado: "completado", fecha: "20/06/2026", hora: "09:18", metodo: "tarjeta" },
-  { id: "#2847", usuario: "Laura Sánchez", origen: "pagina", canal: "presencial", empleado: { nombre: "Andrea Gómez", documento: "1020304050" }, pagoUnico: true, nit: "1036913810", productos: 2, total: 185.0, estado: "completado", fecha: "20/06/2026", hora: "08:52", metodo: "efectivo" },
-  { id: "#2846", usuario: "Pedro Flores", origen: "pagina", canal: "pagina", pagoUnico: true, nit: "1032868828", productos: 12, total: 210.0, estado: "anulado", fecha: "20/06/2026", hora: "08:40", metodo: "tarjeta" },
-  { id: "#2844", usuario: "Diego Romero", origen: "pagina", canal: "presencial", empleado: { nombre: "Andrea Gómez", documento: "1020304050" }, pagoUnico: true, nit: "1018728463", productos: 6, total: 780.0, estado: "completado", fecha: "19/06/2026", hora: "16:55", metodo: "efectivo" },
-  { id: "#2843", usuario: "Valentina Cruz", origen: "pagina", canal: "pagina", pagoUnico: true, nit: "1098847493", productos: 2, total: 95.0, estado: "completado", fecha: "19/06/2026", hora: "16:12", metodo: "transferencia" },
-  { id: "#2841", usuario: "Isabella Mora", origen: "pagina", canal: "presencial", empleado: { nombre: "Andrea Gómez", documento: "1020304050" }, pagoUnico: true, nit: "1090825067", productos: 7, total: 355.0, estado: "completado", fecha: "19/06/2026", hora: "14:30", metodo: "efectivo" },
-  { id: "#2840", usuario: "Mateo Silva", origen: "pagina", canal: "pagina", pagoUnico: true, nit: "1099410741", productos: 1, total: 890.0, estado: "pendiente", fecha: "19/06/2026", hora: "13:20", metodo: "transferencia" },
+  { id: 2851, usuario: "María López", origen: "pagina", canal: "pagina", pagoUnico: true, nit: "1085822412", productos: 5, total: 285.0, estado: "completado", fecha: "20/06/2026", hora: "09:42", metodo: "tarjeta" },
+  { id: 2850, usuario: "Carlos Ruiz", origen: "pagina", canal: "presencial", empleado: { nombre: "Andrea Gómez", documento: "1020304050" }, pagoUnico: true, nit: "1014942603", productos: 1, total: 520.0, estado: "en proceso", fecha: "20/06/2026", hora: "09:35", metodo: "efectivo" },
+  { id: 2849, usuario: "Ana García", origen: "pagina", canal: "pagina", pagoUnico: true, nit: "1003356886", productos: 4, total: 160.0, estado: "completado", fecha: "20/06/2026", hora: "09:18", metodo: "tarjeta" },
+  { id: 2847, usuario: "Laura Sánchez", origen: "pagina", canal: "presencial", empleado: { nombre: "Andrea Gómez", documento: "1020304050" }, pagoUnico: true, nit: "1036913810", productos: 2, total: 185.0, estado: "completado", fecha: "20/06/2026", hora: "08:52", metodo: "efectivo" },
+  { id: 2846, usuario: "Pedro Flores", origen: "pagina", canal: "pagina", pagoUnico: true, nit: "1032868828", productos: 12, total: 210.0, estado: "anulado", fecha: "20/06/2026", hora: "08:40", metodo: "tarjeta" },
+  { id: 2844, usuario: "Diego Romero", origen: "pagina", canal: "presencial", empleado: { nombre: "Andrea Gómez", documento: "1020304050" }, pagoUnico: true, nit: "1018728463", productos: 6, total: 780.0, estado: "completado", fecha: "19/06/2026", hora: "16:55", metodo: "efectivo" },
+  { id: 2843, usuario: "Valentina Cruz", origen: "pagina", canal: "pagina", pagoUnico: true, nit: "1098847493", productos: 2, total: 95.0, estado: "completado", fecha: "19/06/2026", hora: "16:12", metodo: "transferencia" },
+  { id: 2841, usuario: "Isabella Mora", origen: "pagina", canal: "presencial", empleado: { nombre: "Andrea Gómez", documento: "1020304050" }, pagoUnico: true, nit: "1090825067", productos: 7, total: 355.0, estado: "completado", fecha: "19/06/2026", hora: "14:30", metodo: "efectivo" },
+  { id: 2840, usuario: "Mateo Silva", origen: "pagina", canal: "pagina", pagoUnico: true, nit: "1099410741", productos: 1, total: 890.0, estado: "pendiente", fecha: "19/06/2026", hora: "13:20", metodo: "transferencia" },
 ];
 
 // TODO: este usuario debe venir de features/auth, no del mock de ventas.
@@ -49,7 +49,7 @@ export const catalogoPanaderia = [
 
 // Genera líneas de detalle simuladas para ventas que no traen "items".
 function generarProductosVenta(venta) {
-  const seed = parseInt(venta.id.replace("#", ""), 10) || 0;
+  const seed = venta.id;
   const numLineas = Math.max(1, Math.min(venta.productos, (seed % 4) + 1));
   const lineas = [];
   let restante = venta.productos;
