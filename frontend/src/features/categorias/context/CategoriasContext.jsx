@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react'
 import { CategoriasContext } from './categoriasContextObject'
 import { categorias as categoriasIniciales } from '../services/categorias.service'
-import { COLOR_CATEGORIA_NUEVA } from '../constants/coloresCategoria'
 
 // Id numérico consecutivo: 1, 2, 3... (en la base lo genera PostgreSQL)
 const siguienteId = (categoriasExistentes) =>
@@ -17,11 +16,9 @@ export function CategoriasProvider({ children }) {
       setCategorias((prev) => {
         const categoria = {
           id: siguienteId(prev),
-          color: COLOR_CATEGORIA_NUEVA,
           productosCount: 0,
           insumosCount: 0,
           ...nuevaCategoria,
-          creada: new Date().toLocaleDateString('es-CO'),
         }
         return [categoria, ...prev]
       })
