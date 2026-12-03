@@ -16,8 +16,8 @@ import logoImg from '@assets/img/logo_claro.webp'
 
 const links = [
   { label: 'Catálogo', to: ROUTES.CATALOGO },
-  { label: 'Nosotros', to: { pathname: ROUTES.LANDING, hash: '#nosotros' } },
-  { label: 'Pedidos', to: { pathname: ROUTES.LANDING, hash: '#proceso' } },
+  { label: 'Nosotros', to: ROUTES.NOSOTROS },
+  { label: 'Pedidos', to: ROUTES.PEDIDOS_ESPECIALES },
   { label: 'Contacto', to: { pathname: ROUTES.LANDING, hash: '#footer' } },
 ]
 
