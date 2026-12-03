@@ -1,16 +1,22 @@
 // src/features/landing/pages/CheckoutPage.jsx
+import { useState, useSyncExternalStore } from 'react'
 import { Link as RouterLink, useNavigate, useOutletContext } from 'react-router-dom'
 import { Box, Typography, Button, IconButton } from '@mui/material'
-import { IconInfoCircle, IconTrash, IconBuildingStore } from '@tabler/icons-react'
+import { IconInfoCircle, IconTrash, IconBuildingStore, IconBuildingBank } from '@tabler/icons-react'
 import { fonts } from '@app/theme/colors'
 import { formatPrice } from '../components/Products'
 import { useCart } from '../context/CartContext'
 import { ROUTES } from '@app/router/routes' // ← ajusta esta ruta
+import { estaAutenticado, obtenerClienteActual, suscribirAuth } from '@features/auth/services/authService'
+import { ventasService } from '@features/ventas/services/ventasService'
+import { DATOS_TRANSFERENCIA } from '../constants/contacto.constants'
 
 export default function CheckoutPage() {
   const { isDark } = useOutletContext()
   const navigate = useNavigate()
-  const { items, count, subtotal, updateQty, removeItem } = useCart()
+  const { items, count, subtotal, updateQty, removeItem, clear } = useCart()
+  const autenticado = useSyncExternalStore(suscribirAuth, estaAutenticado)
+  const [error, setError] = useState('')
 
   const text = isDark ? '#F3E9DC' : '#2E1810'
   const muted = isDark ? 'rgba(243,233,220,0.6)' : 'rgba(46,24,16,0.55)'
@@ -22,8 +28,25 @@ export default function CheckoutPage() {
     minHeight: '100vh',
   }
 
-  // Sin datos por ahora: al pagar se envía al login (el carrito queda guardado)
-  const handlePagar = () => navigate(ROUTES.LOGIN, { state: { from: ROUTES.CHECKOUT } })
+  // Sin sesión: va al login y vuelve aquí (el carrito queda guardado).
+  // Con sesión: crea la venta (canal página, pago por transferencia) y lleva a "Mis pedidos".
+  const handlePagar = () => {
+    const cliente = obtenerClienteActual()
+    if (!cliente) {
+      navigate(ROUTES.LOGIN, { state: { from: ROUTES.CHECKOUT } })
+      return
+    }
+    try {
+      const venta = ventasService.crearVentaPagina({
+        cliente,
+        items: items.map((i) => ({ idProducto: i.id, nombre: i.name, precio: i.price, cantidad: i.qty })),
+      })
+      clear()
+      navigate(ROUTES.MIS_PEDIDOS, { state: { ventaCreada: venta.id } })
+    } catch (e) {
+      setError(e.message || 'No se pudo registrar tu pedido. Intenta de nuevo.')
+    }
+  }
 
   /* ───────── Carrito vacío ───────── */
   if (items.length === 0) {
@@ -76,8 +99,9 @@ export default function CheckoutPage() {
             <IconInfoCircle size={20} stroke={1.5} />
           </Box>
           <Typography sx={{ fontFamily: fonts.sans, fontSize: 14, lineHeight: 1.6, color: text }}>
-            Para realizar un pedido debes estar registrado. Al pagar te llevaremos a iniciar sesión y tus
-            productos seguirán guardados en tu carrito.
+            {autenticado
+              ? 'El pago se hace por transferencia. Al confirmar, tu pedido queda registrado y desde "Mis pedidos" subes el comprobante; cuando lo verifiquemos te avisamos para que lo recojas.'
+              : 'Para realizar un pedido debes estar registrado. Al continuar te llevaremos a iniciar sesión y tus productos seguirán guardados en tu carrito.'}
           </Typography>
         </Box>
 
@@ -189,12 +213,38 @@ export default function CheckoutPage() {
               <Typography sx={{ fontFamily: fonts.serif, fontSize: 30, color: text }}>{formatPrice(subtotal)}</Typography>
             </Box>
 
+            {/* Pago por transferencia */}
+            <Box sx={{ mt: 2.5, p: 2, borderRadius: 1, border: '1px solid rgba(192,133,82,0.3)', bgcolor: isDark ? 'rgba(192,133,82,0.08)' : '#FAF5EE' }}>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, color: '#C08552', mb: 1.25 }}>
+                <IconBuildingBank size={18} stroke={1.5} />
+                <Typography sx={{ fontFamily: fonts.sans, fontSize: 12, fontWeight: 500, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'inherit' }}>
+                  Pago por transferencia
+                </Typography>
+              </Box>
+              {[
+                ['Banco', DATOS_TRANSFERENCIA.banco],
+                ['Cuenta', `${DATOS_TRANSFERENCIA.tipoCuenta} · ${DATOS_TRANSFERENCIA.numero}`],
+                ['Titular', DATOS_TRANSFERENCIA.titular],
+              ].map(([etiqueta, valor]) => (
+                <Box key={etiqueta} sx={{ display: 'flex', justifyContent: 'space-between', gap: 2, py: 0.25 }}>
+                  <Typography sx={{ fontFamily: fonts.sans, fontSize: 13, color: muted }}>{etiqueta}</Typography>
+                  <Typography sx={{ fontFamily: fonts.sans, fontSize: 13, color: text, textAlign: 'right' }}>{valor}</Typography>
+                </Box>
+              ))}
+            </Box>
+
+            {error && (
+              <Typography role="alert" sx={{ fontFamily: fonts.sans, fontSize: 13, color: 'error.main', mt: 2 }}>
+                {error}
+              </Typography>
+            )}
+
             <Button
               fullWidth
               onClick={handlePagar}
               sx={{ mt: 3, bgcolor: '#5B3023', color: '#FAF5EE', py: 1.75, fontSize: 13, '&:hover': { bgcolor: '#4a2519' } }}
             >
-              Confirmar y pagar
+              {autenticado ? 'Confirmar pedido' : 'Iniciar sesión para comprar'}
             </Button>
             <Button
               component={RouterLink}

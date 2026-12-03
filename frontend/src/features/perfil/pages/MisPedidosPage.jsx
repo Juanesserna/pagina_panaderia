@@ -1,10 +1,10 @@
 // src/features/pedidos/pages/MisPedidosPage.jsx
-import { useState, useMemo, useRef } from 'react'
+import { useState, useMemo, useRef, useSyncExternalStore } from 'react'
 import {
     Box, Stack, Typography, IconButton, Collapse, OutlinedInput, InputAdornment, Chip,
 } from '@mui/material'
 import { useTheme } from '@mui/material/styles'
-import { Link as RouterLink } from 'react-router-dom'
+import { Link as RouterLink, useLocation } from 'react-router-dom'
 import {
     IconSearch,
     IconFilter,
@@ -15,69 +15,20 @@ import {
     IconShoppingBag,
     IconX,
     IconChevronRight,
+    IconCircleCheck,
 } from '@tabler/icons-react'
-import {
-    initialVentas, estadoVariant, estadoOptions,
-    usuarioAutenticado,
-    obtenerProductosVenta, obtenerNombreCliente, parseFechaVenta, fechaHoyFormateada, PAGE_SIZE,
-} from '@features/ventas/data/ventasMockData'
+import { estadoVariant, estadoOptions, PAGE_SIZE } from '@features/ventas/constants/ventas.constants'
+import { obtenerNombreCliente, parseFechaVenta } from '@features/ventas/utils/ventasHelpers'
+import { ventasService } from '@features/ventas/services/ventasService'
+import { estaAutenticado, obtenerClienteActual, suscribirAuth } from '@features/auth/services/authService'
 import { Button, ImageWithFallback, Input, Modal, Pagination, StatusBadge } from '@shared/ui'
 import { ROUTES } from '@app/router/routes' // ← ajusta esta ruta
 
-// ---------- Pedidos de muestra (borrar cuando haya datos reales) ----------
-const pedidosMuestra = [
-    {
-        id: 9001,
-        cliente: usuarioAutenticado.nombre,
-        nit: usuarioAutenticado.nit,
-        metodo: 'Efectivo',
-        canal: 'Presencial',
-        total: 18.5,
-        estado: 'completado',
-        fecha: '20/09/2026',
-        hora: '09:15',
-        productos: 3,
-        items: [
-            { nombre: 'Pan de bono', cantidad: 2, precio: 3.5 },
-            { nombre: 'Croissant', cantidad: 1, precio: 4.5 },
-            { nombre: 'Café americano', cantidad: 1, precio: 7.0 },
-        ],
-    },
-    {
-        id: 9003,
-        cliente: usuarioAutenticado.nombre,
-        nit: usuarioAutenticado.nit,
-        metodo: 'tarjeta',
-        canal: 'Pagina',
-        total: 45.0,
-        estado: 'cancelado',
-        fecha: '18/09/2026',
-        hora: '11:05',
-        productos: 4,
-        items: [
-            { nombre: 'Torta de vainilla (entera)', cantidad: 1, precio: 30.0 },
-            { nombre: 'Galletas de mantequilla', cantidad: 3, precio: 5.0 },
-        ],
-    },
-    {
-        id: 9002,
-        cliente: usuarioAutenticado.nombre,
-        nit: usuarioAutenticado.nit,
-        metodo: 'Transferencia',
-        canal: 'Pagina',
-        total: 12.0,
-        estado: 'pendiente',
-        fecha: '23/09/2026',
-        hora: '15:40',
-        productos: 2,
-        items: [
-            { nombre: 'Pan integral', cantidad: 1, precio: 5.0 },
-            { nombre: 'Torta de chocolate (porción)', cantidad: 1, precio: 7.0 },
-        ],
-    },
-]
-
 const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : '')
+
+// 12500 → "$12.500" (con decimales solo si los tiene)
+const formatoPrecio = (valor) => `$${(Number(valor) || 0).toLocaleString('es-CO', { maximumFractionDigits: 2 })}`
+const obtenerProductosVenta = (venta) => ventasService.obtenerDetalleVenta(venta)
 
 // "Cancelado" ahora se muestra al cliente como "Rechazado" (el valor interno 'cancelado' no cambia,
 // para no romper estadoVariant ni la lógica que ya depende de ese valor).
@@ -97,10 +48,6 @@ const metodoOptions = [
     { value: 'transferencia', label: 'Transferencia' },
 ]
 
-// En "Mis pedidos" solo se admite 1 comprobante por pedido, sin importar el canal
-function esPedidoDelUsuarioActual(venta) {
-    return venta.nit === usuarioAutenticado.nit || venta.cliente === usuarioAutenticado.nombre
-}
 
 function FilterLabel({ children }) {
     return (
@@ -139,9 +86,16 @@ export default function MisPedidosPage() {
     const accent = '#C97A45'
     const dark = '#5B3023'
 
-    const [ventas] = useState(() =>
-        [...initialVentas, ...pedidosMuestra].filter(esPedidoDelUsuarioActual)
+    // Compras del cliente con sesión iniciada (incluye las que acaba de hacer en el checkout)
+    const autenticado = useSyncExternalStore(suscribirAuth, estaAutenticado)
+    const nitCliente = autenticado ? obtenerClienteActual()?.nit : null
+    const todasLasVentas = useSyncExternalStore(ventasService.suscribir, ventasService.listarVentas)
+    const ventas = useMemo(
+        () => (nitCliente ? todasLasVentas.filter((v) => v.nit === nitCliente) : []),
+        [todasLasVentas, nitCliente]
     )
+    const { state } = useLocation()
+    const ventaCreada = state?.ventaCreada
     const [search, setSearch] = useState('')
     const [page, setPage] = useState(1)
     const [showModal, setShowModal] = useState(false)
@@ -166,7 +120,8 @@ export default function MisPedidosPage() {
 
     const comprobanteRef = useRef(null)
 
-    const [abonos, setAbonos] = useState([])
+    // En "Mis pedidos" solo se admite 1 comprobante por pedido; se guarda en Ventas para que la panadería lo vea
+    const abonos = useSyncExternalStore(ventasService.suscribirAbonos, ventasService.listarAbonos)
     const [showAbonoModal, setShowAbonoModal] = useState(false)
     const [ventaAbonoModal, setVentaAbonoModal] = useState(null)
     const abonoInputRef = useRef(null)
@@ -204,16 +159,7 @@ export default function MisPedidosPage() {
 
         const idVenta = ventaAbonoModal.id
         const reader = new FileReader()
-        reader.onload = () => {
-            const urlComprobante = reader.result
-            setAbonos((prev) => {
-                const existe = prev.some((a) => a.idVenta === idVenta && a.slot === 1)
-                if (existe) {
-                    return prev.map((a) => (a.idVenta === idVenta && a.slot === 1 ? { ...a, urlComprobante, fecha: fechaHoyFormateada() } : a))
-                }
-                return [...prev, { id: `AB-${idVenta}-1`, idVenta, slot: 1, fecha: fechaHoyFormateada(), urlComprobante }]
-            })
-        }
+        reader.onload = () => ventasService.registrarComprobante(idVenta, 1, reader.result)
         reader.readAsDataURL(file)
     }
 
@@ -270,6 +216,20 @@ export default function MisPedidosPage() {
                 <Typography sx={{ fontSize: 14, color: 'text.secondary', mb: 4, maxWidth: 520 }}>
                     Consulta el estado de tus compras, revisa tu comprobante y sube tu soporte de pago cuando lo necesites.
                 </Typography>
+
+                {ventaCreada && (
+                    <Stack direction="row" spacing={1.5} sx={{ alignItems: 'flex-start', mb: 3, p: 2, borderRadius: 3, border: '1px solid', borderColor: 'success.main' }}>
+                        <Box sx={{ color: 'success.main', display: 'flex', mt: 0.25 }}><IconCircleCheck size={20} /></Box>
+                        <Box>
+                            <Typography sx={{ fontSize: 14, fontWeight: 700, color: isDark ? '#F3E9DC' : '#2E1810' }}>
+                                ¡Recibimos tu pedido {ventaCreada}!
+                            </Typography>
+                            <Typography sx={{ fontSize: 13, color: 'text.secondary' }}>
+                                Haz la transferencia y sube el comprobante con el botón "Pagos". Cuando lo verifiquemos, tu pedido estará listo para recoger en la panadería.
+                            </Typography>
+                        </Box>
+                    </Stack>
+                )}
 
                 {/* Buscador + filtro */}
                 <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} alignItems={{ xs: 'stretch', sm: 'center' }} sx={{ mb: 2 }}>
@@ -384,17 +344,18 @@ export default function MisPedidosPage() {
                     <Box sx={{ textAlign: 'center', py: 8, borderRadius: 3, border: '1px dashed', borderColor: isDark ? 'rgba(192,133,82,0.25)' : '#E5DCD3' }}>
                         <IconShoppingBag size={32} stroke={1.3} color={accent} />
                         <Typography sx={{ mt: 1.5, fontSize: 15, fontWeight: 600, color: isDark ? '#F3E9DC' : '#2E1810' }}>
-                            Aún no tienes pedidos
+                            {nitCliente ? 'Aún no tienes pedidos' : 'Inicia sesión para ver tus pedidos'}
                         </Typography>
                         <Typography sx={{ fontSize: 13, color: 'text.secondary', mb: 2.5 }}>
-                            Explora la carta y haz tu primer pedido.
+                            {nitCliente ? 'Explora el catálogo y haz tu primer pedido.' : 'Aquí verás tus compras y podrás subir el comprobante de pago.'}
                         </Typography>
                         <Button
                             component={RouterLink}
-                            to={ROUTES.CATALOGO}
+                            to={nitCliente ? ROUTES.CATALOGO : ROUTES.LOGIN}
+                            state={nitCliente ? undefined : { from: ROUTES.MIS_PEDIDOS }}
                             sx={{ bgcolor: dark, color: '#FAF5EE', px: 3, borderRadius: '999px', '&:hover': { bgcolor: '#4a2519' } }}
                         >
-                            Ver catálogo
+                            {nitCliente ? 'Ver catálogo' : 'Iniciar sesión'}
                         </Button>
                     </Box>
                 ) : (
@@ -499,7 +460,7 @@ export default function MisPedidosPage() {
                                                 Total
                                             </Typography>
                                             <Typography sx={{ fontSize: 17, fontWeight: 700, color: accent }}>
-                                                ${r.total.toFixed(2)}
+                                                {formatoPrecio(r.total)}
                                             </Typography>
                                         </Box>
                                     </Stack>
@@ -552,7 +513,7 @@ export default function MisPedidosPage() {
                                                     {p.cantidad}x {p.nombre}
                                                 </Typography>
                                                 <Typography sx={{ fontSize: 12.5, color: 'text.secondary' }}>
-                                                    ${(p.precio * p.cantidad).toFixed(2)}
+                                                    {formatoPrecio(p.precio * p.cantidad)}
                                                 </Typography>
                                             </Stack>
                                         ))}
@@ -597,7 +558,7 @@ export default function MisPedidosPage() {
                                     <Box key={idx} sx={{ display: 'flex', gap: 1 }}>
                                         <span>{p.cantidad}x</span>
                                         <span style={{ flex: 1 }}>{p.nombre}</span>
-                                        <span>${(p.precio * p.cantidad).toFixed(2)}</span>
+                                        <span>{formatoPrecio(p.precio * p.cantidad)}</span>
                                     </Box>
                                 ))}
                             </Box>
@@ -608,7 +569,7 @@ export default function MisPedidosPage() {
                                 </Box>
                                 <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', pt: 0.75 }}>
                                     <Typography sx={{ fontWeight: 700, fontSize: 13 }}>TOTAL</Typography>
-                                    <Typography sx={{ fontWeight: 700, fontSize: 16, color: accent }}>${selected.total.toFixed(2)}</Typography>
+                                    <Typography sx={{ fontWeight: 700, fontSize: 16, color: accent }}>{formatoPrecio(selected.total)}</Typography>
                                 </Box>
                             </Box>
 
@@ -653,7 +614,7 @@ export default function MisPedidosPage() {
                         >
                             <Box>
                                 <FilterLabel>Total a pagar</FilterLabel>
-                                <Typography sx={{ fontWeight: 700, fontSize: 15, color: accent }}>${ventaAbonoModal.total.toFixed(2)}</Typography>
+                                <Typography sx={{ fontWeight: 700, fontSize: 15, color: accent }}>{formatoPrecio(ventaAbonoModal.total)}</Typography>
                             </Box>
                             <Box>
                                 <FilterLabel>Estado del pago</FilterLabel>
