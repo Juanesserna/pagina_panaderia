@@ -12,6 +12,11 @@ const VALORES_INICIALES = {
   cantMaximaProduccion: '100',
   imagen: '',
   activo: true,
+  unidadMedida: 'und',
+  requiereProduccion: true,
+  tiempoProduccion: '',
+  produccionAutomatica: false,
+  horariosProduccion: [],
 }
 
 const esUrlValida = (url) => {
@@ -100,6 +105,13 @@ export function useValidacionProducto(valoresInicialesParam = VALORES_INICIALES)
       errores.cantMinimaProduccion = 'La cantidad mínima no puede superar la máxima'
     }
 
+    if (valores.requiereProduccion !== false && !esEnteroPositivo(valores.tiempoProduccion)) {
+      errores.tiempoProduccion = 'Ingresa los minutos por unidad (entero mayor a 0)'
+    }
+    if (valores.requiereProduccion !== false && valores.produccionAutomatica && !(valores.horariosProduccion?.length > 0)) {
+      errores.horariosProduccion = 'Elige al menos una franja'
+    }
+
     const imagen = valores.imagen?.trim() ?? ''
     if (esVendible && imagen === '') {
       errores.imagen = 'Ingresa la URL de la imagen del producto'
@@ -118,7 +130,7 @@ export function useValidacionProducto(valoresInicialesParam = VALORES_INICIALES)
     const errores = validar()
     const orden = [
       'nombre', 'categoria', 'tipo', 'precioVenta', 'stockActual', 'stockMinimo',
-      'cantMinimaProduccion', 'cantMaximaProduccion', 'imagen',
+      'cantMinimaProduccion', 'cantMaximaProduccion', 'tiempoProduccion', 'horariosProduccion', 'imagen',
     ]
     for (const campo of orden) {
       if (errores[campo]) return campo

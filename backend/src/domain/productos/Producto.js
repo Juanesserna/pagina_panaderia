@@ -3,6 +3,9 @@ import { ValidationError } from '../shared/errors.js'
 export const TIPOS = ['TERMINADO', 'INTERMEDIO']
 const ESTADOS_GUARDADOS = ['ACTIVO', 'INACTIVO']
 const ORIGENES = ['INSUMO', 'PRODUCTO']
+// Mismos valores que tb_unidad_medida (abreviatura) y tb_horario (descripcion)
+export const UNIDADES = ['kg', 'g', 'L', 'ml', 'und']
+export const HORARIOS = ['Mañana', 'Media mañana', 'Tarde', 'Media tarde', 'Noche']
 const PREFIJO_CODIGO = { TERMINADO: 'PT', INTERMEDIO: 'PI' }
 
 const generarCodigo = (tipo, id) => `${PREFIJO_CODIGO[tipo] ?? 'PR'}-${String(id).padStart(4, '0')}`
@@ -13,6 +16,8 @@ export class Producto {
     tipo = 'TERMINADO', esVendible = true,
     stockMinimo = 0, cantMinimaProduccion = 1, cantMaximaProduccion = 100,
     receta = [], imagen = null,
+    unidadMedida = 'und', requiereProduccion = true, tiempoProduccion = null,
+    produccionAutomatica = false, horariosProduccion = [],
   }) {
     this.id = id
     this.codigo = codigo ?? generarCodigo(tipo, id)
@@ -28,6 +33,13 @@ export class Producto {
     this.estado = estado // guardado: ACTIVO | INACTIVO. "Agotado" se calcula
     this.receta = receta // líneas: { origen, idComponente, nombre, cantidad, unidad }
     this.imagen = imagen
+    this.unidadMedida = unidadMedida
+    this.requiereProduccion = requiereProduccion
+    // Minutos por unidad; solo aplica si el producto se fabrica
+    this.tiempoProduccion = requiereProduccion && tiempoProduccion != null ? Number(tiempoProduccion) : null
+    this.produccionAutomatica = produccionAutomatica
+    // Franjas en las que se genera la orden automática
+    this.horariosProduccion = produccionAutomatica ? [...new Set(horariosProduccion)] : []
 
     this.validar()
   }
@@ -83,7 +95,29 @@ export class Producto {
     if (this.cantMinimaProduccion > this.cantMaximaProduccion) {
       throw new ValidationError('La cantidad mínima de producción no puede superar la máxima.')
     }
+    this.validarProduccion()
     this.validarReceta()
+  }
+
+  validarProduccion() {
+    if (!UNIDADES.includes(this.unidadMedida)) {
+      throw new ValidationError(`Unidad de medida no válida. Permitidas: ${UNIDADES.join(', ')}`)
+    }
+    if (typeof this.requiereProduccion !== 'boolean' || typeof this.produccionAutomatica !== 'boolean') {
+      throw new ValidationError('Los campos de producción deben ser verdadero o falso.')
+    }
+    if (this.requiereProduccion && !(Number.isInteger(this.tiempoProduccion) && this.tiempoProduccion > 0)) {
+      throw new ValidationError('El tiempo de producción debe ser un entero de minutos mayor a 0.')
+    }
+    if (this.produccionAutomatica && !this.requiereProduccion) {
+      throw new ValidationError('Solo un producto que se fabrica puede tener producción automática.')
+    }
+    if (this.produccionAutomatica && this.horariosProduccion.length === 0) {
+      throw new ValidationError('La producción automática necesita al menos una franja horaria.')
+    }
+    if (this.horariosProduccion.some((h) => !HORARIOS.includes(h))) {
+      throw new ValidationError(`Franja no válida. Permitidas: ${HORARIOS.join(', ')}`)
+    }
   }
 
   validarReceta() {

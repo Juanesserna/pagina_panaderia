@@ -1,5 +1,5 @@
 import { Box, Divider, Stack } from '@mui/material'
-import { IconInfoCircle, IconPackage } from '@tabler/icons-react'
+import { IconInfoCircle, IconPackage, IconToolsKitchen2 } from '@tabler/icons-react'
 // Modal y pastilla de estado estándar del panel
 import { Modal, StatusBadge } from '@shared/ui'
 // Opciones compartidas de productos
@@ -22,7 +22,9 @@ export default function DetalleProductoModal({ open, onClose, producto }) {
   const stockMinimo = producto?.stockMinimo ?? Math.max(5, Math.round(stock * 0.25))
   const cantMinimaProduccion = producto?.cantMinimaProduccion ?? 1
   const cantMaximaProduccion = producto?.cantMaximaProduccion ?? 100
-  const unidad = producto?.unidad ?? 'uds.'
+  const unidad = producto?.unidadMedida ?? 'und'
+  const seProduce = producto?.requiereProduccion !== false
+  const franjas = producto?.horariosProduccion ?? []
   const codigoProducto = producto?.codigo ?? '—'
   const estado = producto?.estado ?? 'Activo'
 
@@ -49,7 +51,7 @@ export default function DetalleProductoModal({ open, onClose, producto }) {
           <TarjetaDetalle titulo="Información General" icono={<IconInfoCircle size={16} />}>
             <Box sx={gridCamposSx}>
               <CampoDetalle etiqueta="Código" valor={codigoProducto} />
-              <CampoDetalle etiqueta="Nombre empresa" valor={producto?.nombre ?? '—'} destacado />
+              <CampoDetalle etiqueta="Nombre" valor={producto?.nombre ?? '—'} destacado />
               <CampoDetalle etiqueta="Categoría" valor={producto?.categoria ?? '—'} />
               <CampoDetalle etiqueta="Precio venta" valor={precioVentaTexto} />
             </Box>
@@ -61,6 +63,25 @@ export default function DetalleProductoModal({ open, onClose, producto }) {
               <CampoDetalle etiqueta="Stock mínimo" valor={`${stockMinimo} ${unidad}`} />
               <CampoDetalle etiqueta="Cant. mínima producción" valor={cantMinimaProduccion} />
               <CampoDetalle etiqueta="Cant. máxima producción" valor={cantMaximaProduccion} />
+            </Box>
+          </TarjetaDetalle>
+
+          <TarjetaDetalle titulo="Producción" icono={<IconToolsKitchen2 size={16} />}>
+            <Box sx={gridCamposSx}>
+              <CampoDetalle etiqueta="Unidad de medida" valor={unidad} />
+              <CampoDetalle etiqueta="Se produce" valor={seProduce ? 'Sí' : 'No, se compra listo'} />
+              {seProduce && (
+                <CampoDetalle
+                  etiqueta="Tiempo de producción"
+                  valor={producto?.tiempoProduccion ? `${producto.tiempoProduccion} min por ${unidad}` : 'Sin definir'}
+                />
+              )}
+              {seProduce && (
+                <CampoDetalle
+                  etiqueta="Producción automática"
+                  valor={producto?.produccionAutomatica ? franjas.join(', ') : 'No'}
+                />
+              )}
             </Box>
           </TarjetaDetalle>
 

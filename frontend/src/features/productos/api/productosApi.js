@@ -67,6 +67,11 @@ const soloCamposSchema = (d) => {
     body.estado = estadoHaciaApi(d.estado)
   }
   if (d.receta !== undefined) body.receta = d.receta
+  if (d.unidadMedida !== undefined) body.unidadMedida = d.unidadMedida
+  if (d.requiereProduccion !== undefined) body.requiereProduccion = Boolean(d.requiereProduccion)
+  if (d.tiempoProduccion !== undefined) body.tiempoProduccion = d.tiempoProduccion
+  if (d.produccionAutomatica !== undefined) body.produccionAutomatica = Boolean(d.produccionAutomatica)
+  if (d.horariosProduccion !== undefined) body.horariosProduccion = d.horariosProduccion
   const imagen = d.imagen ?? d.imagenUrl
   if (imagen && /^https?:\/\//.test(imagen)) body.imagen = imagen
   return body

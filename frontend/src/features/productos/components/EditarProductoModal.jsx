@@ -34,6 +34,11 @@ const construirFormulario = (producto) => ({
   imagen: producto?.imagenUrl ?? '',
   // Estado guardado (Activo/Inactivo). "Agotado" no es un estado guardado: se calcula por stock
   activo: producto ? producto.activo !== false : true,
+  unidadMedida: producto?.unidadMedida ?? 'und',
+  requiereProduccion: producto?.requiereProduccion ?? true,
+  tiempoProduccion: producto?.tiempoProduccion != null ? String(producto.tiempoProduccion) : '',
+  produccionAutomatica: producto?.produccionAutomatica ?? false,
+  horariosProduccion: producto?.horariosProduccion ?? [],
 })
 
 export default function EditarProductoModal({
@@ -97,6 +102,10 @@ export default function EditarProductoModal({
         stockMinimo: Number(formulario.stockMinimo) || 0,
         cantMinimaProduccion: Number(formulario.cantMinimaProduccion) || 1,
         cantMaximaProduccion: Number(formulario.cantMaximaProduccion) || 1,
+        tiempoProduccion: formulario.requiereProduccion ? Number(formulario.tiempoProduccion) || null : null,
+        produccionAutomatica: Boolean(formulario.requiereProduccion && formulario.produccionAutomatica),
+        horariosProduccion:
+          formulario.requiereProduccion && formulario.produccionAutomatica ? formulario.horariosProduccion : [],
         id: producto?.id,
         codigo: producto?.codigo,
         receta: filasHaciaApi(insumos),
