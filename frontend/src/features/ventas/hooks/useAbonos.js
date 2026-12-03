@@ -1,12 +1,14 @@
-import { useMemo, useRef, useState } from 'react'
-import { fechaHoyFormateada, pagosPermitidos } from '../utils/ventasHelpers'
+import { useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { ventasService } from '../services/ventasService'
+import { pagosPermitidos } from '../utils/ventasHelpers'
 import { calcularResumenPagos } from '../utils/ventasPagos'
 
 // Pagos de una venta: 1 comprobante (100%) o 2 (50% c/u) si es encargo.
 // Abono: { id, idVenta, slot (1 | 2), fecha, urlComprobante }
 // onPagoParcial(idVenta): se llama cuando, tras subir un comprobante, aún queda saldo por pagar.
 export function useAbonos({ onPagoParcial }) {
-  const [abonos, setAbonos] = useState([])
+  // Los comprobantes viven en el servicio: así se ven también los que sube el cliente en "Mis pedidos"
+  const abonos = useSyncExternalStore(ventasService.suscribirAbonos, ventasService.listarAbonos)
   const [abierto, setAbierto] = useState(false)
   const [venta, setVenta] = useState(null)
   const inputRef = useRef(null)
@@ -43,19 +45,7 @@ export function useAbonos({ onPagoParcial }) {
 
     const reader = new FileReader()
     reader.onload = () => {
-      const urlComprobante = reader.result
-      setAbonos((prev) => {
-        const existe = prev.some((a) => a.idVenta === idVenta && a.slot === slot)
-        if (existe) {
-          return prev.map((a) =>
-            a.idVenta === idVenta && a.slot === slot ? { ...a, urlComprobante, fecha: fechaHoyFormateada() } : a
-          )
-        }
-        return [
-          ...prev,
-          { id: `AB-${idVenta}-${slot}`, idVenta, slot, fecha: fechaHoyFormateada(), urlComprobante },
-        ]
-      })
+      ventasService.registrarComprobante(idVenta, slot, reader.result)
 
       // Al subir una captura la venta pasa a "pago parcial" mientras aún quede saldo por pagar
       if (!pagoCompleto) onPagoParcial(idVenta)

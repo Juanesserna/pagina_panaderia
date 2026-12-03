@@ -12,7 +12,8 @@ export default function LoginPage() {
 
   const handleSuccess = () => {
     iniciarSesionSimulada()
-    navigate(ROUTES.DASHBOARD, { replace: true })
+    // Si llegó desde otra página (ej: el checkout), vuelve allá; si no, al panel
+    navigate(state?.from || ROUTES.DASHBOARD, { replace: true })
   }
 
   return (

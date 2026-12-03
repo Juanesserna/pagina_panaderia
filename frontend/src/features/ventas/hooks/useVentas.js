@@ -1,10 +1,12 @@
-import { useState } from 'react'
+import { useSyncExternalStore } from 'react'
 import { ventasService } from '../services/ventasService'
 import { esTransicionValida } from '../utils/ventasHelpers'
 
 // Fuente de verdad del listado de ventas y de sus mutaciones.
 export function useVentas() {
-  const [ventas, setVentas] = useState(() => ventasService.listarVentas())
+  // Las ventas viven en el almacén del servicio (también las crea el checkout de la página)
+  const ventas = useSyncExternalStore(ventasService.suscribir, ventasService.listarVentas)
+  const setVentas = ventasService.actualizarVentas
 
   // Solo aplica el cambio si la transición de estado es válida y cuenta con permisos
   const cambiarEstado = async (id, nuevoEstado, options = {}) => {

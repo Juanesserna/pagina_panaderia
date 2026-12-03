@@ -10,3 +10,12 @@ export const CONTACTO = {
 export const WHATSAPP_NUMERO = '573012345678'
 
 export const MENSAJE_WHATSAPP_PEDIDO = 'Hola, Al Horno. Quiero cotizar un pedido especial.'
+
+// Cuenta para pagar las compras de la página por transferencia.
+// PENDIENTE: reemplazar por los datos reales de la panadería.
+export const DATOS_TRANSFERENCIA = {
+  banco: 'Por definir',
+  tipoCuenta: 'Ahorros',
+  numero: 'Por definir',
+  titular: 'Al Horno',
+}
