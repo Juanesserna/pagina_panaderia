@@ -1,11 +1,13 @@
 import { Box, Collapse, Stack } from '@mui/material'
 import { Button, Input, Select } from '@shared/ui'
-import { categoriaOptions, estadoOptions } from '../constants/compras.constants'
+import { CATEGORIA_MIXTA, estadoOptions } from '../constants/compras.constants'
 import { opcionesProveedor } from '../utils/comprasHelpers'
 import { Campo } from './Campo'
 
 // Panel desplegable de filtros (estado, categoría, proveedor y rango de fechas).
-export function FiltrosComprasPanel({ abierto, filtros, proveedores, onChange, onLimpiar, hayFiltros }) {
+// Las categorías son las de Insumos más "Mixto" (órdenes con insumos de varias categorías).
+export function FiltrosComprasPanel({ abierto, filtros, proveedores, categorias = [], onChange, onLimpiar, hayFiltros }) {
+  const categoriaOptions = [...categorias.map((c) => c.nombre), CATEGORIA_MIXTA].map((c) => ({ value: c, label: c }))
   return (
     <Collapse in={abierto}>
       <Stack
@@ -35,7 +37,7 @@ export function FiltrosComprasPanel({ abierto, filtros, proveedores, onChange, o
             <Select
               options={[{ value: '', label: 'Todos' }, ...opcionesProveedor(proveedores)]}
               value={filtros.proveedorId}
-              onChange={(e) => onChange('proveedorId', e.target.value)}
+              onChange={(e) => onChange('proveedorId', e.target.value === '' ? '' : Number(e.target.value))}
             />
           </Campo>
         </Box>

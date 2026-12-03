@@ -4,10 +4,10 @@ import { comprasService } from '../services/comprasService'
 import { calcularKpis, contarFiltrosActivos, filtrarCompras, ordenarCompras } from '../utils/comprasHelpers'
 
 // Todo el estado y la lógica de la lista de compras: carga, búsqueda, filtros, orden, paginación,
-// KPIs y operaciones (crear / cambiar estado / eliminar). La pantalla solo dibuja.
+// KPIs y operaciones (crear / cambiar estado). La pantalla solo dibuja.
 export function useCompras() {
   const [compras, setCompras] = useState([])
-  const [catalogos, setCatalogos] = useState({ proveedores: [], insumos: [] })
+  const [catalogos, setCatalogos] = useState({ proveedores: [], insumos: [], categorias: [], unidades: [] })
   const [cargando, setCargando] = useState(true)
   const [errorCarga, setErrorCarga] = useState(false)
 
@@ -62,7 +62,7 @@ export function useCompras() {
   // ---------- Datos derivados ----------
 
   const filtradas = useMemo(
-    () => ordenarCompras(filtrarCompras(compras, { busqueda, filtros, proveedores: catalogos.proveedores }), orden.key, orden.dir),
+    () => ordenarCompras(filtrarCompras(compras, { busqueda, filtros, proveedores: catalogos.proveedores }), orden.key, orden.dir, catalogos.proveedores),
     [compras, busqueda, filtros, catalogos.proveedores, orden]
   )
 
@@ -85,11 +85,6 @@ export function useCompras() {
     const guardada = await comprasService.cambiarEstado(id, nuevoEstado)
     setCompras((prev) => prev.map((c) => (c.id === guardada.id ? guardada : c)))
     return guardada
-  }
-
-  const eliminar = async (id) => {
-    await comprasService.eliminarCompra(id)
-    setCompras((prev) => prev.filter((c) => c.id !== id))
   }
 
   const crearProveedor = async (datos) => {
@@ -127,7 +122,6 @@ export function useCompras() {
     // operaciones
     crear,
     cambiarEstado,
-    eliminar,
     crearProveedor,
     crearInsumo,
   }

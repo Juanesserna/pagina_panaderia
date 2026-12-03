@@ -12,6 +12,8 @@ export function Select({ options, value, onChange, fullWidth = true, sx }) {
       value={value}
       onChange={onChange}
       fullWidth={fullWidth}
+      // Muestra también la opción con value '' ("Todos", "Selecciona…") en lugar de dejar el campo en blanco
+      displayEmpty
       sx={{
         bgcolor: 'background.alt',
         borderRadius: 1.5,

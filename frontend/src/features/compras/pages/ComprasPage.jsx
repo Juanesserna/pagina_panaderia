@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { Box, Divider } from '@mui/material'
 import { Pagination } from '@shared/ui'
 import { PAGE_SIZE, ESTADO } from '../constants/compras.constants'
-import { usuarioAutenticado } from '../mocks/comprasMockData'
 import { useCompras } from '../hooks/useCompras'
 import { useNotificaciones } from '../hooks/useNotificaciones'
 import { exportarComprasExcel, exportarComprasPDF } from '../utils/comprasExport'
@@ -117,6 +116,7 @@ export default function ComprasPage() {
           abierto={mostrarFiltros}
           filtros={c.filtros}
           proveedores={c.catalogos.proveedores}
+          categorias={c.catalogos.categorias}
           onChange={c.cambiarFiltro}
           onLimpiar={c.limpiarFiltros}
           hayFiltros={c.cantidadFiltros > 0}
@@ -144,9 +144,10 @@ export default function ComprasPage() {
         compras={c.compras}
         proveedores={c.catalogos.proveedores}
         insumos={c.catalogos.insumos}
-        solicitanteInicial={usuarioAutenticado.nombre}
+        categorias={c.catalogos.categorias}
+        unidades={c.catalogos.unidades}
         onConfirmar={crearCompra}
-        onInvalido={() => notificar('advertencia', 'Datos incompletos', 'Cada insumo necesita cantidad y valor mayores a 0')}
+        onInvalido={() => notificar('advertencia', 'Datos incompletos', 'Revisa los campos marcados en rojo')}
         onCrearProveedor={async (datos) => {
           const nuevo = await c.crearProveedor(datos)
           notificar('exito', 'Proveedor creado', `${nuevo.nombre} agregado correctamente`)
