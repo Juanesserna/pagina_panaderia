@@ -1,13 +1,14 @@
 import { Box, Stack, Divider } from '@mui/material'
-import { Button, Modal } from '@shared/ui'
-import { cap, documentoGenerador, nombreGenerador, nombreOrigen } from '@features/produccion/utils/produccionHelpers'
+import { Button, Modal, Select } from '@shared/ui'
+import { cap, documentoGenerador, nombreGenerador, nombreOrigen, opcionesEncargado } from '@features/produccion/utils/produccionHelpers'
 import CampoEstatico from '@features/produccion/components/common/CampoEstatico'
+import FilterLabel from '@features/produccion/components/common/FilterLabel'
 import CatalogoProductos from '@features/produccion/components/orden-form/CatalogoProductos'
 import ResumenOrden from '@features/produccion/components/orden-form/ResumenOrden'
 
 // Modal Nueva orden / Editar (master-detail).
 // `form` es el objeto que devuelve useOrdenForm; `usuario` es el operador autenticado.
-export default function OrdenFormModal({ form, usuario, onConfirmar }) {
+export default function OrdenFormModal({ form, usuario, empleados, panaderos, onConfirmar }) {
   const { open, mode, editingId, editingOrden } = form
   const estadoEditandoLabel = editingOrden ? cap(editingOrden.estado) : ''
 
@@ -60,6 +61,14 @@ export default function OrdenFormModal({ form, usuario, onConfirmar }) {
               )}
             </>
           )}
+          <Box sx={{ minWidth: 0 }}>
+            <FilterLabel>Encargado</FilterLabel>
+            <Select
+              options={opcionesEncargado(panaderos, empleados, editingOrden?.encargado)}
+              value={form.encargado}
+              onChange={(e) => form.setEncargado(e.target.value)}
+            />
+          </Box>
         </Box>
 
         <Divider />

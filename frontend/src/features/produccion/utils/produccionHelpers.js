@@ -193,6 +193,24 @@ export const nombreOrigen = (orden) => origenOptions.find((o) => o.value === ord
 export const nombreGenerador = (orden) => orden.generadoPor?.nombre ?? 'Sin empleado'
 export const documentoGenerador = (orden) => orden.generadoPor?.documento ?? 'No aplica'
 
+// Encargado (panadero) de la orden: se guarda su documento, que es su id.
+export const SIN_ENCARGADO = 'sin-asignar'
+
+export const nombreEncargado = (orden, empleados) =>
+  empleados.find((e) => e.documento === orden.encargado)?.nombre ?? 'Sin asignar'
+
+// Opciones del selector: los panaderos y, si la orden ya tenía un encargado que dejó de
+// serlo, también ese empleado, para no perderlo al editar.
+export const opcionesEncargado = (panaderos, empleados, encargadoActual) => {
+  const lista = [...panaderos]
+  const actual = empleados.find((e) => e.documento === encargadoActual)
+  if (actual && !lista.some((e) => e.documento === actual.documento)) lista.push(actual)
+  return [
+    { value: SIN_ENCARGADO, label: 'Sin asignar' },
+    ...lista.map((e) => ({ value: e.documento, label: e.nombre })),
+  ]
+}
+
 export const textoFechaFabricacion = (orden) => orden.fechaFabricacion || 'Por definir'
 
 // Búsqueda libre sobre las columnas visibles del listado, más el origen y los productos de la orden.
