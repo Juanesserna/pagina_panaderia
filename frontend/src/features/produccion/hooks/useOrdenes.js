@@ -24,7 +24,8 @@ export function useOrdenes() {
 
   const siguienteId = () => siguienteIdOrden(ordenes)
 
-  const crearOrden = ({ id, fechaSolicitud, items }) => {
+  // encargado: documento del empleado, o null si no se asigna.
+  const crearOrden = ({ id, fechaSolicitud, items, encargado }) => {
     const fecha = formatFecha(new Date())
     const nuevaOrden = {
       id,
@@ -35,17 +36,18 @@ export function useOrdenes() {
       estado: 'pendiente',
       historial: [crearRegistroHistorial('pendiente', fecha)],
       generadoPor: { nombre: usuarioAutenticado.nombre, documento: usuarioAutenticado.nit },
+      encargado,
     }
     setOrdenes((prev) => [conFechaPrevista(nuevaOrden, tiemposProduccion), ...prev])
   }
 
-  const actualizarItems = (id, items) => {
+  const actualizarOrden = (id, { items, encargado }) => {
     const fecha = formatFecha(new Date())
     setOrdenes((prev) =>
       prev.map((o) => {
         if (o.id !== id) return o
         if (esEstadoFinal(o.estado)) return o
-        return conFechaPrevista(aplicarItems(o, items, fecha), tiemposProduccion)
+        return conFechaPrevista({ ...aplicarItems(o, items, fecha), encargado }, tiemposProduccion)
       })
     )
   }
@@ -101,7 +103,7 @@ export function useOrdenes() {
     usuario: usuarioAutenticado,
     siguienteId,
     crearOrden,
-    actualizarItems,
+    actualizarOrden,
     cambiarEstadoProducto,
     cancelarOrden,
     eliminarOrden,

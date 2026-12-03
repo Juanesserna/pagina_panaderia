@@ -165,6 +165,7 @@ export const initialOrdenes = [
       { estado: 'en proceso', fechaEstado: haceMinutos(170) },
     ],
     generadoPor: { nombre: 'Andrea Gómez', documento: '1020304050' },
+    encargado: '1067890123',
   },
   {
     id: 1,
@@ -212,6 +213,7 @@ export const initialOrdenes = [
       { estado: 'en proceso', fechaEstado: '20/06/2026 07:20' },
     ],
     generadoPor: { nombre: 'Andrea Gómez', documento: '1020304050' },
+    encargado: '1067890123',
   },
   {
     id: 4,
@@ -228,6 +230,7 @@ export const initialOrdenes = [
       { estado: 'en proceso', fechaEstado: '20/06/2026 08:50' },
     ],
     generadoPor: { nombre: 'Juan Pablo Restrepo', documento: '1015223344' },
+    encargado: '1067890123',
   },
   {
     id: 5,

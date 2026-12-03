@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react'
-import { calcularFechaPrevista, crearItem, esEstadoFinal, formatFecha } from '@features/produccion/utils/produccionHelpers'
+import { SIN_ENCARGADO, calcularFechaPrevista, crearItem, esEstadoFinal, formatFecha } from '@features/produccion/utils/produccionHelpers'
 
 // Estado del formulario "Nueva orden" / "Editar orden" (modal master-detail).
 export function useOrdenForm(catalogo, tiempos, unidades) {
@@ -11,6 +11,7 @@ export function useOrdenForm(catalogo, tiempos, unidades) {
   const [busqueda, setBusqueda] = useState('')
   const [formId, setFormId] = useState('')
   const [fechaSolicitud, setFechaSolicitud] = useState('')
+  const [encargado, setEncargado] = useState(SIN_ENCARGADO)
 
   // Catálogo filtrado por el buscador
   const productosFiltrados = useMemo(
@@ -26,6 +27,7 @@ export function useOrdenForm(catalogo, tiempos, unidades) {
     setItems([])
     setFormId(idSiguiente)
     setFechaSolicitud(formatFecha(new Date()))
+    setEncargado(SIN_ENCARGADO)
     setOpen(true)
   }
 
@@ -37,6 +39,7 @@ export function useOrdenForm(catalogo, tiempos, unidades) {
     setBusqueda('')
     setItems(orden.items.map((i) => ({ ...i })))
     setFechaSolicitud(orden.fechaSolicitud)
+    setEncargado(orden.encargado ?? SIN_ENCARGADO)
     setOpen(true)
   }
 
@@ -90,6 +93,8 @@ export function useOrdenForm(catalogo, tiempos, unidades) {
     formId,
     fechaSolicitud,
     fechaPrevista,
+    encargado,
+    setEncargado,
     productosFiltrados,
     unidades,
     abrirNueva,

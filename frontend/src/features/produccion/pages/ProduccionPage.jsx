@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import { Box, Typography, Divider } from '@mui/material'
+import { SIN_ENCARGADO } from '@features/produccion/utils/produccionHelpers'
 import { NotificacionesContainer, useNotificaciones } from '@shared/notifications'
 import { useOrdenes } from '@features/produccion/hooks/useOrdenes'
 import { useCatalogoProductos } from '@features/produccion/hooks/useCatalogoProductos'
 import { useOrdenesFiltros } from '@features/produccion/hooks/useOrdenesFiltros'
 import { useOrdenForm } from '@features/produccion/hooks/useOrdenForm'
 import { useAhora } from '@features/produccion/hooks/useAhora'
+import { useEmpleados } from '@features/produccion/hooks/useEmpleados'
 import { useCambioEstado } from '@features/produccion/hooks/useCambioEstado'
 import { useEliminarOrden } from '@features/produccion/hooks/useEliminarOrden'
 import ProduccionKPIs from '@features/produccion/components/ProduccionKPIs'
@@ -18,9 +20,10 @@ import CambiarEstadoModal from '@features/produccion/components/modals/CambiarEs
 import EliminarOrdenModal from '@features/produccion/components/modals/EliminarOrdenModal'
 
 export default function ProduccionPage() {
-  const { ordenes, usuario, siguienteId, crearOrden, actualizarItems, cambiarEstadoProducto, cancelarOrden, eliminarOrden } = useOrdenes()
+  const { ordenes, usuario, siguienteId, crearOrden, actualizarOrden, cambiarEstadoProducto, cancelarOrden, eliminarOrden } = useOrdenes()
   const { catalogo, recetas, tiempos, unidades } = useCatalogoProductos()
   const ahora = useAhora()
+  const { empleados, panaderos } = useEmpleados()
   const filtros = useOrdenesFiltros(ordenes, ahora)
   const form = useOrdenForm(catalogo, tiempos, unidades)
   const { notificaciones, mostrarNotificacion } = useNotificaciones()
@@ -39,10 +42,11 @@ export default function ProduccionPage() {
 
   const handleConfirmarOrden = () => {
     if (form.items.length === 0) return
+    const encargado = form.encargado === SIN_ENCARGADO ? null : form.encargado
     if (form.mode === 'nueva') {
-      crearOrden({ id: form.formId, fechaSolicitud: form.fechaSolicitud, items: form.items })
+      crearOrden({ id: form.formId, fechaSolicitud: form.fechaSolicitud, items: form.items, encargado })
     } else if (form.editingId) {
-      actualizarItems(form.editingId, form.items)
+      actualizarOrden(form.editingId, { items: form.items, encargado })
     }
     form.cerrar()
   }
@@ -85,10 +89,11 @@ export default function ProduccionPage() {
         orden={ordenes.find((o) => o.id === selectedId)}
         recetas={recetas}
         ahora={ahora}
+        empleados={empleados}
         onCambiarEstado={cambio.abrirProducto}
       />
 
-      <OrdenFormModal form={form} usuario={usuario} onConfirmar={handleConfirmarOrden} />
+      <OrdenFormModal form={form} usuario={usuario} empleados={empleados} panaderos={panaderos} onConfirmar={handleConfirmarOrden} />
 
       <CambiarEstadoModal cambio={cambio} />
 
