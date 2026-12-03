@@ -3,17 +3,18 @@ import { useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { Box, Typography, Button } from '@mui/material'
 import { fonts } from '@app/theme/colors'
-import { products } from '../data/products'
-import { ProductCard } from '../components/Products'
+import { MensajeProductos, ProductCard } from '../components/Products'
+import { useProductosLanding } from '../hooks/useProductosLanding'
 import { useCart } from '../context/CartContext'
-
-const categories = ['Todos', ...new Set(products.map((p) => p.category))]
 
 export default function CatalogoPage() {
   const { isDark } = useOutletContext()
   const { addItem } = useCart()
   const [category, setCategory] = useState('Todos')
   const [added, setAdded] = useState(null)
+  // Productos del módulo Productos: activos, vendibles y que se producen en la panadería
+  const { productos: products, cargando, error } = useProductosLanding()
+  const categories = ['Todos', ...new Set(products.map((p) => p.category).filter(Boolean))]
 
   const visible = category === 'Todos' ? products : products.filter((p) => p.category === category)
 
@@ -33,8 +34,10 @@ export default function CatalogoPage() {
           Catálogo de productos
         </Typography>
 
+        {(cargando || error || products.length === 0) && <MensajeProductos isDark={isDark} cargando={cargando} error={error} />}
+
         {/* Filtros */}
-        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mb: 5 }}>
+        <Box sx={{ display: products.length > 0 ? 'flex' : 'none', flexWrap: 'wrap', gap: 1, mb: 5 }}>
           {categories.map((cat) => {
             const active = category === cat
             return (

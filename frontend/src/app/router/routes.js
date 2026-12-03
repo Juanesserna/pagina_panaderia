@@ -21,4 +21,6 @@ export const ROUTES = {
   CHECKOUT: '/checkout',
   MIS_PEDIDOS: '/mis-pedidos',
   LICENCIAS: '/licencias',
+  NOSOTROS: '/nosotros',
+  PEDIDOS_ESPECIALES: '/pedidos-especiales',
 }

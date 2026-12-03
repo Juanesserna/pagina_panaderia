@@ -29,6 +29,8 @@ const VentasPage = lazy(() => import('@features/ventas/pages/VentasPage'))
 const PedidosPage = lazy(() => import('@features/pedidos/pages/PedidosPage'))
 const MisPedidosPage = lazy(() => import('@features/perfil/pages/MisPedidosPage'))
 const LicenciasPage = lazy(() => import('@features/landing/pages/LicenciasPage'))
+const NosotrosPage = lazy(() => import('@features/landing/pages/NosotrosPage'))
+const PedidosEspecialesPage = lazy(() => import('@features/landing/pages/PedidosEspecialesPage'))
 
 export default function AppRouter() {
   return (
@@ -42,6 +44,8 @@ export default function AppRouter() {
             <Route path={ROUTES.CHECKOUT} element={<CheckoutPage />} />
             <Route path={ROUTES.MIS_PEDIDOS} element={<MisPedidosPage />} />
             <Route path={ROUTES.LICENCIAS} element={<LicenciasPage />} />
+            <Route path={ROUTES.NOSOTROS} element={<NosotrosPage />} />
+            <Route path={ROUTES.PEDIDOS_ESPECIALES} element={<PedidosEspecialesPage />} />
           </Route>
 
           {/* Login sin layout */}
