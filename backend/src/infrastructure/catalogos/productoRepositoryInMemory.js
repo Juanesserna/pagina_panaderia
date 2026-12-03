@@ -6,25 +6,25 @@ const lineaProducto = (idComponente, nombre, cantidad, unidad) => ({ origen: 'PR
 export class ProductoRepositoryInMemory {
   constructor() {
     this.productos = [
-      new Producto({ id: 1, nombre: 'Pan Baguette', categoria: 'Panadería', precio: 3500, stock: 50, imagen: 'https://images.unsplash.com/photo-1509440159596-0249088772ff?w=800' }),
-      new Producto({ id: 2, nombre: 'Croissant de Mantequilla', categoria: 'Repostería', precio: 4500, stock: 30, imagen: 'https://images.unsplash.com/photo-1555507036-ab1a63daa8c3?w=800' }),
-      new Producto({ id: 3, nombre: 'Torta de Chocolate', categoria: 'Repostería', precio: 45000, stock: 5, imagen: 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=800' }),
+      new Producto({ id: 1, unidadMedida: 'und', tiempoProduccion: 6, nombre: 'Pan Baguette', categoria: 'Panadería', precio: 3500, stock: 50, imagen: 'https://images.unsplash.com/photo-1509440159596-0249088772ff?w=800' }),
+      new Producto({ id: 2, unidadMedida: 'und', tiempoProduccion: 6, nombre: 'Croissant de Mantequilla', categoria: 'Repostería', precio: 4500, stock: 30, imagen: 'https://images.unsplash.com/photo-1555507036-ab1a63daa8c3?w=800' }),
+      new Producto({ id: 3, unidadMedida: 'und', tiempoProduccion: 40, nombre: 'Torta de Chocolate', categoria: 'Repostería', precio: 45000, stock: 5, imagen: 'https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=800' }),
 
       // --- Datos de prueba de Tipo y Vendible (se borran cuando llegue la base de datos) ---
       new Producto({
-        id: 4, nombre: 'Masa dulce', categoria: 'Panadería', tipo: 'INTERMEDIO', esVendible: false, precio: 0, stock: 20,
+        id: 4, unidadMedida: 'kg', tiempoProduccion: 30, nombre: 'Masa dulce', categoria: 'Panadería', tipo: 'INTERMEDIO', esVendible: false, precio: 0, stock: 20,
         receta: [lineaInsumo(1, 'Harina', 1, 'kg'), lineaInsumo(2, 'Azúcar', 0.2, 'kg')],
       }),
       new Producto({
-        id: 5, nombre: 'Masa de buñuelos', categoria: 'Snacks', tipo: 'INTERMEDIO', esVendible: true, precio: 8000, stock: 15,
+        id: 5, unidadMedida: 'kg', tiempoProduccion: 20, nombre: 'Masa de buñuelos', categoria: 'Snacks', tipo: 'INTERMEDIO', esVendible: true, precio: 8000, stock: 15,
         receta: [lineaInsumo(1, 'Harina', 1, 'kg'), lineaInsumo(3, 'Queso', 0.5, 'kg')],
       }),
       new Producto({
-        id: 6, nombre: 'Pastel de guayaba', categoria: 'Repostería', precio: 4500, stock: 12,
+        id: 6, unidadMedida: 'und', tiempoProduccion: 15, nombre: 'Pastel de guayaba', categoria: 'Repostería', precio: 4500, stock: 12,
         receta: [lineaProducto(4, 'Masa dulce', 0.08, 'kg'), lineaInsumo(4, 'Bocadillo de guayaba', 0.03, 'kg')],
       }),
       new Producto({
-        id: 7, nombre: 'Buñuelo frito', categoria: 'Snacks', precio: 2000, stock: 40,
+        id: 7, unidadMedida: 'und', tiempoProduccion: 3, produccionAutomatica: true, horariosProduccion: ['Mañana'], nombre: 'Buñuelo frito', categoria: 'Snacks', precio: 2000, stock: 40,
         receta: [lineaProducto(5, 'Masa de buñuelos', 0.06, 'kg')],
       }),
     ];

@@ -24,6 +24,11 @@ const VALORES_INICIALES = {
   cantMaximaProduccion: '100',
   imagen: '',
   activo: true,
+  unidadMedida: 'und',
+  requiereProduccion: true,
+  tiempoProduccion: '',
+  produccionAutomatica: false,
+  horariosProduccion: [],
 }
 
 export default function NuevoProductoModal({
@@ -81,6 +86,10 @@ export default function NuevoProductoModal({
         stockMinimo: Number(formulario.stockMinimo) || 0,
         cantMinimaProduccion: Number(formulario.cantMinimaProduccion) || 1,
         cantMaximaProduccion: Number(formulario.cantMaximaProduccion) || 1,
+        tiempoProduccion: formulario.requiereProduccion ? Number(formulario.tiempoProduccion) || null : null,
+        produccionAutomatica: Boolean(formulario.requiereProduccion && formulario.produccionAutomatica),
+        horariosProduccion:
+          formulario.requiereProduccion && formulario.produccionAutomatica ? formulario.horariosProduccion : [],
       }
       await onGuardar(datos)
     } catch (err) {

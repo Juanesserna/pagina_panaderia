@@ -6,6 +6,7 @@ import { validarNombreUnico, validarComponentes, validarQueNoSeInactivaEnUso } f
 const CAMPOS_EDITABLES = [
   'nombre', 'categoria', 'precio', 'esVendible', 'stockMinimo',
   'cantMinimaProduccion', 'cantMaximaProduccion', 'estado', 'receta', 'imagen',
+  'unidadMedida', 'requiereProduccion', 'tiempoProduccion', 'produccionAutomatica', 'horariosProduccion',
 ]
 
 export class ActualizarProducto {
