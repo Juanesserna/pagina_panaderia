@@ -2,7 +2,7 @@ import { Box, IconButton, Stack, Typography } from '@mui/material'
 import { IconEye, IconTrash } from '@tabler/icons-react'
 import { DataTable, StatusBadge } from '@shared/ui'
 import { ESTADO, estadoVariant } from '../constants/compras.constants'
-import { etiquetaProveedor, formatearMoneda } from '../utils/comprasHelpers'
+import { formatearMoneda, nombreProveedor } from '../utils/comprasHelpers'
 
 const MENSAJE_ANULADA = 'Una orden anulada no se puede modificar'
 
@@ -48,7 +48,7 @@ export function ComprasTable({
       accessor: (r) => (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.25 }}>
           <Typography variant="body2" noWrap sx={{ maxWidth: 220, color: 'text.primary' }}>
-            {etiquetaProveedor(proveedores, r.proveedorId)}
+            {nombreProveedor(proveedores, r.proveedorId)}
           </Typography>
           <Typography variant="caption" sx={{ color: 'text.dim' }}>
             {r.categoria}

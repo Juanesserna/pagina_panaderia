@@ -1,8 +1,9 @@
 // Exportación de compras registradas a Excel/PDF.
 // Filtra por rango de fechas (dd/mm/yyyy de la compra) y descarga el archivo.
 import {
-  etiquetaProveedor,
+  formatearFechaISO,
   formatearMoneda,
+  nombreProveedor,
   parseFechaCompra,
 } from './comprasHelpers'
 
@@ -23,15 +24,14 @@ function filasCompras(compras, proveedores) {
   return compras.map((c) => ({
     'ID orden': c.id,
     'Fecha': c.fecha,
-    'Fecha factura': c.fechaFactura || '',
+    'Fecha factura': formatearFechaISO(c.fechaFactura),
     'Hora facturación': c.horaFacturacion || '',
     'Número de factura': c.numeroFactura || '',
-    'Proveedor': etiquetaProveedor(proveedores, c.proveedorId),
+    'Proveedor': nombreProveedor(proveedores, c.proveedorId),
     'Categoría': c.categoria || '',
     'Estado': c.estado || '',
-    'Solicitante': c.solicitante || '',
     'Cantidad ítems': c.detalle?.length ?? 0,
-    'Subtotal': c.detalle?.reduce((s, d) => s + (d.subtotal || 0), 0) ?? 0,
+    'Subtotal (sin IVA)': c.detalle?.reduce((s, d) => s + (d.subtotal || 0), 0) ?? 0,
     'Descuento (%)': c.descuento || 0,
     'IVA total': c.ivaTotal || 0,
     'Total': c.total || 0,
@@ -70,13 +70,16 @@ export async function exportarComprasExcel(
     (c.detalle || []).map((d) => ({
       'ID orden': c.id,
       'Fecha': c.fecha,
-      'Proveedor': etiquetaProveedor(proveedores, c.proveedorId),
+      'Proveedor': nombreProveedor(proveedores, c.proveedorId),
       'Insumo': d.nombre,
       'Cantidad': d.cantidad,
       'Unidad': d.unidad,
-      'Subtotal': d.subtotal,
-      'Lote': d.lote || '',
-      'Fecha vencimiento': d.fechaVencimiento || '',
+      'Valor unitario': d.valorUnitario || 0,
+      'Descuento (%)': d.descuento || 0,
+      'IVA': d.iva || 0,
+      'Subtotal (sin IVA)': d.subtotal,
+      'Lote': d.codigoLote || '',
+      'Fecha vencimiento': formatearFechaISO(d.fechaVencimiento),
     }))
   )
 
@@ -122,7 +125,7 @@ export async function exportarComprasPDF(
     body: filtradas.map((c) => [
       String(c.id),
       c.fecha || '',
-      etiquetaProveedor(proveedores, c.proveedorId),
+      nombreProveedor(proveedores, c.proveedorId),
       c.numeroFactura || '—',
       c.estado || '',
       String(c.detalle?.length ?? 0),

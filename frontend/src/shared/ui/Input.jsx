@@ -8,6 +8,7 @@ import { CONTROL_HEIGHT } from './tokens'
  * leftIcon / rightIcon: iconos opcionales.
  * disabled: deshabilita el campo.
  * size: 'md' o 'sm'.
+ * multiline / rows: texto de varias líneas (notas, observaciones).
  * sx: estilos opcionales para una instancia puntual.
  */
 export function Input({
@@ -21,6 +22,8 @@ export function Input({
   fullWidth = true,
   disabled,
   size = 'md',
+  multiline = false,
+  rows = 3,
   sx,
 }) {
   const isSm = size === 'sm'
@@ -34,6 +37,8 @@ export function Input({
       onChange={onChange}
       fullWidth={fullWidth}
       disabled={disabled}
+      multiline={multiline}
+      minRows={multiline ? rows : undefined}
       slotProps={{
         htmlInput: type === 'number'
           ? { min }

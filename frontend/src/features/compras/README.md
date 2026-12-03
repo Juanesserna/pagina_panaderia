@@ -16,11 +16,22 @@ compras/
 │   ├── useCompras.js              carga, búsqueda, filtros, orden, paginación, KPIs y operaciones
 │   ├── useNuevaCompraForm.js      estado del formulario "Nueva orden de compra"
 │   └── useNotificaciones.js       toasts que se cierran solos
-├── services/comprasService.js     acceso a datos (hoy simula una API con los mocks)
+├── services/comprasService.js     acceso a datos (hoy simula una API con los mocks); lee proveedores e insumos de sus módulos
 ├── constants/compras.constants.js estados, variantes, categorías, PAGE_SIZE, filtros vacíos
 ├── mocks/comprasMockData.js       datos de ejemplo (TEMPORAL: se borra al conectar la API)
 └── utils/comprasHelpers.js        funciones puras: reglas, fechas, dinero, filtros, orden, KPIs
 ```
+
+## Relación con Proveedores e Insumos
+
+- Proveedores e insumos NO tienen copia aquí: se leen de `features/proveedores` y `features/insumos`.
+  Una compra nueva solo ofrece los activos; los botones "+" los crean en su módulo.
+- Al registrar una compra, cada línea crea un lote en el insumo (`registrarLotesCompra`), suma la cantidad
+  al stock y sube el costo máximo si el costo neto por unidad lo supera.
+- Al anular, los lotes de la compra quedan en 0 y marcados como anulados (`anularLotesCompra`).
+  No se puede anular si ya se usó parte de alguno.
+- IVA: cada línea lleva su IVA en pesos; el IVA total sugiere la suma y se puede ajustar a mano.
+  Total = subtotal (con descuentos por línea) − descuento general + IVA total.
 
 ## Dónde va cada cosa
 
