@@ -4,20 +4,21 @@ import { IconBrandInstagram, IconBrandFacebook, IconBrandX, IconMapPin, IconPhon
 import { ImageWithFallback } from '@shared/components/ImageWithFallback'
 import { fonts } from '@app/theme/colors'
 import { ROUTES } from '@app/router/routes'
+import { CONTACTO } from '../constants/contacto.constants'
 import logoImg from '@assets/img/logo_claro.webp'
 
 const navLinks = [
-  { label: 'Carta', to: ROUTES.CATALOGO },
-  { label: 'Nosotros', to: { pathname: ROUTES.LANDING, hash: '#nosotros' } },
-  { label: 'Pedidos', to: { pathname: ROUTES.LANDING, hash: '#proceso' } },
+  { label: 'Catálogo', to: ROUTES.CATALOGO },
+  { label: 'Nosotros', to: ROUTES.NOSOTROS },
+  { label: 'Pedidos', to: ROUTES.PEDIDOS_ESPECIALES },
   { label: 'Licencias de Software', to: ROUTES.LICENCIAS },
 ]
 
 const contactItems = [
-  { icon: <IconMapPin size={14} stroke={1.5} />, text: 'Calle 93 #11-26, Bogotá' },
-  { icon: <IconPhone size={14} stroke={1.5} />, text: '+57 301 234 5678' },
-  { icon: <IconMail size={14} stroke={1.5} />, text: 'hola@alhorno.co' },
-  { icon: <IconClock size={14} stroke={1.5} />, text: 'Lun–Sáb: 7am – 8pm' },
+  { icon: <IconMapPin size={14} stroke={1.5} />, text: CONTACTO.direccion },
+  { icon: <IconPhone size={14} stroke={1.5} />, text: CONTACTO.telefono },
+  { icon: <IconMail size={14} stroke={1.5} />, text: CONTACTO.email },
+  { icon: <IconClock size={14} stroke={1.5} />, text: CONTACTO.horario },
 ]
 
 const socials = [

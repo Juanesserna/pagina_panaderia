@@ -1,92 +1,119 @@
 import { useState } from 'react'
 import { ESTADO } from '../constants/compras.constants'
 import {
-  buscarInsumo,
   calcularSubtotal,
+  calcularTotal,
   construirCompra,
   crearItemVacio,
+  esValida,
   fechaHoyFormateada,
-  itemsSonValidos,
   siguienteIdCompra,
+  sumarIva,
+  validarCompra,
 } from '../utils/comprasHelpers'
 
 // Estado del formulario "Nueva orden de compra".
 // Se usa dentro de un componente que se monta cada vez que el modal se abre,
 // así el formulario siempre arranca limpio (sin efectos de "reset").
-export function useNuevaCompraForm({ compras, proveedores, insumos, solicitanteInicial }) {
+export function useNuevaCompraForm({ compras, proveedores, insumos }) {
   // id y fecha los pone el sistema (el usuario no los edita)
   const [meta] = useState(() => ({ id: siguienteIdCompra(compras), fecha: fechaHoyFormateada() }))
 
   const [form, setForm] = useState(() => ({
     estado: ESTADO.REGISTRADA,
-    proveedorId: proveedores[0]?.id ?? '',
-    descuento: 0,
+    proveedorId: proveedores.find((p) => p.activo)?.id ?? '',
     numeroFactura: '',
-    horaFacturacion: '',
     fechaFactura: '',
+    horaFacturacion: '',
+    descuento: 0,
+    // IVA total: se calcula sumando el IVA de cada insumo, pero se puede ajustar a mano
+    // (transporte, facturas con el IVA sobre el total...). ivaManual = true cuando se ajustó.
     ivaTotal: 0,
-    solicitante: solicitanteInicial,
-    items: [crearItemVacio(insumos)],
+    ivaManual: false,
+    notas: '',
+    items: [crearItemVacio()],
   }))
 
-  // Bloque "Trazabilidad del lote" abierto por ítem (clave = n.º de lote). El primer ítem arranca abierto.
-  const [lotesAbiertos, setLotesAbiertos] = useState(() => ({ [form.items[0].lote]: true }))
+  // Los errores se muestran después del primer intento de guardar
+  const [intentado, setIntentado] = useState(false)
+
+  // Bloque "Lote" abierto por línea (clave interna). La primera línea arranca abierta.
+  const [lotesAbiertos, setLotesAbiertos] = useState(() => ({ [form.items[0].clave]: true }))
 
   const cambiarCampo = (campo, valor) => setForm((prev) => ({ ...prev, [campo]: valor }))
 
   const cambiarItem = (idx, campo, valor) =>
     setForm((prev) => {
       const items = [...prev.items]
-      const actual = { ...items[idx], [campo]: valor }
-      // La unidad no se escribe a mano: se hereda del insumo elegido
-      if (campo === 'nombre') {
-        const insumo = buscarInsumo(insumos, valor)
-        if (insumo) actual.unidad = insumo.unidad
-      }
-      items[idx] = actual
+      items[idx] = { ...items[idx], [campo]: valor }
       return { ...prev, items }
     })
 
-  const agregarItem = () => setForm((prev) => ({ ...prev, items: [...prev.items, crearItemVacio(insumos)] }))
+  const agregarItem = () => {
+    const nuevo = crearItemVacio()
+    setForm((prev) => ({ ...prev, items: [...prev.items, nuevo] }))
+    setLotesAbiertos((prev) => ({ ...prev, [nuevo.clave]: true }))
+  }
 
   const quitarItem = (idx) => {
     if (form.items.length <= 1) return
-    const lote = form.items[idx].lote
+    const clave = form.items[idx].clave
     setForm((prev) => ({ ...prev, items: prev.items.filter((_, i) => i !== idx) }))
     setLotesAbiertos((prev) => {
       const siguiente = { ...prev }
-      delete siguiente[lote]
+      delete siguiente[clave]
       return siguiente
     })
   }
 
-  const alternarLote = (lote) => setLotesAbiertos((prev) => ({ ...prev, [lote]: !prev[lote] }))
+  const alternarLote = (clave) => setLotesAbiertos((prev) => ({ ...prev, [clave]: !prev[clave] }))
 
-  const subtotalBruto = form.items.reduce((suma, i) => suma + i.cantidad * i.precioUnitario, 0)
+  // IVA
+  const ivaCalculado = sumarIva(form.items)
+  const ivaTotal = form.ivaManual ? form.ivaTotal : ivaCalculado
+  const cambiarIvaTotal = (valor) => setForm((prev) => ({ ...prev, ivaTotal: valor, ivaManual: true }))
+  const usarIvaCalculado = () => setForm((prev) => ({ ...prev, ivaManual: false }))
+
+  // Totales
+  const subtotalBruto = form.items.reduce((suma, i) => suma + (Number(i.cantidad) || 0) * (Number(i.valorUnitario) || 0), 0)
   const subtotal = calcularSubtotal(form.items)
   const descuento = form.descuento || 0
-  const montoDescontadoGeneral = Math.round(subtotal * descuento / 100)
-  const total = subtotal - montoDescontadoGeneral
-  // Monto total descontado: diferencia entre el bruto antes de descuentos y el total final
-  const totalDescontado = subtotalBruto - total
+  const total = calcularTotal({ subtotal, descuento, ivaTotal })
+  // Monto total descontado: descuentos por línea + descuento general
+  const totalDescontado = subtotalBruto - Math.round(subtotal * (1 - descuento / 100))
 
-  const construir = () => construirCompra({ ...meta, ...form, insumos })
+  const errores = validarCompra(form, { compras })
+  const valido = esValida(errores)
 
-  const seleccionarInsumoCreado = (idx, nombre) => cambiarItem(idx, 'nombre', nombre)
+  // Devuelve la compra lista para guardar, o null (y muestra los errores) si falta algo
+  const construir = () => {
+    setIntentado(true)
+    if (!valido) {
+      // Abre el bloque de lote de las líneas a las que les falta el vencimiento
+      const conError = Object.entries(errores.items).filter(([, e]) => e.fechaVencimiento).map(([clave]) => clave)
+      setLotesAbiertos((prev) => ({ ...prev, ...Object.fromEntries(conError.map((c) => [c, true])) }))
+      return null
+    }
+    return construirCompra({ ...meta, ...form, ivaTotal, insumos })
+  }
 
   return {
     meta,
     form,
     lotesAbiertos,
+    subtotal,
+    ivaTotal,
+    ivaCalculado,
     total,
     totalDescontado,
-    esValido: itemsSonValidos(form.items),
+    errores: intentado ? errores : { general: {}, items: {} },
     cambiarCampo,
     cambiarItem,
     agregarItem,
     quitarItem,
     alternarLote,
-    seleccionarInsumoCreado,
+    cambiarIvaTotal,
+    usarIvaCalculado,
     construir,
   }
 }

@@ -1,5 +1,7 @@
 import { Box, Typography, Button } from '@mui/material'
+import { Link as RouterLink } from 'react-router-dom'
 import { fonts } from '@app/theme/colors'
+import { ROUTES } from '@app/router/routes'
 
 export function CTAEspecial() {
   return (
@@ -43,11 +45,11 @@ export function CTAEspecial() {
             ¿Tienes un evento especial?
           </Typography>
           <Typography sx={{ fontFamily: fonts.sans, fontSize: 15, fontWeight: 300, lineHeight: 1.8, color: 'rgba(250,245,238,0.8)', mx: 'auto', mb: 4.5, maxWidth: 520 }}>
-            Tortas de celebración, catering artesanal y pedidos por mayor para empresas y eventos. Diseñamos
-            cada propuesta a la medida de tu ocasión.
+            Tortas de celebración, catering artesanal y pedidos por mayor para empresas y eventos.
           </Typography>
           <Button
-            href="#footer"
+            component={RouterLink}
+            to={ROUTES.PEDIDOS_ESPECIALES}
             sx={{
               bgcolor: '#5B3023',
               color: '#FAF5EE',

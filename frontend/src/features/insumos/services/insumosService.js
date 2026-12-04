@@ -71,3 +71,68 @@ export function changeEstadoInsumo(id, nuevoEstado) {
   insumos = insumos.map((i) => (i.id === id ? { ...i, estado: nuevoEstado } : i))
   return delay(insumos.find((i) => i.id === id))
 }
+
+// ---------- Lotes que llegan desde Compras ----------
+// Cada línea de una compra registrada crea un lote del insumo (tb_lote) y suma su cantidad al stock.
+// El costo máximo sube si el valor neto pagado por unidad supera al registrado.
+const redondear = (n) => Math.round(n * 1000) / 1000
+const codigoLote = (id, fecha) => `LT-${fecha.replaceAll('-', '')}-${String(id).padStart(5, '0')}`
+
+// lineas: [{ idInsumo, cantidad, costoUnitario, fechaVencimiento }] · fechaRecepcion: 'yyyy-mm-dd'
+// Devuelve los lotes creados en el mismo orden de las líneas.
+export function registrarLotesCompra({ idCompra, fechaRecepcion, lineas }) {
+  const faltante = lineas.find((l) => !insumos.some((i) => i.id === l.idInsumo))
+  if (faltante) return Promise.reject(new Error(`El insumo ${faltante.idInsumo} no existe`))
+
+  let ultimoId = insumos.flatMap((i) => i.lotes).reduce((max, l) => Math.max(max, l.id), 0)
+  const creados = lineas.map((linea) => {
+    ultimoId += 1
+    return {
+      idInsumo: linea.idInsumo,
+      costoUnitario: linea.costoUnitario,
+      lote: {
+        id: ultimoId,
+        idCompra,
+        codigoLote: codigoLote(ultimoId, fechaRecepcion),
+        cantidadRecibida: linea.cantidad,
+        cantidadDisponible: linea.cantidad,
+        fechaRecepcion,
+        fechaVencimiento: linea.fechaVencimiento,
+      },
+    }
+  })
+
+  insumos = insumos.map((i) => {
+    const propios = creados.filter((c) => c.idInsumo === i.id)
+    if (propios.length === 0) return i
+    return {
+      ...i,
+      stockActual: redondear(i.stockActual + propios.reduce((s, c) => s + c.lote.cantidadRecibida, 0)),
+      costoMaximo: Math.max(i.costoMaximo, ...propios.map((c) => c.costoUnitario)),
+      lotes: [...i.lotes, ...propios.map((c) => c.lote)],
+    }
+  })
+  return delay(creados.map((c) => ({ ...c.lote })))
+}
+
+// Al anular una compra sus lotes quedan en 0 y marcados como anulados (el historial se conserva).
+// No se puede anular si ya se consumió parte de alguno de sus lotes.
+export function anularLotesCompra(idCompra) {
+  const usados = insumos.flatMap((i) =>
+    i.lotes.filter((l) => l.idCompra === idCompra && l.cantidadDisponible < l.cantidadRecibida).map((l) => l.codigoLote)
+  )
+  if (usados.length > 0) {
+    return Promise.reject(new Error(`Ya se usó parte del lote ${usados.join(', ')}; la compra no se puede anular`))
+  }
+
+  insumos = insumos.map((i) => {
+    const delaCompra = i.lotes.filter((l) => l.idCompra === idCompra && !l.anulado)
+    if (delaCompra.length === 0) return i
+    return {
+      ...i,
+      stockActual: Math.max(0, redondear(i.stockActual - delaCompra.reduce((s, l) => s + l.cantidadDisponible, 0))),
+      lotes: i.lotes.map((l) => (l.idCompra === idCompra ? { ...l, cantidadDisponible: 0, anulado: true } : l)),
+    }
+  })
+  return delay(true)
+}

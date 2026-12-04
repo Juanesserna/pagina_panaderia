@@ -33,6 +33,7 @@ test('POST /api/productos con imagen válida → 201', async () => {
       categoria: 'Panadería',
       precio: 4000,
       stock: 20,
+      tiempoProduccion: 5,
       estado: 'ACTIVO',
       imagen: 'https://images.unsplash.com/photo-1509440159596-0249088772ff?w=800',
     })
@@ -50,6 +51,7 @@ test('POST /api/productos con imagen javascript: → 400', async () => {
       categoria: 'Panadería',
       precio: 1000,
       stock: 5,
+      tiempoProduccion: 5,
       estado: 'ACTIVO',
       imagen: 'javascript:alert(1)',
     })
@@ -67,6 +69,7 @@ test('PUT /api/productos/:id → 200', async () => {
       categoria: 'Panadería',
       precio: 3000,
       stock: 10,
+      tiempoProduccion: 5,
       estado: 'ACTIVO',
     })
   const r = await request(app).put(`/api/productos/${creado.body.id}`)
@@ -87,6 +90,7 @@ test('PATCH /api/productos/:id/estado → 200', async () => {
       categoria: 'Panadería',
       precio: 2000,
       stock: 5,
+      tiempoProduccion: 5,
       estado: 'ACTIVO',
     })
   const r = await request(app).patch(`/api/productos/${creado.body.id}/estado`)
@@ -106,6 +110,7 @@ test('DELETE /api/productos/:id → 204', async () => {
       categoria: 'Panadería',
       precio: 1000,
       stock: 1,
+      tiempoProduccion: 5,
       estado: 'ACTIVO',
     })
   const r = await request(app).delete(`/api/productos/${creado.body.id}`)
@@ -125,7 +130,7 @@ test('GET /api/productos/:id inexistente → 404', async () => {
 const crearProd = (app, token, extra) =>
   request(app).post('/api/productos')
     .set('Authorization', `Bearer ${token}`)
-    .send({ categoria: 'Panadería', stock: 10, ...extra })
+    .send({ categoria: 'Panadería', stock: 10, tiempoProduccion: 5, ...extra })
 
 const INSUMO = { origen: 'INSUMO', idComponente: 1, nombre: 'Harina', cantidad: 1, unidad: 'kg' }
 const compProducto = (p, cantidad = 0.1) => ({ origen: 'PRODUCTO', idComponente: p.id, nombre: p.nombre, cantidad, unidad: 'kg' })
@@ -240,4 +245,67 @@ test('El estado AGOTADO no se acepta al crear ni al cambiar estado → 400', asy
     .set('Authorization', `Bearer ${body.token}`)
     .send({ estado: 'AGOTADO' })
   assert.equal(r.status, 400)
+})
+
+test('Producción: un producto que se fabrica exige su tiempo; uno que no, no lo guarda', async () => {
+  const app = await crearApp()
+  const { body } = await loginAdmin(app)
+  const sinTiempo = await crearProd(app, body.token, { nombre: 'Sin tiempo', precio: 1000, tiempoProduccion: undefined })
+  assert.equal(sinTiempo.status, 400)
+  const reventa = await crearProd(app, body.token, {
+    nombre: 'Gaseosa', precio: 3000, requiereProduccion: false, tiempoProduccion: 10,
+  })
+  assert.equal(reventa.status, 201)
+  assert.equal(reventa.body.requiereProduccion, false)
+  assert.equal(reventa.body.tiempoProduccion, null)
+})
+
+test('Producción automática: exige franjas válidas y que el producto se fabrique', async () => {
+  const app = await crearApp()
+  const { body } = await loginAdmin(app)
+  const sinFranja = await crearProd(app, body.token, { nombre: 'Auto sin franja', precio: 1000, produccionAutomatica: true })
+  assert.equal(sinFranja.status, 400)
+  const franjaMala = await crearProd(app, body.token, {
+    nombre: 'Auto franja mala', precio: 1000, produccionAutomatica: true, horariosProduccion: ['Madrugada'],
+  })
+  assert.equal(franjaMala.status, 400)
+  const sinFabricar = await crearProd(app, body.token, {
+    nombre: 'Auto reventa', precio: 1000, requiereProduccion: false, produccionAutomatica: true, horariosProduccion: ['Tarde'],
+  })
+  assert.equal(sinFabricar.status, 400)
+  const ok = await crearProd(app, body.token, {
+    nombre: 'Buñuelo de la tarde', precio: 1000, unidadMedida: 'und', produccionAutomatica: true, horariosProduccion: ['Mañana', 'Noche'],
+  })
+  assert.equal(ok.status, 201)
+  assert.deepEqual(ok.body.horariosProduccion, ['Mañana', 'Noche'])
+})
+
+test('Unidad de medida: solo las de la base de datos', async () => {
+  const app = await crearApp()
+  const { body } = await loginAdmin(app)
+  const mala = await crearProd(app, body.token, { nombre: 'Unidad mala', precio: 1000, unidadMedida: 'lt' })
+  assert.equal(mala.status, 400)
+  const ok = await crearProd(app, body.token, { nombre: 'Jugo natural', precio: 1000, unidadMedida: 'L' })
+  assert.equal(ok.status, 201)
+  assert.equal(ok.body.unidadMedida, 'L')
+})
+
+test('PUT actualiza los datos de producción', async () => {
+  const app = await crearApp()
+  const { body } = await loginAdmin(app)
+  const auth = { Authorization: `Bearer ${body.token}` }
+  const p = await crearProd(app, body.token, { nombre: 'Pan editable', precio: 1000 })
+  const auto = await request(app).put(`/api/productos/${p.body.id}`).set(auth).send({
+    unidadMedida: 'kg', tiempoProduccion: 12, produccionAutomatica: true, horariosProduccion: ['Tarde', 'Noche'],
+  })
+  assert.equal(auto.status, 200)
+  assert.equal(auto.body.unidadMedida, 'kg')
+  assert.equal(auto.body.tiempoProduccion, 12)
+  assert.deepEqual(auto.body.horariosProduccion, ['Tarde', 'Noche'])
+  const reventa = await request(app).put(`/api/productos/${p.body.id}`).set(auth).send({
+    requiereProduccion: false, produccionAutomatica: false,
+  })
+  assert.equal(reventa.status, 200)
+  assert.equal(reventa.body.tiempoProduccion, null)
+  assert.deepEqual(reventa.body.horariosProduccion, [])
 })

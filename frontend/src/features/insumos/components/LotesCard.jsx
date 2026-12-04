@@ -44,7 +44,7 @@ function LoteRow({ lote, unidad }) {
           <Stack direction="row" spacing={0.5} justifyContent="flex-end" alignItems="center" sx={{ color: 'error.main' }}>
             <IconBan size={12} />
             <Typography variant="caption" sx={{ color: 'inherit' }}>
-              Agotado
+              {lote.anulado ? 'Compra anulada' : 'Agotado'}
             </Typography>
           </Stack>
         ) : porVencer ? (
@@ -123,7 +123,7 @@ export function LotesCard({ lotes, unidad = '' }) {
       >
         <IconCalculator size={13} />
         <Typography variant="caption">
-          El stock actual y el costo máximo los recalcula la BD automáticamente al recibir un lote.
+          El stock actual y el costo máximo se actualizan al registrar una compra.
         </Typography>
       </Stack>
     </Box>

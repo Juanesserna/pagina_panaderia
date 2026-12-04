@@ -31,11 +31,9 @@ export const estadoOptions = [
 ]
 
 // ---------- Categorías ----------
-// "Mixto" sirve para órdenes cuyos insumos pertenecen a más de una categoría
-// (tb_compras no tiene categoría propia: es un dato derivado, ver derivarCategoria en utils/).
+// La categoría de una orden se deriva de sus insumos (tb_compras no tiene categoría propia):
+// las categorías son las de Insumos y "Mixto" cuando la orden trae insumos de varias.
 export const CATEGORIA_MIXTA = 'Mixto'
-export const CATEGORIAS = ['Materias primas', 'Lácteos', 'Empaque', 'Herramientas', CATEGORIA_MIXTA]
-export const categoriaOptions = CATEGORIAS.map((c) => ({ value: c, label: c }))
 
 // ---------- Filtros ----------
 export const filtrosVacios = {

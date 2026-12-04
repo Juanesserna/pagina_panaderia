@@ -2,6 +2,7 @@ import { Router } from 'express'
 import { z } from 'zod'
 import { validar } from './validar.js'
 import { requireRol } from './auth.middleware.js'
+import { UNIDADES, HORARIOS } from '../../domain/productos/Producto.js'
 
 const opt = (s) => z.preprocess((v) => (v === '' ? undefined : v), s.optional())
 
@@ -47,6 +48,11 @@ const crearBody = z.object({
   estado: z.enum(ESTADOS_GUARDADOS).default('ACTIVO'),
   receta: z.array(lineaReceta).max(100).default([]),
   imagen: imagenUrl.default(undefined),
+  unidadMedida: z.enum(UNIDADES).default('und'),
+  requiereProduccion: z.boolean().default(true),
+  tiempoProduccion: z.number().int().min(1).nullable().optional(),
+  produccionAutomatica: z.boolean().default(false),
+  horariosProduccion: z.array(z.enum(HORARIOS)).max(HORARIOS.length).default([]),
 }).strict()
 
 const actualizarBody = z.object({
@@ -62,6 +68,11 @@ const actualizarBody = z.object({
   estado: opt(z.enum(ESTADOS_GUARDADOS)),
   receta: opt(z.array(lineaReceta).max(100)),
   imagen: imagenUrl,
+  unidadMedida: opt(z.enum(UNIDADES)),
+  requiereProduccion: opt(z.boolean()),
+  tiempoProduccion: z.number().int().min(1).nullable().optional(),
+  produccionAutomatica: opt(z.boolean()),
+  horariosProduccion: opt(z.array(z.enum(HORARIOS)).max(HORARIOS.length)),
 }).strict()
 
 const cambiarEstadoBody = z.object({

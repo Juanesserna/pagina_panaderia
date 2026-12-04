@@ -8,6 +8,7 @@ import { Input, Select } from '@shared/ui'
 import { useCategorias } from '@features/categorias'
 // Importa la etiqueta compartida por los formularios de producto
 import FieldLabel from './FieldLabel'
+import CamposProduccion from './CamposProduccion'
 // Importa los estilos compartidos de los formularios de producto
 import { inputSx, imagePreviewSx } from './estilos'
 
@@ -218,6 +219,13 @@ export default function CamposProducto({
           {mensajeError('cantMaximaProduccion')}
         </Box>
       </Box>
+
+      <CamposProduccion
+        formulario={formulario}
+        cambiarCampo={(campo, valor) => handleChange(campo)({ target: { value: valor } })}
+        tocar={tocar}
+        mensajeError={mensajeError}
+      />
 
       <Box>
         <FieldLabel required={esVendible} helperText={esVendible ? undefined : 'Opcional'}>

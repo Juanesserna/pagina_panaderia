@@ -26,7 +26,7 @@ export const initialInsumos = [
     idUnidadMedida: 1,
     stockActual: 8,
     stockMinimo: 50,
-    costoMaximo: 2.35,
+    costoMaximo: 2350,
     estado: true,
     lotes: [
       {
@@ -57,7 +57,7 @@ export const initialInsumos = [
     idUnidadMedida: 1,
     stockActual: 65,
     stockMinimo: 20,
-    costoMaximo: 6.4,
+    costoMaximo: 6400,
     estado: true,
     lotes: [
       {
@@ -79,7 +79,7 @@ export const initialInsumos = [
     idUnidadMedida: 1,
     stockActual: 180,
     stockMinimo: 30,
-    costoMaximo: 1.8,
+    costoMaximo: 1800,
     estado: true,
     lotes: [],
   },
@@ -103,7 +103,7 @@ export const initialInsumos = [
     idUnidadMedida: 4,
     stockActual: 890,
     stockMinimo: 200,
-    costoMaximo: 0.35,
+    costoMaximo: 350,
     estado: true,
     lotes: [],
   },

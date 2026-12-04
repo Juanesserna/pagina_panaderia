@@ -13,13 +13,6 @@ export function formatPrice(p) {
 
 const ADDED_FEEDBACK_MS = 900
 
-// Imagen por defecto cuando el producto no tiene imagen en la API
-const IMG_POR_DEFECTO =
-  'https://images.unsplash.com/photo-1509440159596-0249088772ff?w=600&h=450&fit=crop&auto=format'
-
-// Descripción por defecto cuando el producto no tiene descripción en la API
-const DESCRIPCION_POR_DEFECTO = 'Sin descripción disponible'
-
 /* ───────────── Sección: "Lo más pedido" ─────────────
    Props:
    - isDark:      modo oscuro
@@ -28,17 +21,7 @@ const DESCRIPCION_POR_DEFECTO = 'Sin descripción disponible'
 */
 export function Products({ isDark, onAddToCart, limit }) {
   const [added, setAdded] = useState(null)
-  const { productos: productosApi, cargando, error } = useProductosLanding()
-
-  // Mapear campos de la API al formato que usa ProductCard
-  const productos = productosApi.map((p) => ({
-    id: p.id,
-    name: p.nombre,
-    category: p.categoria,
-    price: p.precio,
-    img: p.imagen || IMG_POR_DEFECTO,
-    description: p.descripcion || DESCRIPCION_POR_DEFECTO,
-  }))
+  const { productos, cargando, error } = useProductosLanding()
 
   const handleAdd = (product) => {
     onAddToCart({ id: product.id, name: product.name, price: product.price, img: product.img })
@@ -46,43 +29,10 @@ export function Products({ isDark, onAddToCart, limit }) {
     setTimeout(() => setAdded(null), ADDED_FEEDBACK_MS)
   }
 
-  // Estado de carga o error
-  if (cargando) {
+  if (cargando || error || productos.length === 0) {
     return (
       <Box component="section" sx={{ bgcolor: isDark ? '#150a03' : '#F7F0E6', py: { xs: 8, md: 12.5 } }}>
-        <Box sx={{ maxWidth: 1200, mx: 'auto', px: 3, textAlign: 'center', py: 4 }}>
-          <Typography sx={{ fontFamily: fonts.sans, fontSize: 14, color: isDark ? 'rgba(243,233,220,0.6)' : 'rgba(46,24,16,0.55)' }}>
-            Cargando productos…
-          </Typography>
-        </Box>
-      </Box>
-    )
-  }
-
-  if (error) {
-    return (
-      <Box component="section" sx={{ bgcolor: isDark ? '#150a03' : '#F7F0E6', py: { xs: 8, md: 12.5 } }}>
-        <Box sx={{ maxWidth: 1200, mx: 'auto', px: 3, textAlign: 'center', py: 4 }}>
-          <Typography sx={{ fontFamily: fonts.sans, fontSize: 14, color: '#C08552', fontWeight: 500 }}>
-            Error al cargar productos
-          </Typography>
-          <Typography sx={{ fontFamily: fonts.sans, fontSize: 13, color: isDark ? 'rgba(243,233,220,0.6)' : 'rgba(46,24,16,0.55)', mt: 1 }}>
-            {error}
-          </Typography>
-        </Box>
-      </Box>
-    )
-  }
-
-  // Lista vacía
-  if (productos.length === 0) {
-    return (
-      <Box component="section" sx={{ bgcolor: isDark ? '#150a03' : '#F7F0E6', py: { xs: 8, md: 12.5 } }}>
-        <Box sx={{ maxWidth: 1200, mx: 'auto', px: 3, textAlign: 'center', py: 4 }}>
-          <Typography sx={{ fontFamily: fonts.sans, fontSize: 14, color: isDark ? 'rgba(243,233,220,0.6)' : 'rgba(46,24,16,0.55)' }}>
-            No hay productos disponibles en este momento.
-          </Typography>
-        </Box>
+        <MensajeProductos isDark={isDark} cargando={cargando} error={error} />
       </Box>
     )
   }
@@ -112,6 +62,30 @@ export function Products({ isDark, onAddToCart, limit }) {
           ))}
         </Box>
       </Box>
+    </Box>
+  )
+}
+
+/* ───────────── Mensaje de carga / error / lista vacía (reutilizado en el catálogo) ───────────── */
+
+export function MensajeProductos({ isDark, cargando, error }) {
+  const suave = isDark ? 'rgba(243,233,220,0.6)' : 'rgba(46,24,16,0.55)'
+  return (
+    <Box sx={{ maxWidth: 1200, mx: 'auto', px: 3, textAlign: 'center', py: 4 }}>
+      {cargando ? (
+        <Typography sx={{ fontFamily: fonts.sans, fontSize: 14, color: suave }}>Cargando productos…</Typography>
+      ) : error ? (
+        <>
+          <Typography sx={{ fontFamily: fonts.sans, fontSize: 14, color: '#C08552', fontWeight: 500 }}>
+            Error al cargar productos
+          </Typography>
+          <Typography sx={{ fontFamily: fonts.sans, fontSize: 13, color: suave, mt: 1 }}>{error}</Typography>
+        </>
+      ) : (
+        <Typography sx={{ fontFamily: fonts.sans, fontSize: 14, color: suave }}>
+          No hay productos disponibles en este momento.
+        </Typography>
+      )}
     </Box>
   )
 }

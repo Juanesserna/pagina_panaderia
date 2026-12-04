@@ -21,6 +21,11 @@ function mapearProductoFrontend(p) {
     imagenUrl: p.imagenUrl || p.imagen,
     imagen: p.imagenUrl || p.imagen,
     receta: p.receta ?? [],
+    unidadMedida: p.unidadMedida ?? 'und',
+    requiereProduccion: p.requiereProduccion ?? true,
+    tiempoProduccion: p.tiempoProduccion ?? null,
+    produccionAutomatica: p.produccionAutomatica ?? false,
+    horariosProduccion: p.horariosProduccion ?? [],
   }
 }
 
