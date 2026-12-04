@@ -27,6 +27,7 @@ const RolesPage = lazy(() => import('@features/roles/pages/RolesPage'))
 const UsuariosPage = lazy(() => import('@features/usuarios/pages/UsuariosPage'))
 const VentasPage = lazy(() => import('@features/ventas/pages/VentasPage'))
 const PedidosPage = lazy(() => import('@features/pedidos/pages/PedidosPage'))
+const NotificacionesPage = lazy(() => import('@features/notificaciones/pages/NotificacionesPage'))
 const MisPedidosPage = lazy(() => import('@features/perfil/pages/MisPedidosPage'))
 const LicenciasPage = lazy(() => import('@features/landing/pages/LicenciasPage'))
 const NosotrosPage = lazy(() => import('@features/landing/pages/NosotrosPage'))
@@ -69,6 +70,7 @@ export default function AppRouter() {
               <Route path={ROUTES.USUARIOS} element={<UsuariosPage />} />
               <Route path={ROUTES.VENTAS} element={<VentasPage />} />
               <Route path={ROUTES.PEDIDOS} element={<PedidosPage />} />
+              <Route path={ROUTES.NOTIFICACIONES} element={<NotificacionesPage />} />
             </Route>
           </Route>
         </Routes>

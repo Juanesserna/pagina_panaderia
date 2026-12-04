@@ -4,33 +4,52 @@ import { alpha } from '@mui/material/styles'
 import { IconPackage, IconBan, IconAlertTriangle, IconCalculator } from '@tabler/icons-react'
 import { Button } from '@shared/ui'
 import { formatoFecha, diasParaVencer } from '../utils/insumosHelpers'
+import { DIAS_LOTE_POR_VENCER } from '../constants/insumos.constants'
+
+// Estado de vencimiento de un lote con existencias: normal, por vencer (amarillo) o vencido (rojo)
+const estadoVencimiento = (dias) => {
+  if (dias === null) return 'normal'
+  if (dias < 0) return 'vencido'
+  if (dias < DIAS_LOTE_POR_VENCER) return 'porVencer'
+  return 'normal'
+}
+
+// Color del tema por estado (el mismo de los estados: warning y error)
+const colorEstado = { porVencer: 'warning', vencido: 'error' }
+
+const textoVencimiento = (estado, dias, fecha) => {
+  if (estado === 'vencido') return dias === -1 ? 'Venció ayer' : `Venció hace ${-dias} días`
+  if (estado === 'porVencer') return dias === 0 ? 'Vence hoy' : dias === 1 ? 'Vence mañana' : `Vence en ${dias} días`
+  return `Vence ${formatoFecha(fecha)}`
+}
 
 function LoteRow({ lote, unidad }) {
   const dias = diasParaVencer(lote.fechaVencimiento)
   const agotado = lote.cantidadDisponible <= 0
-  const porVencer = !agotado && dias !== null && dias <= 20
+  const estado = agotado ? 'normal' : estadoVencimiento(dias)
+  const color = colorEstado[estado] // undefined si es normal
 
   return (
     <Stack
       direction="row"
-      justifyContent="space-between"
-      alignItems="center"
       sx={{
+        justifyContent: 'space-between',
+        alignItems: 'center',
         px: 1.5,
         py: 1,
         borderRadius: 2,
         border: '1px solid',
-        borderColor: porVencer ? 'warning.main' : 'divider',
-        bgcolor: porVencer ? (t) => alpha(t.palette.warning.main, 0.12) : 'transparent',
+        borderColor: color ? `${color}.main` : 'divider',
+        bgcolor: color ? (t) => alpha(t.palette[color].main, 0.12) : 'transparent',
         opacity: agotado ? 0.5 : 1,
       }}
     >
       <Box>
-        <Typography variant="subtitle2" sx={{ color: porVencer ? 'warning.main' : 'text.primary' }}>
+        <Typography variant="subtitle2" sx={{ color: color ? `${color}.main` : 'text.primary' }}>
           {lote.codigoLote}
         </Typography>
         <Typography variant="caption">
-          Compra #{lote.idCompra} · ingresó {formatoFecha(lote.fechaRecepcion)}
+          Compra {lote.idCompra} · ingresó {formatoFecha(lote.fechaRecepcion)}
         </Typography>
       </Box>
       <Box sx={{ textAlign: 'right' }}>
@@ -41,21 +60,21 @@ function LoteRow({ lote, unidad }) {
           </Typography>
         </Typography>
         {agotado ? (
-          <Stack direction="row" spacing={0.5} justifyContent="flex-end" alignItems="center" sx={{ color: 'error.main' }}>
+          <Stack direction="row" spacing={0.5} sx={{ justifyContent: 'flex-end', alignItems: 'center', color: 'error.main' }}>
             <IconBan size={12} />
             <Typography variant="caption" sx={{ color: 'inherit' }}>
               {lote.anulado ? 'Compra anulada' : 'Agotado'}
             </Typography>
           </Stack>
-        ) : porVencer ? (
-          <Stack direction="row" spacing={0.5} justifyContent="flex-end" alignItems="center" sx={{ color: 'warning.main' }}>
+        ) : color ? (
+          <Stack direction="row" spacing={0.5} sx={{ justifyContent: 'flex-end', alignItems: 'center', color: `${color}.main` }}>
             <IconAlertTriangle size={12} />
             <Typography variant="caption" sx={{ color: 'inherit' }}>
-              Vence en {dias} días
+              {textoVencimiento(estado, dias, lote.fechaVencimiento)}
             </Typography>
           </Stack>
         ) : (
-          <Typography variant="caption">Vence {formatoFecha(lote.fechaVencimiento)}</Typography>
+          <Typography variant="caption">{textoVencimiento(estado, dias, lote.fechaVencimiento)}</Typography>
         )}
       </Box>
     </Stack>
@@ -85,8 +104,8 @@ export function LotesCard({ lotes, unidad = '' }) {
         borderRadius: 3,
       }}
     >
-      <Stack direction="row" justifyContent="space-between" alignItems="center">
-        <Stack direction="row" spacing={1} alignItems="center" sx={{ color: 'primary.main' }}>
+      <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
+        <Stack direction="row" spacing={1} sx={{ alignItems: 'center', color: 'primary.main' }}>
           <IconPackage size={18} />
           <Typography variant="subtitle1" sx={{ color: 'text.primary' }}>
             Lotes
@@ -117,9 +136,7 @@ export function LotesCard({ lotes, unidad = '' }) {
 
       <Stack
         direction="row"
-        spacing={0.5}
-        alignItems="center"
-        sx={{ pt: 1, borderTop: '1px solid', borderColor: 'divider', color: 'text.dim' }}
+        spacing={0.5} sx={{ alignItems: 'center', pt: 1, borderTop: '1px solid', borderColor: 'divider', color: 'text.dim' }}
       >
         <IconCalculator size={13} />
         <Typography variant="caption">

@@ -127,6 +127,16 @@ test('GET /api/productos/:id inexistente → 404', async () => {
   assert.equal(r.body.code, 'NOT_FOUND')
 })
 
+test('GET /api/productos/:id existente → 200 con sus datos', async () => {
+  const app = await crearApp()
+  const { body } = await loginAdmin(app)
+  const r = await request(app).get('/api/productos/1')
+    .set('Authorization', `Bearer ${body.token}`)
+  assert.equal(r.status, 200)
+  assert.equal(r.body.id, 1)
+  assert.equal(r.body.nombre, 'Pan Baguette')
+})
+
 const crearProd = (app, token, extra) =>
   request(app).post('/api/productos')
     .set('Authorization', `Bearer ${token}`)
