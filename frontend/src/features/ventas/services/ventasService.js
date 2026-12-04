@@ -12,6 +12,8 @@ import {
   catalogoPanaderia,
   obtenerProductosVenta,
 } from '../mocks/ventasMockData'
+import { notificacionesService } from '@features/notificaciones/services/notificacionesService'
+import { TIPO } from '@features/notificaciones/constants/notificaciones.constants'
 import { fechaHoyFormateada, horaActualFormateada, siguienteIdVenta } from '../utils/ventasHelpers'
 
 const almacen = crearAlmacen(initialVentas)
@@ -54,6 +56,11 @@ export const ventasService = {
       hora: horaActualFormateada(),
     }
     almacen.actualizar((prev) => [venta, ...prev])
+    notificacionesService.notificar({
+      tipo: TIPO.NUEVA_VENTA,
+      idVenta: venta.id,
+      descripcion: `${cliente.nombre} compró ${venta.productos} ${venta.productos === 1 ? 'producto' : 'productos'} por $${venta.total.toLocaleString('es-CO')} (venta ${venta.id}). Espera el comprobante de la transferencia.`,
+    })
     return venta
   },
 
@@ -62,10 +69,19 @@ export const ventasService = {
   listarAbonos: () => almacenAbonos.obtener(),
   suscribirAbonos: almacenAbonos.suscribir,
 
-  // Guarda (o reemplaza) el comprobante de un slot de la venta
-  registrarComprobante: (idVenta, slot, urlComprobante) => {
+  // Guarda (o reemplaza) el comprobante de un slot de la venta.
+  // porCliente: lo subió el cliente desde "Mis pedidos" → se avisa al panel para que lo revise.
+  registrarComprobante: (idVenta, slot, urlComprobante, { porCliente = false } = {}) => {
     const abono = { id: `AB-${idVenta}-${slot}`, idVenta, slot, fecha: fechaHoyFormateada(), urlComprobante }
     almacenAbonos.actualizar((prev) => [...prev.filter((a) => !(a.idVenta === idVenta && a.slot === slot)), abono])
+    if (porCliente) {
+      const venta = almacen.obtener().find((v) => v.id === idVenta)
+      notificacionesService.notificar({
+        tipo: TIPO.COMPROBANTE_PAGO,
+        idVenta,
+        descripcion: `${venta?.usuario ?? 'Un cliente'} subió el comprobante de la venta ${idVenta}. Revísalo para confirmar el pago.`,
+      })
+    }
     return abono
   },
 }

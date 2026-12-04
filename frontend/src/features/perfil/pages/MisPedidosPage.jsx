@@ -159,7 +159,7 @@ export default function MisPedidosPage() {
 
         const idVenta = ventaAbonoModal.id
         const reader = new FileReader()
-        reader.onload = () => ventasService.registrarComprobante(idVenta, 1, reader.result)
+        reader.onload = () => ventasService.registrarComprobante(idVenta, 1, reader.result, { porCliente: true })
         reader.readAsDataURL(file)
     }
 

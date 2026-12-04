@@ -79,12 +79,16 @@ const cambiarEstadoBody = z.object({
   estado: z.enum(ESTADOS_GUARDADOS),
 }).strict()
 
-export function productosRouter({ crearProducto, listarProductos, actualizarProducto, cambiarEstadoProducto, eliminarProducto }) {
+export function productosRouter({ crearProducto, listarProductos, obtenerProducto, actualizarProducto, cambiarEstadoProducto, eliminarProducto }) {
   const r = Router()
   const wrap = (fn) => (req, res, next) => fn(req, res).catch(next)
 
   r.get('/', validar(listarQuery, 'query'), wrap(async (req, res) => {
     res.json(await listarProductos.execute(req.query))
+  }))
+
+  r.get('/:id', validar(idParam, 'params'), wrap(async (req, res) => {
+    res.json(await obtenerProducto.execute(req.params.id))
   }))
 
   r.post('/', requireRol('admin'), validar(crearBody), wrap(async (req, res) => {

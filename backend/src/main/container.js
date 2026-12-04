@@ -13,6 +13,7 @@ import { RegistrarAbono } from '../application/ventas/RegistrarAbono.js'
 
 import { CrearProducto } from '../application/productos/CrearProducto.js'
 import { ListarProductos } from '../application/productos/ListarProductos.js'
+import { ObtenerProducto } from '../application/productos/ObtenerProducto.js'
 import { ActualizarProducto } from '../application/productos/ActualizarProducto.js'
 import { CambiarEstadoProducto } from '../application/productos/CambiarEstadoProducto.js'
 import { EliminarProducto } from '../application/productos/EliminarProducto.js'
@@ -49,6 +50,7 @@ export async function buildContainer(overrides = {}) {
   const productos = overrides.productos ?? {
     crearProducto: new CrearProducto({ productoRepository }),
     listarProductos: new ListarProductos({ productoRepository }),
+    obtenerProducto: new ObtenerProducto({ productoRepository }),
     actualizarProducto: new ActualizarProducto({ productoRepository }),
     cambiarEstadoProducto: new CambiarEstadoProducto({ productoRepository }),
     eliminarProducto: new EliminarProducto({ productoRepository }),

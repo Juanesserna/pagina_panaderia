@@ -10,6 +10,8 @@ import PaginacionProductos from '../components/PaginacionProductos'
 import NuevoProductoModal from '../components/NuevoProductoModal'
 import EditarProductoModal from '../components/EditarProductoModal'
 import DetalleProductoModal from '../components/DetalleProductoModal'
+import { productosApi } from '../api/productosApi'
+import { useRegistroSolicitado } from '@shared/hooks/useRegistroSolicitado'
 import EliminarProductoModal from '../components/EliminarProductoModal'
 import CambiarEstadoModal from '../components/CambiarEstadoModal'
 import { useProductos } from '../hooks/useProductos'
@@ -55,6 +57,9 @@ export default function ProductosPage() {
     setProductoDetalle(producto)
     setDetalleProductoModal(true)
   }
+
+  // Desde una notificación: abre el detalle de ese producto (puede no estar en la página actual)
+  useRegistroSolicitado({ registros: productos, obtener: productosApi.obtenerProducto, abrir: handleVerDetalle })
 
   // Los errores del servidor los muestra el propio modal (su catch los atrapa)
   const handleGuardarProducto = async (datos) => {

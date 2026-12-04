@@ -2,6 +2,10 @@
 
 export const PAGE_SIZE = 8
 
+// Un lote está "por vencer" (amarillo) cuando le quedan menos de estos días; vencido (rojo) si ya pasó la fecha.
+// Lo usan la tarjeta de lotes y las notificaciones.
+export const DIAS_LOTE_POR_VENCER = 4
+
 export const filtrosVacios = {
   idCategoria: '',
   estado: '',
