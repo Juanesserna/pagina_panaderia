@@ -1,9 +1,14 @@
 import { ROUTES } from '@app/router/routes'
 import { DIAS_LOTE_POR_VENCER } from '@features/insumos/constants/insumos.constants'
 
-// Tipos de notificación (columna "tipo" de tb_notificaciones). PROVISIONALES: falta validar los definitivos.
+// Tipos de notificación (columna "tipo" de tb_notificaciones; serán los valores de su CHECK).
 // El tipo dice QUÉ pasó; el módulo sale del registro al que apunta (id_insumo, id_producto, id_venta…),
 // así "Stock bajo" o "Agotado" sirven tanto para insumos como para productos.
+// Reglas acordadas:
+//  - NUEVA_VENTA: solo compras hechas en la página (no ventas físicas).
+//  - COMPROBANTE_PAGO: solo cuando el cliente lo sube desde Mis pedidos.
+//  - ORDEN_CREADA: solo órdenes de un pedido y órdenes automáticas.
+//  - ORDEN_TERMINADA: todas las órdenes.
 export const TIPO = Object.freeze({
   STOCK_BAJO: 'STOCK_BAJO',
   AGOTADO: 'AGOTADO',

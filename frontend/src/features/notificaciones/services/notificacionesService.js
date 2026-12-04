@@ -61,6 +61,17 @@ async function revisarInventario() {
   await Promise.allSettled([revisarInsumos(), revisarProductos()])
 }
 
+// "Orden creada" solo avisa las órdenes de un pedido y las automáticas: las manuales sueltas
+// las crea el mismo usuario en Producción. "Orden terminada" avisa todas.
+const avisaCreacion = (orden) => Boolean(orden.ventaId) || orden.producto === 'Automatica'
+
+function descripcionOrdenCreada(orden) {
+  const productos = orden.items?.length ?? 0
+  const cuantos = `${productos} ${productos === 1 ? 'producto' : 'productos'}`
+  if (orden.ventaId) return `Orden ${orden.id} con ${cuantos} para el pedido ${orden.ventaId}.`
+  return `Se generó la orden automática ${orden.id} con ${cuantos}.`
+}
+
 // Nueva orden y orden terminada: compara cada cambio de las órdenes con el estado anterior
 function escucharProduccion() {
   let estados = new Map(ordenesService.obtener().map((o) => [o.id, o.estado]))
@@ -68,13 +79,8 @@ function escucharProduccion() {
     const ordenes = ordenesService.obtener()
     for (const orden of ordenes) {
       const anterior = estados.get(orden.id)
-      const productos = orden.items?.length ?? 0
       if (anterior === undefined) {
-        agregar({
-          tipo: TIPO.ORDEN_CREADA,
-          idOrden: orden.id,
-          descripcion: `Orden ${orden.id} con ${productos} ${productos === 1 ? 'producto' : 'productos'}${orden.ventaId ? ` para el pedido ${orden.ventaId}` : ''}.`,
-        })
+        if (avisaCreacion(orden)) agregar({ tipo: TIPO.ORDEN_CREADA, idOrden: orden.id, descripcion: descripcionOrdenCreada(orden) })
       } else if (orden.estado === 'completado' && anterior !== 'completado') {
         agregar({ tipo: TIPO.ORDEN_TERMINADA, idOrden: orden.id, descripcion: `La orden ${orden.id} terminó; sus productos están listos.` })
       }
