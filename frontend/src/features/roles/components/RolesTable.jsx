@@ -1,13 +1,6 @@
 import { useRef, useState } from 'react'
 import {
-  Alert,
   Box,
-  Button,
-  CircularProgress,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
   IconButton,
   Skeleton,
   Table,
@@ -21,16 +14,18 @@ import {
 } from '@mui/material'
 
 import { Eye, Pencil, Trash2, SearchX } from 'lucide-react'
+import ConfirmDialog from '@shared/components/ConfirmDialog'
 import EstadoSwitch from '@shared/ui/EstadoSwitch'
 
 import {
   GERENTE_ID,
-  esEliminable,
   esRolSistema,
-  esDesactivable,
+  motivoBloqueoDesactivar,
+  motivoBloqueoEliminar,
 } from '../services/rolesService'
 
 const columnas = [
+  { nombre: 'ID', align: 'left', width: 64 },
   { nombre: 'Rol', align: 'left' },
   { nombre: 'Usuarios', align: 'center' },
   { nombre: 'Estado', align: 'left' },
@@ -39,7 +34,7 @@ const columnas = [
 
 const headCellSx = {
   py: 1,
-  px: 2,
+  px: { xs: 1.25, sm: 1.5 },
   fontSize: 11,
   fontWeight: 700,
   letterSpacing: 0.5,
@@ -50,8 +45,8 @@ const headCellSx = {
 }
 
 const cellSx = {
-  py: 0.85,
-  px: 2,
+  py: 0.5,
+  px: { xs: 1.25, sm: 1.5 },
   fontSize: 13,
 }
 
@@ -80,16 +75,15 @@ function Accion({
   )
 }
 
-// El Gerente permanece activo. Los demás roles pueden
-// cambiar de estado respetando sus usuarios asociados.
-function puedeCambiarEstado(rol) {
-  return Number(rol.id) !== GERENTE_ID &&
-    (rol.estado === 'Inactivo' || esDesactivable(rol))
+function bloqueoCambioEstado(rol) {
+  if (rol.estado === 'Inactivo' && !esRolSistema(rol)) return ''
+  return motivoBloqueoDesactivar(rol)
 }
 
 export default function RolesTable({
   roles = [],
   loading = false,
+  search = '',
   submitting = false,
   onToggleEstado,
   onVer,
@@ -106,7 +100,7 @@ export default function RolesTable({
   const accion = activando ? 'Activar' : 'Desactivar'
 
   function solicitarCambio(rol) {
-    if (ocupado || !puedeCambiarEstado(rol)) return
+    if (ocupado || bloqueoCambioEstado(rol)) return
 
     setErrorText('')
     setRolPendiente(rol)
@@ -128,7 +122,7 @@ export default function RolesTable({
     if (
       !actual ||
       actual.estado !== rolPendiente.estado ||
-      !puedeCambiarEstado(actual)
+      bloqueoCambioEstado(actual)
     ) {
       setErrorText(
         'El rol cambió o ya no cumple las condiciones. Cancela e intenta nuevamente.'
@@ -155,7 +149,7 @@ export default function RolesTable({
 
   return (
     <>
-      <TableContainer sx={{ width: '100%', overflowX: 'auto', minHeight: 300 }}>
+      <TableContainer sx={{ width: '100%', overflowX: 'auto' }}>
         <Table
           size="small"
           aria-label="Listado de roles"
@@ -163,8 +157,8 @@ export default function RolesTable({
         >
           <TableHead>
             <TableRow>
-              {columnas.map(({ nombre, align }) => (
-                <TableCell key={nombre} align={align} sx={headCellSx}>
+              {columnas.map(({ nombre, align, width }) => (
+                <TableCell key={nombre} align={align} sx={{ ...headCellSx, width }}>
                   {nombre}
                 </TableCell>
               ))}
@@ -186,7 +180,7 @@ export default function RolesTable({
             {/* Estado vacío */}
             {!loading && !roles.length && (
               <TableRow>
-                <TableCell colSpan={4} sx={{ py: 4, textAlign: 'center' }}>
+                <TableCell colSpan={columnas.length} sx={{ py: 4, textAlign: 'center' }}>
                   <Box
                     sx={{
                       display: 'flex',
@@ -198,10 +192,10 @@ export default function RolesTable({
                   >
                     <SearchX size={30} />
                     <Typography fontWeight={600} fontSize={14}>
-                      No se encontraron roles
+                      {search.trim() ? 'No se encontraron roles' : 'No hay roles disponibles'}
                     </Typography>
                     <Typography variant="caption">
-                      Intenta realizar otra búsqueda.
+                      {search.trim() ? 'Intenta realizar otra búsqueda.' : 'Los roles registrados aparecerán aquí.'}
                     </Typography>
                   </Box>
                 </TableCell>
@@ -209,23 +203,11 @@ export default function RolesTable({
             )}
 
             {!loading && roles.map(rol => {
-              const protegido = esRolSistema(rol)
               const esGerente = rol.id === GERENTE_ID
               const activo = rol.estado === 'Activo'
-              const eliminable = esEliminable(rol)
-              const estadoPermitido = puedeCambiarEstado(rol)
-
-              const motivoEstado = esGerente
-                ? 'El rol Gerente debe permanecer activo.'
-                : !estadoPermitido
-                  ? 'No se puede desactivar mientras tenga usuarios activos asignados o sus asignaciones no estén confirmadas.'
-                  : activo ? 'Desactivar rol' : 'Activar rol'
-
-              const motivoEliminar = protegido
-                ? 'Este rol no se puede eliminar.'
-                : !eliminable
-                  ? 'Tiene usuarios asignados o no se han confirmado sus asignaciones.'
-                  : 'Eliminar rol'
+              const bloqueoEstado = bloqueoCambioEstado(rol)
+              const bloqueoEliminar = motivoBloqueoEliminar(rol)
+              const motivoEstado = bloqueoEstado || (activo ? 'Desactivar rol' : 'Activar rol')
 
               return (
                 <TableRow
@@ -233,6 +215,8 @@ export default function RolesTable({
                   hover
                   sx={{ '&:last-child td': { borderBottom: 0 } }}
                 >
+                  <TableCell sx={{ ...cellSx, fontVariantNumeric: 'tabular-nums', color: 'text.secondary' }}>{rol.id}</TableCell>
+
                   {/* Nombre del rol */}
                   <TableCell sx={cellSx}>
                     <Typography
@@ -266,7 +250,7 @@ export default function RolesTable({
                     <EstadoSwitch
                       activo={activo}
                       nombre={rol.nombre}
-                      disabled={ocupado || !estadoPermitido}
+                      disabled={ocupado || Boolean(bloqueoEstado)}
                       motivo={motivoEstado}
                       onChange={() => solicitarCambio(rol)}
                     />
@@ -299,10 +283,10 @@ export default function RolesTable({
                       />
 
                       <Accion
-                        titulo={motivoEliminar}
+                        titulo={bloqueoEliminar || 'Eliminar rol'}
                         icono={Trash2}
                         color="error.main"
-                        disabled={ocupado || !eliminable}
+                        disabled={ocupado || Boolean(bloqueoEliminar)}
                         onClick={() => onEliminar(rol)}
                       />
                     </Box>
@@ -314,73 +298,27 @@ export default function RolesTable({
         </Table>
       </TableContainer>
 
-      {/* Confirmación de cambio de estado */}
-      <Dialog
+      <ConfirmDialog
         open={Boolean(rolPendiente)}
-        onClose={() => { }}
-        maxWidth="xs"
-        fullWidth
-        aria-labelledby="estado-rol-title"
-        slotProps={{ paper: { sx: { borderRadius: 3 } } }}
-      >
-        <DialogTitle id="estado-rol-title" sx={{ fontWeight: 700 }}>
-          ¿Deseas {accion.toLowerCase()} este rol?
-        </DialogTitle>
-
-        <DialogContent>
-          <Typography fontSize={13.5} sx={{ mb: 2 }}>
-            El rol <strong>{rolPendiente?.nombre}</strong>
-            {' '}cambiará su estado a{' '}
-            <Typography
-              component="span"
-              fontSize="inherit"
-              fontWeight={600}
-              color={activando ? 'success.main' : 'text.secondary'}
-            >
-              {activando ? 'Activo' : 'Inactivo'}
-            </Typography>.
-          </Typography>
-
-          <Alert
-            severity={activando ? 'info' : 'warning'}
-            variant="outlined"
-            sx={{ fontSize: 12.5 }}
-          >
-            {activando
-              ? 'El rol estará disponible para nuevas asignaciones y permitirá reactivar los usuarios asociados.'
-              : 'El rol no podrá asignarse a nuevos usuarios ni permitirá reactivar usuarios asociados. Los registros existentes se conservarán.'}
-          </Alert>
-
-          {errorText && (
-            <Alert severity="error" sx={{ mt: 1.5 }}>
-              {errorText}
-            </Alert>
-          )}
-        </DialogContent>
-
-        <DialogActions sx={{ px: 3, pb: 2.5 }}>
-          <Button
-            color="inherit"
-            onClick={cancelarCambio}
-            disabled={ocupado}
-            autoFocus
-          >
-            Cancelar
-          </Button>
-
-          <Button
-            variant="contained"
-            color={activando ? 'primary' : 'warning'}
-            onClick={confirmarCambio}
-            disabled={ocupado}
-            startIcon={procesando
-              ? <CircularProgress size={16} color="inherit" />
-              : undefined}
-          >
-            {procesando ? 'Procesando...' : `${accion} rol`}
-          </Button>
-        </DialogActions>
-      </Dialog>
+        onClose={cancelarCambio}
+        onConfirm={confirmarCambio}
+        title={`¿Deseas ${accion.toLowerCase()} este rol?`}
+        description={
+          <>
+            <strong>{rolPendiente?.nombre}</strong> pasará a {activando ? 'Activo' : 'Inactivo'}.
+            <Box component="p" sx={{ mt: 1, mb: 0 }}>
+              {activando
+                ? 'Podrás asignar el rol y reactivar los usuarios asociados.'
+                : 'No podrás asignar el rol ni reactivar los usuarios asociados. Los registros existentes se conservarán.'}
+            </Box>
+          </>
+        }
+        variant={activando ? 'activate' : 'deactivate'}
+        confirmColor={activando ? 'primary' : 'warning'}
+        confirmText={`${accion} rol`}
+        loading={ocupado}
+        errorText={errorText}
+      />
     </>
   )
 }

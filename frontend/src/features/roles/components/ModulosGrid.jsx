@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'react'
 import {
   Box,
   Typography,
@@ -11,7 +12,6 @@ import {
   CheckCheck,
   ListX,
   Lock,
-  ShieldCheck,
 } from 'lucide-react'
 import { getModuleIcon } from '@shared/utils/moduleIcons'
 import {
@@ -38,6 +38,38 @@ export default function ModulosGrid({
   onPrivilegiosChange,
   disabled = false,
 }) {
+  const cuadriculaRef = useRef(null)
+
+  useLayoutEffect(() => {
+    const cuadricula = cuadriculaRef.current
+    if (typeof ResizeObserver !== 'function') return
+
+    const tarjetas = Array.from(cuadricula.children)
+
+    function ajustarFilas() {
+      const separacion = parseFloat(getComputedStyle(cuadricula).columnGap)
+      const alturas = tarjetas.map(tarjeta => tarjeta.getBoundingClientRect().height)
+
+      // Cada tarjeta ocupa una sola columna. Las filas de 1 px permiten
+      // colocar la siguiente tarjeta en el primer espacio vertical libre.
+      tarjetas.forEach((tarjeta, indice) => {
+        const filas = Math.ceil(alturas[indice] + separacion)
+        tarjeta.style.gridRowEnd = `span ${Math.max(1, filas)}`
+      })
+      cuadricula.dataset.masonry = ''
+    }
+
+    ajustarFilas()
+    const observador = new ResizeObserver(ajustarFilas)
+    tarjetas.forEach(tarjeta => observador.observe(tarjeta, { box: 'border-box' }))
+
+    return () => {
+      observador.disconnect()
+      delete cuadricula.dataset.masonry
+      tarjetas.forEach(tarjeta => tarjeta.style.removeProperty('grid-row-end'))
+    }
+  }, [])
+
   // Obtiene únicamente los permisos válidos de cada módulo.
   const obtenerIds = modulo =>
     PRIVILEGIOS_POR_MODULO[modulo].map(({ id }) => id)
@@ -132,182 +164,57 @@ export default function ModulosGrid({
 
   return (
     <Box sx={{ width: '100%', minWidth: 0 }}>
-      {/* Resumen general de privilegios */}
-      <Box
-        sx={{
-          border: 1,
-          borderColor: 'divider',
-          borderTop: 3,
-          borderTopColor: 'primary.main',
-          borderRadius: 2,
-          p: 2,
-          mb: 1.5,
-          bgcolor: 'background.paper',
-        }}
-      >
-        <Box
-          sx={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: 1.5,
-          }}
-        >
-          <Box
-            sx={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 1.25,
-            }}
-          >
-            <Box
-              sx={{
-                width: 42,
-                height: 42,
-                borderRadius: 2,
-                display: 'grid',
-                placeItems: 'center',
-                color: 'primary.main',
-                bgcolor: theme =>
-                  alpha(theme.palette.primary.main, 0.1),
-              }}
-            >
-              <ShieldCheck size={23} />
-            </Box>
-
-            <Box>
-              <Typography fontWeight={700} fontSize={15}>
-                Módulos y privilegios
-              </Typography>
-
-              <Typography
-                variant="caption"
-                color="text.secondary"
-              >
-                Configura las acciones permitidas para este rol.
-              </Typography>
-            </Box>
+      <Box sx={{ mb: 1.25 }}>
+        <Box sx={{
+          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+          flexWrap: 'wrap', columnGap: 1.25, rowGap: 0.5, mb: 0.75,
+        }}>
+          <Box>
+            <Typography component="h3" fontWeight={700} fontSize={14}>
+              Módulos y privilegios
+            </Typography>
+            <Typography variant="caption" color="text.secondary">
+              <Box component="span" sx={{ fontWeight: 700, color: 'text.primary' }}>
+                {totalSeleccionados}/{TOTAL_PRIVILEGIOS}
+              </Box> privilegios seleccionados · {modulosAsignados}/{MODULOS.length} módulos asignados
+            </Typography>
           </Box>
-
-          <Box sx={{ textAlign: 'right' }}>
-            <Typography
-              color="primary.main"
-              fontWeight={700}
-              fontSize={25}
-              sx={{ lineHeight: 1.2 }}
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
+            <Button
+              size="small"
+              startIcon={<CheckCheck size={16} />}
+              onClick={seleccionarTodos}
+              disabled={disabled || totalSeleccionados === TOTAL_PRIVILEGIOS}
             >
-              {totalSeleccionados}/{TOTAL_PRIVILEGIOS}
-            </Typography>
-
-            <Typography
-              variant="caption"
-              color="text.secondary"
+              Seleccionar todos
+            </Button>
+            <Button
+              size="small"
+              color="inherit"
+              startIcon={<ListX size={16} />}
+              onClick={deseleccionarTodos}
+              disabled={disabled || totalSeleccionados === totalProtegidos}
             >
-              Privilegios seleccionados
-            </Typography>
+              Deseleccionar todos
+            </Button>
           </Box>
         </Box>
-
         <LinearProgress
           variant="determinate"
           value={porcentaje}
           aria-label="Privilegios seleccionados"
-          sx={{
-            mt: 1.5,
-            height: 5,
-            borderRadius: 5,
-            bgcolor: 'action.hover',
-            '& .MuiLinearProgress-bar': {
-              borderRadius: 5,
-            },
-          }}
+          sx={{ height: 4, borderRadius: 2, bgcolor: 'action.hover' }}
         />
-
-        <Box
-          sx={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: 1,
-            mt: 1,
-          }}
-        >
-          <Typography
-            variant="caption"
-            color="text.secondary"
-          >
-            {modulosAsignados} de {MODULOS.length} módulos asignados
-          </Typography>
-
-          {totalProtegidos > 0 && (
-            <Box
-              sx={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 0.5,
-                color: 'text.secondary',
-              }}
-            >
-              <Lock size={13} />
-
-              <Typography variant="caption">
-                {totalProtegidos} privilegios protegidos
-              </Typography>
-            </Box>
-          )}
-        </Box>
-
-        <Box
-          sx={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            gap: 1,
-            mt: 1.5,
-          }}
-        >
-          <Button
-            size="small"
-            variant="outlined"
-            startIcon={<CheckCheck size={17} />}
-            onClick={seleccionarTodos}
-            disabled={
-              disabled ||
-              totalSeleccionados === TOTAL_PRIVILEGIOS
-            }
-          >
-            Seleccionar todos
-          </Button>
-
-          <Button
-            size="small"
-            variant="outlined"
-            color="inherit"
-            startIcon={<ListX size={17} />}
-            onClick={deseleccionarTodos}
-            disabled={
-              disabled ||
-              totalSeleccionados === totalProtegidos
-            }
-          >
-            Deseleccionar todos
-          </Button>
-        </Box>
-
         {totalProtegidos > 0 && (
-          <Typography
-            variant="caption"
-            color="text.secondary"
-            sx={{ display: 'block', mt: 1 }}
-          >
-            Los privilegios protegidos no pueden desmarcarse.
+          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
+            {totalProtegidos} privilegios protegidos. Los privilegios protegidos no pueden desmarcarse.
           </Typography>
         )}
       </Box>
 
       {/* Tarjetas de módulos */}
       <Box
+        ref={cuadriculaRef}
         sx={{
           display: 'grid',
           gridTemplateColumns: {
@@ -316,8 +223,13 @@ export default function ModulosGrid({
             md: 'repeat(3, minmax(0, 1fr))',
             lg: 'repeat(4, minmax(0, 1fr))',
           },
-          gap: 1.5,
-          alignItems: 'stretch',
+          gap: 1,
+          alignItems: 'start',
+          '&[data-masonry]': {
+            gridAutoRows: '1px',
+            gridAutoFlow: 'row dense',
+            rowGap: 0,
+          },
         }}
       >
         {MODULOS.map(modulo => {
@@ -340,18 +252,14 @@ export default function ModulosGrid({
                 display: 'flex',
                 flexDirection: 'column',
                 minWidth: 0,
+                containerType: 'inline-size',
                 border: 1,
                 borderColor: asignado
-                  ? 'primary.main'
-                  : 'divider',
-                borderTop: 3,
-                borderTopColor: asignado
                   ? 'primary.main'
                   : 'divider',
                 borderRadius: 2,
                 overflow: 'hidden',
                 bgcolor: 'background.paper',
-                transition: 'border-color 0.2s',
               }}
             >
               {/* Encabezado de la tarjeta */}
@@ -359,9 +267,9 @@ export default function ModulosGrid({
                 sx={{
                   display: 'flex',
                   alignItems: 'center',
-                  gap: 1,
-                  px: 1.25,
-                  py: 1.1,
+                  gap: 0.75,
+                  px: 1,
+                  py: 0.5,
                   bgcolor: theme =>
                     asignado
                       ? alpha(theme.palette.primary.main, 0.05)
@@ -372,8 +280,8 @@ export default function ModulosGrid({
               >
                 <Box
                   sx={{
-                    width: 34,
-                    height: 34,
+                    width: 28,
+                    height: 28,
                     flexShrink: 0,
                     display: 'grid',
                     placeItems: 'center',
@@ -388,13 +296,13 @@ export default function ModulosGrid({
                       ),
                   }}
                 >
-                  <Icono size={19} />
+                  <Icono size={17} aria-hidden="true" />
                 </Box>
 
                 <Typography
-                  fontSize={13}
+                  variant="body2"
                   fontWeight={700}
-                  sx={{ flex: 1, minWidth: 0 }}
+                  sx={{ flex: 1, minWidth: 0, lineHeight: 1.3, overflowWrap: 'anywhere' }}
                 >
                   {modulo}
                 </Typography>
@@ -426,9 +334,9 @@ export default function ModulosGrid({
               </Box>
 
               {/* Selección por módulo */}
-              <Box sx={{ px: 1.25, py: 0.75 }}>
+              <Box sx={{ px: 0.75 }}>
                 <FormControlLabel
-                  sx={{ m: 0 }}
+                  sx={{ m: 0, minHeight: 30 }}
                   control={
                     <Checkbox
                       size="small"
@@ -455,13 +363,14 @@ export default function ModulosGrid({
               <Box
                 sx={{
                   display: 'grid',
-                  gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-                  alignItems: 'start',
-                  columnGap: 0.5,
-                  rowGap: 0.25,
-                  px: 1.25,
-                  pb: 1.25,
-                  flex: 1,
+                  gridTemplateColumns: 'minmax(0, 1fr)',
+                  '@container (min-width: 225px)': {
+                    gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+                  },
+                  alignContent: 'start',
+                  gap: 0.5,
+                  px: 0.75,
+                  pb: 0.75,
                 }}
               >
                 {opciones.map(({ id, nombre }) => {
@@ -473,10 +382,10 @@ export default function ModulosGrid({
                       sx={{
                         m: 0,
                         minWidth: 0,
-                        alignItems: 'flex-start',
+                        alignItems: 'center',
+                        minHeight: 30,
                         '& .MuiFormControlLabel-label': {
                           minWidth: 0,
-                          pt: 0.65,
                         },
                       }}
                       control={
@@ -504,7 +413,7 @@ export default function ModulosGrid({
                         >
                           <Typography
                             fontSize={11.5}
-                            sx={{ lineHeight: 1.4 }}
+                            sx={{ lineHeight: 1.35, overflowWrap: 'anywhere' }}
                             color="text.secondary"
                           >
                             {nombre}
@@ -530,16 +439,6 @@ export default function ModulosGrid({
                 })}
               </Box>
 
-              {/* Indicador de asignación */}
-              <LinearProgress
-                variant="determinate"
-                value={total ? (cantidad / total) * 100 : 0}
-                aria-label={`Privilegios asignados en ${modulo}`}
-                sx={{
-                  height: 3,
-                  bgcolor: 'action.hover',
-                }}
-              />
             </Box>
           )
         })}

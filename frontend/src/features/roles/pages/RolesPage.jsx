@@ -5,6 +5,7 @@ import Paper from '@mui/material/Paper'
 import Typography from '@mui/material/Typography'
 
 import useRoles from '../hooks/useRoles'
+import RolesAlert from '../components/RolesAlert'
 import RolesKpis from '../components/RolesKpis'
 
 import RolesToolbar from '../components/RolesToolbar'
@@ -13,7 +14,7 @@ import RoleFormDialog from '../components/RoleFormDialog'
 import RoleDetailDialog from '../components/RoleDetailDialog'
 import DeleteRoleDialog from '../components/DeleteRoleDialog'
 
-import { Pagination } from '@shared/ui'
+import { Button, Pagination } from '@shared/ui'
 import {
   NotificacionesContainer,
   useNotificaciones,
@@ -28,6 +29,8 @@ export default function RolesPage() {
     pageSize,
     setPage,
     loading,
+    error,
+    cargarRoles,
     submitting,
     kpis,
     search,
@@ -171,8 +174,6 @@ export default function RolesPage() {
         sx={{
           borderColor: 'divider',
           borderRadius: 3,
-          borderTop: '4px solid',
-          borderTopColor: 'primary.main',
           overflow: 'hidden',
           width: '100%',
           minWidth: 0,
@@ -183,40 +184,57 @@ export default function RolesPage() {
         <RolesToolbar
           search={search}
           onSearchChange={setSearch}
-          submitting={submitting}
+          submitting={submitting || loading || Boolean(error)}
           onNuevoRol={() =>
             setFormDialog({ mode: 'create' })
           }
         />
 
-        <RolesTable
-          roles={roles}
-          loading={loading}
-          submitting={submitting}
-          onToggleEstado={handleToggleEstado}
-          onVer={setRolDetalle}
-          onEditar={(rol) => {
-            if (rol.id === GERENTE_ID || submitting) return
+        {error ? (
+          <RolesAlert
+            severity="error"
+            sx={{ m: 1.5 }}
+            action={
+              <Button size="sm" variant="secondary" onClick={cargarRoles}>
+                Reintentar
+              </Button>
+            }
+          >
+            {error}
+          </RolesAlert>
+        ) : (
+          <>
+            <RolesTable
+              roles={roles}
+              loading={loading}
+              search={search}
+              submitting={submitting}
+              onToggleEstado={handleToggleEstado}
+              onVer={setRolDetalle}
+              onEditar={(rol) => {
+                if (rol.id === GERENTE_ID || submitting) return
 
-            setFormDialog({ mode: 'edit', rol })
-          }}
-          onEliminar={setRolAEliminar}
-        />
+                setFormDialog({ mode: 'edit', rol })
+              }}
+              onEliminar={setRolAEliminar}
+            />
 
-        <Box
-          sx={{
-            px: 2.5,
-            borderTop: '1px solid',
-            borderColor: 'divider',
-          }}
-        >
-          <Pagination
-            page={page}
-            total={totalFiltrados}
-            pageSize={pageSize}
-            onPageChange={setPage}
-          />
-        </Box>
+            <Box
+              sx={{
+                px: 1.5,
+                borderTop: '1px solid',
+                borderColor: 'divider',
+              }}
+            >
+              <Pagination
+                page={page}
+                total={totalFiltrados}
+                pageSize={pageSize}
+                onPageChange={setPage}
+              />
+            </Box>
+          </>
+        )}
       </Paper>
 
       <RoleFormDialog

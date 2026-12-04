@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import {
-  Alert,
   Box,
   Button,
   Dialog,
@@ -10,11 +9,12 @@ import {
   Typography,
   CircularProgress,
 } from '@mui/material'
+import RolesAlert from './RolesAlert'
 import { alpha } from '@mui/material/styles'
 import { Trash2, Shield, Lock } from 'lucide-react'
 import {
   esRolSistema,
-  esEliminable,
+  motivoBloqueoEliminar,
 } from '../services/rolesService'
 
 export default function DeleteRoleDialog({
@@ -34,14 +34,9 @@ export default function DeleteRoleDialog({
   if (!rol) return null
 
   const predeterminado = esRolSistema(rol)
-  const usuariosAsignados = rol.usuariosAsignados ?? 0
-  const permitido = esEliminable(rol)
-
-  const motivoBloqueo = predeterminado
-    ? 'Los roles predeterminados del sistema no se pueden eliminar.'
-    : usuariosAsignados > 0
-      ? 'Este rol tiene usuarios asignados y no se puede eliminar.'
-      : 'Este rol no cumple las condiciones para ser eliminado.'
+  const usuariosAsignados = rol.usuariosAsignados ?? '—'
+  const motivoBloqueo = motivoBloqueoEliminar(rol)
+  const permitido = !motivoBloqueo
 
   // Solo permite cerrar mediante el botón explícito.
   function handleCancel() {
@@ -93,7 +88,7 @@ export default function DeleteRoleDialog({
       {/* Encabezado */}
       <DialogTitle
         id="delete-role-title"
-        sx={{ px: 3, pt: 3, pb: 1.5 }}
+        sx={{ px: 2, py: 1.5 }}
       >
         <Box
           sx={{
@@ -104,8 +99,8 @@ export default function DeleteRoleDialog({
         >
           <Box
             sx={{
-              width: 46,
-              height: 46,
+              width: 38,
+              height: 38,
               flexShrink: 0,
               display: 'grid',
               placeItems: 'center',
@@ -122,7 +117,7 @@ export default function DeleteRoleDialog({
                 ),
             }}
           >
-            <Icono size={24} />
+            <Icono size={20} />
           </Box>
 
           <Box>
@@ -138,25 +133,21 @@ export default function DeleteRoleDialog({
             >
               {permitido
                 ? 'Esta acción es permanente.'
-                : 'El rol está protegido por el sistema.'}
+                : 'Revisa el motivo de bloqueo.'}
             </Typography>
           </Box>
         </Box>
       </DialogTitle>
 
-      <DialogContent sx={{ px: 3, pt: 1, pb: 2 }}>
+      <DialogContent sx={{ px: 2, pt: 0, pb: 1.5 }}>
         {/* Información del rol */}
         <Box
           sx={{
             border: 1,
             borderColor: 'divider',
-            borderTop: 3,
-            borderTopColor: permitido
-              ? 'error.main'
-              : 'warning.main',
             borderRadius: 2,
-            p: 1.5,
-            mb: 2,
+            p: 1,
+            mb: 1.25,
             display: 'flex',
             alignItems: 'center',
             gap: 1.25,
@@ -213,7 +204,7 @@ export default function DeleteRoleDialog({
         <Typography
           id="delete-role-description"
           fontSize={13.5}
-          sx={{ mb: 2 }}
+          sx={{ mb: 1 }}
         >
           {permitido
             ? '¿Estás seguro de que deseas eliminar este rol del sistema?'
@@ -221,31 +212,29 @@ export default function DeleteRoleDialog({
         </Typography>
 
         {permitido && (
-          <Alert
-            severity="error"
-            variant="outlined"
-            sx={{ fontSize: 12.5 }}
+          <RolesAlert
+            severity="warning"
           >
             Se eliminará el rol junto con sus asignaciones
             de privilegios. Esta acción no se puede deshacer.
-          </Alert>
+          </RolesAlert>
         )}
 
         {errorText && (
-          <Alert
+          <RolesAlert
             severity="error"
-            sx={{ mt: 1.5, fontSize: 12.5 }}
+            sx={{ mt: 1 }}
           >
             {errorText}
-          </Alert>
+          </RolesAlert>
         )}
       </DialogContent>
 
       {/* Acciones explícitas */}
       <DialogActions
         sx={{
-          px: 3,
-          py: 2,
+          px: 2,
+          py: 1,
           gap: 1,
           borderTop: 1,
           borderColor: 'divider',
