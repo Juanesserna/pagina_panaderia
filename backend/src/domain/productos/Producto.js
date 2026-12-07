@@ -6,13 +6,11 @@ const ORIGENES = ['INSUMO', 'PRODUCTO']
 // Mismos valores que tb_unidad_medida (abreviatura) y tb_horario (descripcion)
 export const UNIDADES = ['kg', 'g', 'L', 'ml', 'und']
 export const HORARIOS = ['Mañana', 'Media mañana', 'Tarde', 'Media tarde', 'Noche']
-const PREFIJO_CODIGO = { TERMINADO: 'PT', INTERMEDIO: 'PI' }
 
-const generarCodigo = (tipo, id) => `${PREFIJO_CODIGO[tipo] ?? 'PR'}-${String(id).padStart(4, '0')}`
-
+// El producto se identifica solo por su id numérico (sin código PT/PI)
 export class Producto {
   constructor({
-    id, codigo, nombre, categoria, precio = 0, stock, estado = 'ACTIVO',
+    id, nombre, categoria, precio = 0, stock, estado = 'ACTIVO',
     tipo = 'TERMINADO', esVendible = true,
     stockMinimo = 0, cantMinimaProduccion = 1, cantMaximaProduccion = 100,
     receta = [], imagen = null,
@@ -20,7 +18,6 @@ export class Producto {
     produccionAutomatica = false, horariosProduccion = [],
   }) {
     this.id = id
-    this.codigo = codigo ?? generarCodigo(tipo, id)
     this.nombre = nombre
     this.categoria = categoria
     this.tipo = tipo
@@ -30,7 +27,7 @@ export class Producto {
     this.stockMinimo = Number(stockMinimo)
     this.cantMinimaProduccion = Number(cantMinimaProduccion)
     this.cantMaximaProduccion = Number(cantMaximaProduccion)
-    this.estado = estado // guardado: ACTIVO | INACTIVO. "Agotado" se calcula
+    this.estado = estado // guardado: ACTIVO | INACTIVO. "Agotado" y "Stock bajo" se calculan
     this.receta = receta // líneas: { origen, idComponente, nombre, cantidad, unidad }
     this.imagen = imagen
     this.unidadMedida = unidadMedida
@@ -44,10 +41,13 @@ export class Producto {
     this.validar()
   }
 
-  // Agotado = activo con stock en cero. Un inactivo sigue viéndose inactivo
+  // Estado que se muestra. Un inactivo sigue viéndose inactivo; si está activo:
+  // Agotado = stock en cero · Stock bajo = stock en o por debajo del mínimo
   get estadoEfectivo() {
     if (this.estado === 'INACTIVO') return 'INACTIVO'
-    return this.stock <= 0 ? 'AGOTADO' : 'ACTIVO'
+    if (this.stock <= 0) return 'AGOTADO'
+    if (this.stock <= this.stockMinimo) return 'STOCK_BAJO'
+    return 'ACTIVO'
   }
 
   toJSON() {
@@ -79,6 +79,9 @@ export class Producto {
     }
     if (this.esVendible && !(this.precio > 0)) {
       throw new ValidationError('El precio de venta debe ser mayor a 0 cuando el producto es vendible.')
+    }
+    if (this.esVendible && !this.imagen) {
+      throw new ValidationError('La imagen es obligatoria cuando el producto es vendible.')
     }
     if (!Number.isInteger(this.stock) || this.stock < 0) {
       throw new ValidationError('El stock debe ser un número entero mayor o igual a 0.')

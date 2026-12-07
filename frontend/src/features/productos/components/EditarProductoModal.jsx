@@ -107,7 +107,6 @@ export default function EditarProductoModal({
         horariosProduccion:
           formulario.requiereProduccion && formulario.produccionAutomatica ? formulario.horariosProduccion : [],
         id: producto?.id,
-        codigo: producto?.codigo,
         receta: filasHaciaApi(insumos),
       }
       await onGuardar(datos)

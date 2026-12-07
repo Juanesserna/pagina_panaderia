@@ -1,5 +1,6 @@
-// Estados que se muestran y se pueden filtrar. "Agotado" no se guarda: el backend lo calcula cuando el stock llega a cero
-export const ESTADOS_PRODUCTO = ['Activo', 'Inactivo', 'Agotado']
+// Estados que se muestran y se pueden filtrar. "Agotado" y "Stock bajo" no se guardan: el backend los calcula
+// (stock en cero / stock en o por debajo del mínimo)
+export const ESTADOS_PRODUCTO = ['Activo', 'Stock bajo', 'Agotado', 'Inactivo']
 
 // Estados que el gerente puede asignar manualmente
 export const ESTADOS_EDITABLES = ['Activo', 'Inactivo']
@@ -27,6 +28,7 @@ export const etiquetaTipo = (tipo) => (tipo === 'INTERMEDIO' ? 'Intermedio' : 'T
 // Devuelve la variante de StatusBadge según el estado del producto
 export const varianteEstadoProducto = (estado) => {
   if (estado === 'Activo') return 'success'
-  if (estado === 'Agotado') return 'warning'
+  if (estado === 'Stock bajo') return 'warning'
+  if (estado === 'Agotado') return 'danger'
   return 'danger' // Inactivo
 }
