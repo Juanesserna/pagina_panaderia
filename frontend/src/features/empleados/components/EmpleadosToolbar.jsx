@@ -4,15 +4,10 @@ import Link from '@mui/material/Link'
 import { Filter, X, Plus } from 'lucide-react'
 
 import { Button, SearchInput, Select } from '@shared/ui'
-import { TIPOS_DOCUMENTO } from '../services/empleadosService'
-
-// Opciones de los filtros.
-const OPCIONES_DOCUMENTO = [
-  { value: 'Todos', label: 'Todos los documentos' },
-  ...TIPOS_DOCUMENTO.map(tipo => ({
-    value: tipo,
-    label: tipo,
-  })),
+const OPCIONES_ESTADO = [
+  { value: 'Todos', label: 'Todos los estados' },
+  { value: 'Activo', label: 'Activo' },
+  { value: 'Inactivo', label: 'Inactivo' },
 ]
 
 const OPCIONES_CUENTA = [
@@ -49,8 +44,8 @@ export default function EmpleadosToolbar({
   onNuevoEmpleado,
   filtersOpen,
   onToggleFilters,
-  tipoDocumentoFiltro,
-  onTipoDocumentoFiltroChange,
+  estadoFiltro,
+  onEstadoFiltroChange,
   cuentaFiltro,
   onCuentaFiltroChange,
   hayFiltrosActivos,
@@ -83,7 +78,7 @@ export default function EmpleadosToolbar({
           }}
         >
           <SearchInput
-            placeholder="Buscar empleados..."
+            placeholder="Buscar por ID, nombre, documento o teléfono..."
             value={search}
             onChange={e => onSearchChange(e.target.value)}
           />
@@ -123,10 +118,10 @@ export default function EmpleadosToolbar({
           }}
         >
           <CampoFiltro
-            label="Tipo de documento"
-            value={tipoDocumentoFiltro}
-            onChange={onTipoDocumentoFiltroChange}
-            options={OPCIONES_DOCUMENTO}
+            label="Estado laboral"
+            value={estadoFiltro}
+            onChange={onEstadoFiltroChange}
+            options={OPCIONES_ESTADO}
           />
 
           <CampoFiltro

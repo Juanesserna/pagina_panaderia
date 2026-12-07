@@ -6,7 +6,9 @@ import {
 import { Eye, Pencil } from 'lucide-react'
 import UserAvatar from '@shared/components/UserAvatar'
 
-const COLUMNAS = ['Cliente', 'Documento', 'Cuenta', 'Acciones']
+import { esClienteGenerico } from '../services/clientesService'
+
+const COLUMNAS = ['ID', 'Cliente', 'Documento', 'Cuenta', 'Acciones']
 
 const headCellSx = {
   typography: 'overline',
@@ -19,41 +21,18 @@ const headCellSx = {
 function FilasCarga() {
   return Array.from({ length: 6 }, (_, i) => (
     <TableRow key={i}>
-      <TableCell>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-          <Skeleton variant="circular" width={36} height={36} />
-
-          <Box>
-            <Skeleton width={130} />
-            <Skeleton width={45} />
-          </Box>
-        </Box>
-      </TableCell>
-
-      <TableCell>
-        <Skeleton width={120} />
-        <Skeleton width={85} />
-      </TableCell>
-
-      <TableCell>
-        <Skeleton width={100} />
-      </TableCell>
-
-      <TableCell align="right">
-        <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
-          <Skeleton variant="rounded" width={26} height={26} />
-          <Skeleton variant="rounded" width={26} height={26} />
-        </Box>
-      </TableCell>
+      {COLUMNAS.map(columna => <TableCell key={columna}><Skeleton height={34} /></TableCell>)}
     </TableRow>
   ))
 }
 
 // Acción reutilizable de la tabla.
-function Accion({ icon: Icon, titulo, onClick }) {
+function Accion({ icon: Icon, titulo, onClick, disabled }) {
   return (
     <Tooltip title={titulo}>
+      <span>
       <IconButton
+        disabled={disabled}
         size="small"
         aria-label={titulo}
         onClick={onClick}
@@ -64,6 +43,7 @@ function Accion({ icon: Icon, titulo, onClick }) {
       >
         <Icon size={18} />
       </IconButton>
+      </span>
     </Tooltip>
   )
 }
@@ -71,6 +51,8 @@ function Accion({ icon: Icon, titulo, onClick }) {
 export default function ClientesTable({
   clientes,
   loading,
+  submitting,
+  hayFiltrosActivos,
   onVer,
   onEditar,
 }) {
@@ -78,6 +60,7 @@ export default function ClientesTable({
     <Box sx={{ width: '100%', overflowX: 'auto' }}>
       <Table
         size="small"
+        aria-label="Listado de clientes"
         sx={{
           '& .MuiTableBody-root .MuiTableCell-root': {
             py: 0.75,
@@ -107,7 +90,7 @@ export default function ClientesTable({
               <TableCell colSpan={COLUMNAS.length}>
                 <Box sx={{ py: 5, textAlign: 'center' }}>
                   <Typography variant="body2" color="text.secondary">
-                    No se encontraron clientes.
+                    {hayFiltrosActivos ? 'No se encontraron clientes con los filtros aplicados.' : 'No hay clientes registrados.'}
                   </Typography>
                 </Box>
               </TableCell>
@@ -115,6 +98,7 @@ export default function ClientesTable({
           ) : (
             clientes.map(cliente => {
               const conCuenta = cliente.id_usuario != null
+              const protegido = esClienteGenerico(cliente)
 
               return (
                 <TableRow
@@ -122,6 +106,7 @@ export default function ClientesTable({
                   hover
                   sx={{ '&:last-child td': { borderBottom: 0 } }}
                 >
+                  <TableCell sx={{ fontVariantNumeric: 'tabular-nums' }}>{cliente.id}</TableCell>
                   <TableCell>
                     <Box sx={{
                       display: 'flex',
@@ -142,9 +127,6 @@ export default function ClientesTable({
                           {cliente.nombre}
                         </Typography>
 
-                        <Typography variant="caption" component="div">
-                          ID: {cliente.id}
-                        </Typography>
                       </Box>
                     </Box>
                   </TableCell>
@@ -179,7 +161,7 @@ export default function ClientesTable({
                         variant="body2"
                         color={conCuenta ? 'success.main' : 'text.secondary'}
                       >
-                        {conCuenta ? 'Cuenta vinculada' : 'Sin cuenta'}
+                        {protegido ? 'Cliente genérico · Sin cuenta' : conCuenta ? 'Cuenta vinculada' : 'Sin cuenta'}
                       </Typography>
                     </Box>
                   </TableCell>
@@ -193,7 +175,8 @@ export default function ClientesTable({
 
                     <Accion
                       icon={Pencil}
-                      titulo="Editar cliente"
+                      titulo={protegido ? 'El cliente genérico NN está protegido' : 'Editar cliente'}
+                      disabled={protegido || submitting}
                       onClick={() => onEditar(cliente)}
                     />
                   </TableCell>

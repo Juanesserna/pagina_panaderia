@@ -5,11 +5,12 @@ import { PASSWORD_RULES } from '../utils/authValidations'
 
 export default function PasswordRequirements({
   password = '',
+  limiteExcedido = false,
   isDark = false,
 }) {
   const rules = PASSWORD_RULES.map((rule) => ({
     ...rule,
-    valid: Boolean(password) && rule.test(password),
+    valid: Boolean(password) && !(rule.id === 'maximum' && limiteExcedido) && rule.test(password),
   }))
 
   const completed = rules.filter((rule) => rule.valid).length

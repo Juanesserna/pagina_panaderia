@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react'
+import { useState } from 'react'
 import {
   Box,
   Typography,
@@ -7,23 +7,19 @@ import {
   Button,
   LinearProgress,
 } from '@mui/material'
-import { alpha } from '@mui/material/styles'
 import {
   CheckCheck,
   ListX,
   Lock,
 } from 'lucide-react'
-import { getModuleIcon } from '@shared/utils/moduleIcons'
+import PanelModulos from './PanelModulos'
 import {
   MODULOS,
   PRIVILEGIOS_POR_MODULO,
+  privilegiosPermitidosRol,
 } from '../services/rolesService'
 
-const TOTAL_PRIVILEGIOS = MODULOS.reduce(
-  (total, modulo) =>
-    total + PRIVILEGIOS_POR_MODULO[modulo].length,
-  0
-)
+const ALTO_PRIVILEGIOS = 70 + 32 * Math.max(...MODULOS.map(nombre => PRIVILEGIOS_POR_MODULO[nombre].length))
 
 const checkboxSx = {
   p: 0.6,
@@ -33,46 +29,18 @@ const checkboxSx = {
 }
 
 export default function ModulosGrid({
+  idRol,
   privilegios = {},
   privilegiosProtegidos = {},
   onPrivilegiosChange,
   disabled = false,
 }) {
-  const cuadriculaRef = useRef(null)
-
-  useLayoutEffect(() => {
-    const cuadricula = cuadriculaRef.current
-    if (typeof ResizeObserver !== 'function') return
-
-    const tarjetas = Array.from(cuadricula.children)
-
-    function ajustarFilas() {
-      const separacion = parseFloat(getComputedStyle(cuadricula).columnGap)
-      const alturas = tarjetas.map(tarjeta => tarjeta.getBoundingClientRect().height)
-
-      // Cada tarjeta ocupa una sola columna. Las filas de 1 px permiten
-      // colocar la siguiente tarjeta en el primer espacio vertical libre.
-      tarjetas.forEach((tarjeta, indice) => {
-        const filas = Math.ceil(alturas[indice] + separacion)
-        tarjeta.style.gridRowEnd = `span ${Math.max(1, filas)}`
-      })
-      cuadricula.dataset.masonry = ''
-    }
-
-    ajustarFilas()
-    const observador = new ResizeObserver(ajustarFilas)
-    tarjetas.forEach(tarjeta => observador.observe(tarjeta, { box: 'border-box' }))
-
-    return () => {
-      observador.disconnect()
-      delete cuadricula.dataset.masonry
-      tarjetas.forEach(tarjeta => tarjeta.style.removeProperty('grid-row-end'))
-    }
-  }, [])
+  const modulosDisponibles = MODULOS.filter(modulo => privilegiosPermitidosRol(idRol, modulo).length > 0)
+  const [moduloActivo, setModuloActivo] = useState(modulosDisponibles[0])
 
   // Obtiene únicamente los permisos válidos de cada módulo.
   const obtenerIds = modulo =>
-    PRIVILEGIOS_POR_MODULO[modulo].map(({ id }) => id)
+    privilegiosPermitidosRol(idRol, modulo)
 
   const obtenerProtegidos = modulo =>
     obtenerIds(modulo).filter(id =>
@@ -85,24 +53,25 @@ export default function ModulosGrid({
       privilegiosProtegidos[modulo]?.includes(id)
     )
 
-  const totalSeleccionados = MODULOS.reduce(
+  const totalDisponible = modulosDisponibles.reduce((total, modulo) => total + obtenerIds(modulo).length, 0)
+  const totalSeleccionados = modulosDisponibles.reduce(
     (total, modulo) =>
       total + obtenerSeleccionados(modulo).length,
     0
   )
 
-  const totalProtegidos = MODULOS.reduce(
+  const totalProtegidos = modulosDisponibles.reduce(
     (total, modulo) =>
       total + obtenerProtegidos(modulo).length,
     0
   )
 
-  const modulosAsignados = MODULOS.filter(
+  const modulosAsignados = modulosDisponibles.filter(
     modulo => obtenerSeleccionados(modulo).length > 0
   ).length
 
-  const porcentaje = TOTAL_PRIVILEGIOS
-    ? (totalSeleccionados / TOTAL_PRIVILEGIOS) * 100
+  const porcentaje = totalDisponible
+    ? (totalSeleccionados / totalDisponible) * 100
     : 0
 
   // Garantiza que ninguna selección retire permisos protegidos.
@@ -110,7 +79,7 @@ export default function ModulosGrid({
     if (disabled) return
 
     const resultado = Object.fromEntries(
-      MODULOS.map(modulo => [
+      modulosDisponibles.map(modulo => [
         modulo,
         obtenerIds(modulo).filter(id =>
           nuevos[modulo]?.includes(id) ||
@@ -150,7 +119,7 @@ export default function ModulosGrid({
   function seleccionarTodos() {
     actualizar(
       Object.fromEntries(
-        MODULOS.map(modulo => [
+        modulosDisponibles.map(modulo => [
           modulo,
           obtenerIds(modulo),
         ])
@@ -162,9 +131,16 @@ export default function ModulosGrid({
     actualizar(privilegiosProtegidos)
   }
 
+  const opciones = PRIVILEGIOS_POR_MODULO[moduloActivo].filter(({ id }) => obtenerIds(moduloActivo).includes(id))
+  const seleccionados = obtenerSeleccionados(moduloActivo)
+  const protegidos = obtenerProtegidos(moduloActivo)
+  const completo = seleccionados.length === opciones.length
+  const parcial = seleccionados.length > 0 && !completo
+  const bloqueado = protegidos.length === opciones.length
+
   return (
-    <Box sx={{ width: '100%', minWidth: 0 }}>
-      <Box sx={{ mb: 1.25 }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', flex: '1 1 auto', minWidth: 0, minHeight: 0 }}>
+      <Box sx={{ mb: 1, flexShrink: 0 }}>
         <Box sx={{
           display: 'flex', alignItems: 'center', justifyContent: 'space-between',
           flexWrap: 'wrap', columnGap: 1.25, rowGap: 0.5, mb: 0.75,
@@ -175,8 +151,8 @@ export default function ModulosGrid({
             </Typography>
             <Typography variant="caption" color="text.secondary">
               <Box component="span" sx={{ fontWeight: 700, color: 'text.primary' }}>
-                {totalSeleccionados}/{TOTAL_PRIVILEGIOS}
-              </Box> privilegios seleccionados · {modulosAsignados}/{MODULOS.length} módulos asignados
+                {totalSeleccionados}/{totalDisponible}
+              </Box> privilegios seleccionados · {modulosAsignados}/{modulosDisponibles.length} módulos asignados
             </Typography>
           </Box>
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
@@ -184,7 +160,7 @@ export default function ModulosGrid({
               size="small"
               startIcon={<CheckCheck size={16} />}
               onClick={seleccionarTodos}
-              disabled={disabled || totalSeleccionados === TOTAL_PRIVILEGIOS}
+              disabled={disabled || totalSeleccionados === totalDisponible}
             >
               Seleccionar todos
             </Button>
@@ -212,237 +188,63 @@ export default function ModulosGrid({
         )}
       </Box>
 
-      {/* Tarjetas de módulos */}
-      <Box
-        ref={cuadriculaRef}
-        sx={{
-          display: 'grid',
-          gridTemplateColumns: {
-            xs: '1fr',
-            sm: 'repeat(2, minmax(0, 1fr))',
-            md: 'repeat(3, minmax(0, 1fr))',
-            lg: 'repeat(4, minmax(0, 1fr))',
-          },
-          gap: 1,
-          alignItems: 'start',
-          '&[data-masonry]': {
-            gridAutoRows: '1px',
-            gridAutoFlow: 'row dense',
-            rowGap: 0,
-          },
-        }}
+      <PanelModulos
+        modulos={modulosDisponibles.map(nombre => ({
+          nombre, cantidad: obtenerSeleccionados(nombre).length, total: obtenerIds(nombre).length,
+        }))}
+        activo={moduloActivo} onChange={setModuloActivo} disabled={disabled} editable
+        altoMinimo={ALTO_PRIVILEGIOS}
       >
-        {MODULOS.map(modulo => {
-          const Icono = getModuleIcon(modulo)
-          const opciones = PRIVILEGIOS_POR_MODULO[modulo]
-          const seleccionados = obtenerSeleccionados(modulo)
-          const protegidos = obtenerProtegidos(modulo)
+        <Typography variant="caption" color="text.secondary">
+          {seleccionados.length}/{opciones.length} seleccionados
+        </Typography>
 
-          const cantidad = seleccionados.length
-          const total = opciones.length
-          const completo = total > 0 && cantidad === total
-          const parcial = cantidad > 0 && cantidad < total
-          const asignado = cantidad > 0
-          const bloqueado = protegidos.length === total
+          <FormControlLabel
+            sx={{ m: 0, minHeight: 34 }}
+            control={
+              <Checkbox size="small" checked={completo} indeterminate={parcial}
+                disabled={disabled || bloqueado}
+                onChange={(_, checked) => seleccionarModulo(moduloActivo, checked)}
+                slotProps={{ input: { 'aria-checked': parcial ? 'mixed' : completo } }}
+                sx={checkboxSx}
+              />
+            }
+            label={<Typography variant="body2" fontWeight={600}>{bloqueado ? 'Módulo protegido' : 'Seleccionar módulo'}</Typography>}
+          />
 
-          return (
-            <Box
-              key={modulo}
-              sx={{
-                display: 'flex',
-                flexDirection: 'column',
-                minWidth: 0,
-                containerType: 'inline-size',
-                border: 1,
-                borderColor: asignado
-                  ? 'primary.main'
-                  : 'divider',
-                borderRadius: 2,
-                overflow: 'hidden',
-                bgcolor: 'background.paper',
-              }}
-            >
-              {/* Encabezado de la tarjeta */}
-              <Box
-                sx={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 0.75,
-                  px: 1,
-                  py: 0.5,
-                  bgcolor: theme =>
-                    asignado
-                      ? alpha(theme.palette.primary.main, 0.05)
-                      : theme.palette.action.hover,
-                  borderBottom: 1,
-                  borderColor: 'divider',
-                }}
-              >
-                <Box
-                  sx={{
-                    width: 28,
-                    height: 28,
-                    flexShrink: 0,
-                    display: 'grid',
-                    placeItems: 'center',
-                    borderRadius: 1.5,
-                    color: asignado
-                      ? 'primary.main'
-                      : 'text.secondary',
-                    bgcolor: theme =>
-                      alpha(
-                        theme.palette.primary.main,
-                        asignado ? 0.12 : 0.05
-                      ),
-                  }}
-                >
-                  <Icono size={17} aria-hidden="true" />
-                </Box>
-
-                <Typography
-                  variant="body2"
-                  fontWeight={700}
-                  sx={{ flex: 1, minWidth: 0, lineHeight: 1.3, overflowWrap: 'anywhere' }}
-                >
-                  {modulo}
-                </Typography>
-
-                {protegidos.length > 0 && (
-                  <Box
-                    component="span"
-                    title="Contiene privilegios protegidos"
-                    sx={{
-                      display: 'flex',
-                      color: 'text.secondary',
-                    }}
-                  >
-                    <Lock size={14} />
-                  </Box>
-                )}
-
-                <Typography
-                  fontSize={12}
-                  fontWeight={700}
-                  color={
-                    asignado
-                      ? 'primary.main'
-                      : 'text.secondary'
-                  }
-                >
-                  {cantidad}/{total}
-                </Typography>
-              </Box>
-
-              {/* Selección por módulo */}
-              <Box sx={{ px: 0.75 }}>
+          <Box sx={{
+            display: 'grid',
+            gridTemplateColumns: 'minmax(0, 1fr)',
+            columnGap: 1, rowGap: 0.25, borderTop: 1, borderColor: 'divider', pt: 0.25,
+          }}>
+            {opciones.map(({ id, nombre }) => {
+              const protegido = protegidos.includes(id)
+              return (
                 <FormControlLabel
-                  sx={{ m: 0, minHeight: 30 }}
+                  key={moduloActivo + '/' + id}
+                  sx={{ m: 0, minWidth: 0, minHeight: 30 }}
                   control={
-                    <Checkbox
-                      size="small"
-                      checked={completo}
-                      indeterminate={parcial}
-                      disabled={disabled || bloqueado}
-                      onChange={(_, checked) =>
-                        seleccionarModulo(modulo, checked)
-                      }
+                    <Checkbox size="small" checked={seleccionados.includes(id)}
+                      disabled={disabled || protegido}
+                      onChange={(_, checked) => cambiarPrivilegio(moduloActivo, id, checked)}
                       sx={checkboxSx}
                     />
                   }
                   label={
-                    <Typography fontSize={12} fontWeight={600}>
-                      {bloqueado
-                        ? 'Módulo protegido'
-                        : 'Seleccionar módulo'}
-                    </Typography>
+                    <Box component="span" sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                      <Typography component="span" variant="body2" fontWeight={500}
+                        color={disabled || protegido ? 'text.disabled' : 'text.primary'}
+                        sx={{ overflowWrap: 'anywhere' }}>
+                        {nombre}
+                      </Typography>
+                      {protegido && <Lock size={13} aria-label="Privilegio protegido" />}
+                    </Box>
                   }
                 />
-              </Box>
-
-              {/* Privilegios individuales */}
-              <Box
-                sx={{
-                  display: 'grid',
-                  gridTemplateColumns: 'minmax(0, 1fr)',
-                  '@container (min-width: 225px)': {
-                    gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-                  },
-                  alignContent: 'start',
-                  gap: 0.5,
-                  px: 0.75,
-                  pb: 0.75,
-                }}
-              >
-                {opciones.map(({ id, nombre }) => {
-                  const protegido = protegidos.includes(id)
-
-                  return (
-                    <FormControlLabel
-                      key={id}
-                      sx={{
-                        m: 0,
-                        minWidth: 0,
-                        alignItems: 'center',
-                        minHeight: 30,
-                        '& .MuiFormControlLabel-label': {
-                          minWidth: 0,
-                        },
-                      }}
-                      control={
-                        <Checkbox
-                          size="small"
-                          checked={seleccionados.includes(id)}
-                          disabled={disabled || protegido}
-                          onChange={(_, checked) =>
-                            cambiarPrivilegio(
-                              modulo,
-                              id,
-                              checked
-                            )
-                          }
-                          sx={checkboxSx}
-                        />
-                      }
-                      label={
-                        <Box
-                          sx={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: 0.5,
-                          }}
-                        >
-                          <Typography
-                            fontSize={11.5}
-                            sx={{ lineHeight: 1.35, overflowWrap: 'anywhere' }}
-                            color="text.secondary"
-                          >
-                            {nombre}
-                          </Typography>
-
-                          {protegido && (
-                            <Box
-                              component="span"
-                              title="Privilegio protegido"
-                              sx={{
-                                display: 'flex',
-                                flexShrink: 0,
-                                color: 'text.secondary',
-                              }}
-                            >
-                              <Lock size={11} />
-                            </Box>
-                          )}
-                        </Box>
-                      }
-                    />
-                  )
-                })}
-              </Box>
-
-            </Box>
-          )
-        })}
-      </Box>
+              )
+            })}
+          </Box>
+      </PanelModulos>
     </Box>
   )
 }

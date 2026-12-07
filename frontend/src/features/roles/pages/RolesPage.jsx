@@ -1,3 +1,4 @@
+import { MENSAJE_VALIDACION } from '@shared/notifications/mensajesValidacion'
 
 import { useState } from 'react'
 import Box from '@mui/material/Box'
@@ -15,11 +16,8 @@ import RoleDetailDialog from '../components/RoleDetailDialog'
 import DeleteRoleDialog from '../components/DeleteRoleDialog'
 
 import { Button, Pagination } from '@shared/ui'
-import {
-  NotificacionesContainer,
-  useNotificaciones,
-} from '@shared/notifications'
-import { GERENTE_ID } from '../services/rolesService'
+import { NotificacionesContainer, useNotificaciones } from '@shared/notifications'
+import { ErrorValidacionRol, GERENTE_ID } from '../services/rolesService'
 
 export default function RolesPage() {
   const {
@@ -45,8 +43,15 @@ export default function RolesPage() {
   const [rolDetalle, setRolDetalle] = useState(null)
   const [rolAEliminar, setRolAEliminar] = useState(null)
 
-  const { notificaciones, mostrarNotificacion } =
-    useNotificaciones()
+  const { notificaciones, mostrarNotificacion, cerrarNotificacion } = useNotificaciones({ deduplicar: true })
+
+  function notificarFallo(error, mensaje) {
+    if (error instanceof ErrorValidacionRol) {
+      mostrarNotificacion('error', 'Operación no permitida', error.message)
+    } else {
+      mostrarNotificacion('error', 'No se pudo completar la operación', mensaje)
+    }
+  }
 
   const handleSubmitForm = async (data) => {
     if (!formDialog || submitting) return
@@ -57,7 +62,7 @@ export default function RolesPage() {
 
         mostrarNotificacion(
           'exito',
-          'Rol creado correctamente.'
+          'Rol registrado correctamente.'
         )
       } else {
         await editarRol(formDialog.rol.id, data)
@@ -70,15 +75,11 @@ export default function RolesPage() {
 
       setFormDialog(null)
     } catch (error) {
-      mostrarNotificacion(
-        'error',
-        error.message ||
-        'No se pudo completar la operación. Intenta nuevamente.'
-      )
+      notificarFallo(error, 'No se pudo completar la operación. Intenta nuevamente.')
     }
   }
 
-  const handleToggleEstado = async (rolId) => {
+  const handleToggleEstado = async (rolId, estadoAnterior) => {
     const rol = roles.find(item => item.id === rolId)
 
     if (!rol) {
@@ -90,7 +91,7 @@ export default function RolesPage() {
     }
 
     try {
-      const actualizado = await cambiarEstado(rolId)
+      const actualizado = await cambiarEstado(rolId, estadoAnterior)
 
       mostrarNotificacion(
         'exito',
@@ -100,13 +101,7 @@ export default function RolesPage() {
         } correctamente.`
       )
     } catch (error) {
-      mostrarNotificacion(
-        'error',
-        error.message ||
-        'No se pudo cambiar el estado del rol.'
-      )
-
-      throw error
+      throw error instanceof ErrorValidacionRol ? error : new Error('No se pudo cambiar el estado del rol.')
     }
   }
 
@@ -123,19 +118,16 @@ export default function RolesPage() {
         'Rol eliminado correctamente.'
       )
     } catch (error) {
-      mostrarNotificacion(
-        'error',
-        error.message || 'No se pudo eliminar el rol.'
-      )
-
-      // Permite que el diálogo detecte el error
-      // y permanezca abierto.
-      throw error
+      throw error instanceof ErrorValidacionRol ? error : new Error('No se pudo eliminar el rol.')
     }
   }
 
   const handleValidationError = (mensaje) => {
-    mostrarNotificacion('error', mensaje)
+    if (mensaje) {
+      mostrarNotificacion('error', 'Operación no permitida', mensaje)
+      return
+    }
+    mostrarNotificacion(MENSAJE_VALIDACION)
   }
 
   return (
@@ -260,9 +252,7 @@ export default function RolesPage() {
         onEliminar={handleEliminar}
       />
 
-      <NotificacionesContainer
-        notificaciones={notificaciones}
-      />
+      <NotificacionesContainer notificaciones={notificaciones} onClose={cerrarNotificacion} />
     </Box>
   )
 }

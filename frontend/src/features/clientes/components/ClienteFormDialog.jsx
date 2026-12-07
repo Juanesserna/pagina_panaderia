@@ -1,3 +1,6 @@
+import { errorEntradaDocumento, errorEntradaNombre, maximoDocumento, MAX_NOMBRE_COMPLETO, restringirPegado } from '../../auth/utils/authValidations'
+import { AVISO_EDICION } from '@shared/components/textosConfirmacion'
+import { validarNavegacion } from '../../../shared/utils/validarNavegacion.js'
 import { useEffect, useRef, useState } from 'react'
 import {
   Box, Button, CircularProgress, Dialog, DialogTitle,
@@ -6,14 +9,15 @@ import {
 } from '@mui/material'
 
 import {
-  UserPlus, Pencil, AlertTriangle, CheckCircle2,
+  UserPlus, Pencil,
 } from 'lucide-react'
 
-import { TIPOS_DOCUMENTO } from '../services/clientesService'
+import ConfirmDialog from '@shared/components/ConfirmDialog'
+import { ErrorCliente, TIPOS_DOCUMENTO, erroresCliente, esClienteGenerico, normalizarDatosCliente as normalizarDatos } from '../services/clientesService'
 
 const EMPTY_FORM = {
   nombre: '',
-  tipoDocumento: 'Cédula de ciudadanía',
+  tipoDocumento: 'CC',
   documento: '',
 }
 
@@ -67,45 +71,6 @@ const inputSx = {
 }
 
 // Normalización consistente con el servicio.
-function normalizarDatos(form) {
-  return {
-    nombre: form.nombre.trim().replace(/\s+/g, ' '),
-    tipoDocumento: form.tipoDocumento,
-    documento: form.tipoDocumento === 'Pasaporte'
-      ? form.documento.trim().toUpperCase()
-      : form.documento.trim(),
-  }
-}
-
-function validarDatos(form) {
-  const { nombre, tipoDocumento, documento } =
-    normalizarDatos(form)
-
-  return {
-    nombre: !nombre
-      ? 'Ingresa el nombre del cliente.'
-      : nombre.length < 3 || nombre.length > 80
-        ? 'El nombre debe tener entre 3 y 80 caracteres.'
-        : !/^[\p{L}\p{M}]+(?:[ '\u2019-][\p{L}\p{M}]+)*$/u.test(nombre)
-          ? 'Usa solamente letras, espacios, apóstrofes o guiones.'
-          : '',
-
-    tipoDocumento: TIPOS_DOCUMENTO.includes(tipoDocumento)
-      ? ''
-      : 'Selecciona un tipo de documento válido.',
-
-    documento: !documento
-      ? 'Ingresa el número de documento.'
-      : tipoDocumento === 'Pasaporte'
-        ? !/^[A-Z0-9]{5,15}$/.test(documento)
-          ? 'El pasaporte debe tener entre 5 y 15 caracteres alfanuméricos.'
-          : ''
-        : !/^\d{5,15}$/.test(documento)
-          ? 'El documento debe tener entre 5 y 15 números.'
-          : '',
-  }
-}
-
 function Encabezado({
   icon: Icon,
   titulo,
@@ -172,10 +137,13 @@ export default function ClienteFormDialog({
   submitting = false,
 }) {
   const esCreacion = mode === 'create'
+  const protegido = !esCreacion && esClienteGenerico(initialData)
 
   const [form, setForm] = useState(EMPTY_FORM)
   const [touched, setTouched] = useState({})
   const [confirmacion, setConfirmacion] = useState(null)
+  const [erroresEntrada, setErroresEntrada] = useState({})
+  const [errorGuardado, setErrorGuardado] = useState(null)
 
   const inicial = useRef(EMPTY_FORM)
   const enviando = useRef(false)
@@ -197,10 +165,13 @@ export default function ClienteFormDialog({
     setForm(valores)
     setTouched({})
     setConfirmacion(null)
+    setErrorGuardado(null)
+    setErroresEntrada({})
   }, [open, initialData, mode])
 
-  const errores = validarDatos(form)
-  const esPasaporte = form.tipoDocumento === 'Pasaporte'
+  const errores = erroresCliente(normalizarDatos(form), initialData?.id)
+  const esPasaporte = form.tipoDocumento === 'PAS'
+  const esNIT = form.tipoDocumento === 'NIT'
 
   const hayCambios =
     JSON.stringify(form) !== JSON.stringify(inicial.current)
@@ -210,6 +181,7 @@ export default function ClienteFormDialog({
     JSON.stringify(normalizarDatos(inicial.current))
 
   function cambiar(campo, valor) {
+    if (valor !== form[campo]) setErrorGuardado(prev => prev?.campo === campo ? null : prev)
     setForm(prev => ({ ...prev, [campo]: valor }))
   }
 
@@ -217,32 +189,38 @@ export default function ClienteFormDialog({
     setTouched(prev => ({ ...prev, [campo]: true }))
   }
 
+  function registrarErrorEntrada(campo, error) {
+    marcar(campo)
+    setErroresEntrada(prev => ({ ...prev, [campo]: error }))
+  }
+
+  function controlarPegado(campo, validar) {
+    return event => restringirPegado(event, validar, error => registrarErrorEntrada(campo, error))
+  }
+
   function cambiarNombre(event) {
-    cambiar(
-      'nombre',
-      event.target.value
-        .replace(/[^\p{L}\p{M} '\u2019-]/gu, '')
-        .slice(0, 80)
-    )
+    const valor = event.target.value
+    const error = errorEntradaNombre(valor, esNIT)
+    registrarErrorEntrada('nombre', error)
+    if (!error) cambiar('nombre', valor)
   }
 
   function cambiarDocumento(event) {
-    const valor = esPasaporte
-      ? event.target.value.replace(/[^a-zA-Z0-9]/g, '').toUpperCase()
-      : event.target.value.replace(/\D/g, '')
-
-    cambiar('documento', valor.slice(0, 15))
+    const valor = event.target.value
+    const error = errorEntradaDocumento(valor, form.tipoDocumento)
+    registrarErrorEntrada('documento', error)
+    if (!error) cambiar('documento', valor.toUpperCase())
   }
 
   function cambiarTipoDocumento(event) {
     const tipoDocumento = event.target.value
+    setErroresEntrada(prev => ({ ...prev, documento: '' }))
+    setErrorGuardado(prev => ['tipoDocumento', 'documento'].includes(prev?.campo) ? null : prev)
 
     setForm(prev => ({
       ...prev,
       tipoDocumento,
-      documento: tipoDocumento === 'Pasaporte'
-        ? prev.documento.toUpperCase()
-        : prev.documento.replace(/\D/g, ''),
+      documento: errorEntradaDocumento(prev.documento, tipoDocumento) ? '' : prev.documento,
     }))
 
     marcar('tipoDocumento')
@@ -250,28 +228,19 @@ export default function ClienteFormDialog({
     if (form.documento) marcar('documento')
   }
 
-  // Validar TAB y Shift + TAB sin interferir con menús abiertos.
   function validarTab(event, campo) {
-    if (event.key !== 'Tab' || submitting) return
-    if (event.target.getAttribute('aria-expanded') === 'true') return
-
-    marcar(campo)
-
-    if (errores[campo]) {
-      event.preventDefault()
-      event.stopPropagation()
-    }
+    validarNavegacion(event, erroresEntrada[campo] || errores[campo], () => marcar(campo))
   }
 
   function propsCampo(campo) {
-    const mensaje = touched[campo] ? errores[campo] : ''
+    const mensaje = (errorGuardado?.campo === campo && errorGuardado.message) || erroresEntrada[campo] || (touched[campo] ? errores[campo] : '')
 
     return {
       name: campo,
       fullWidth: true,
       required: true,
       size: 'small',
-      disabled: submitting,
+      disabled: protegido || submitting,
       error: Boolean(mensaje),
       helperText: mensaje,
       onBlur: () => marcar(campo),
@@ -283,13 +252,11 @@ export default function ClienteFormDialog({
   function validarFormulario() {
     setTouched(Object.fromEntries(CAMPOS.map(campo => [campo, true])))
 
-    const primerError = CAMPOS.find(campo => errores[campo])
+    const primerError = CAMPOS.find(campo => erroresEntrada[campo] || errores[campo])
 
     if (!primerError) return true
 
-    onError?.(
-      'Completa los campos obligatorios y corrige los datos señalados.'
-    )
+    onError?.()
 
     requestAnimationFrame(() => {
       formularioRef.current
@@ -302,17 +269,24 @@ export default function ClienteFormDialog({
   }
 
   async function guardar() {
-    if (submitting || enviando.current) return
+    if (protegido || submitting || enviando.current) return
     if (!esCreacion && !hayCambiosValidos) return
     if (!validarFormulario()) return
 
+    setErrorGuardado(null)
+    setErroresEntrada({})
     enviando.current = true
     setConfirmacion(null)
 
     try {
       await onSubmit(normalizarDatos(form))
     } catch (error) {
-      onError?.(error.message || 'No se pudo guardar el cliente.')
+      if (error instanceof ErrorCliente && error.campo) {
+        setErrorGuardado(error)
+        onError?.()
+      } else {
+        onError?.(error instanceof ErrorCliente ? error.message : 'No se pudo guardar el cliente.')
+      }
     } finally {
       enviando.current = false
     }
@@ -321,7 +295,7 @@ export default function ClienteFormDialog({
   function handleSubmit(event) {
     event.preventDefault()
 
-    if (submitting || enviando.current) return
+    if (protegido || submitting || enviando.current) return
     if (!esCreacion && !hayCambiosValidos) return
     if (!validarFormulario()) return
 
@@ -344,6 +318,8 @@ export default function ClienteFormDialog({
       onClose?.()
     } else if (accion === 'restaurar') {
       setForm({ ...inicial.current })
+      setErrorGuardado(null)
+      setErroresEntrada({})
       setTouched({})
     } else if (accion === 'guardar') {
       guardar()
@@ -367,7 +343,7 @@ export default function ClienteFormDialog({
     },
     guardar: {
       titulo: '¿Guardar los cambios?',
-      mensaje: 'Se actualizará la información del cliente.',
+      mensaje: esCreacion ? 'Estás a punto de registrar este cliente.' : AVISO_EDICION,
       boton: 'Guardar cambios',
     },
   }
@@ -412,18 +388,19 @@ export default function ClienteFormDialog({
           <DialogContent sx={{ py: 2 }}>
             <Stack spacing={1.5}>
               <Typography variant="overline">
-                Información personal
+                {protegido ? 'Cliente genérico NN · Registro protegido' : 'Información del cliente'}
               </Typography>
 
-              <Campo nombre="nombre" etiqueta="Nombre completo">
+              <Campo nombre="nombre" etiqueta={esNIT ? 'Nombre o razón social' : 'Nombre completo'}>
                 <TextField
                   {...propsCampo('nombre')}
-                  placeholder="Nombre del cliente"
+                  placeholder={esNIT ? 'Nombre o razón social' : 'Nombre del cliente'}
                   value={form.nombre}
                   onChange={cambiarNombre}
                   slotProps={{
                     htmlInput: {
-                      maxLength: 80,
+                      maxLength: MAX_NOMBRE_COMPLETO,
+                      onPaste: controlarPegado('nombre', valor => errorEntradaNombre(valor, esNIT)),
                       'aria-labelledby': 'cliente-nombre-label',
                     },
                   }}
@@ -450,7 +427,7 @@ export default function ClienteFormDialog({
                       },
                     }}
                   >
-                    {TIPOS_DOCUMENTO.map(tipo => (
+                    {(protegido ? ['NN'] : TIPOS_DOCUMENTO).map(tipo => (
                       <MenuItem key={tipo} value={tipo}>
                         {tipo}
                       </MenuItem>
@@ -466,8 +443,9 @@ export default function ClienteFormDialog({
                     onChange={cambiarDocumento}
                     slotProps={{
                       htmlInput: {
-                        maxLength: 15,
-                        inputMode: esPasaporte ? 'text' : 'numeric',
+                        inputMode: esPasaporte || esNIT ? 'text' : 'numeric',
+                        maxLength: maximoDocumento(form.tipoDocumento),
+                        onPaste: controlarPegado('documento', valor => errorEntradaDocumento(valor, form.tipoDocumento)),
                         'aria-labelledby': 'cliente-documento-label',
                       },
                     }}
@@ -501,7 +479,7 @@ export default function ClienteFormDialog({
             <Button
               type="submit"
               variant="contained"
-              disabled={submitting || (!esCreacion && !hayCambiosValidos)}
+              disabled={protegido || submitting || (!esCreacion && !hayCambiosValidos)}
               startIcon={submitting
                 ? <CircularProgress size={16} color="inherit" />
                 : undefined}
@@ -516,49 +494,25 @@ export default function ClienteFormDialog({
         </Box>
       </Dialog>
 
-      {/* Confirmación compartida para las acciones del formulario. */}
-      <Dialog
-        open={Boolean(confirmacion)}
-        onClose={(_, reason) => {
-          if (reason === 'escapeKeyDown') setConfirmacion(null)
-        }}
-        fullWidth
-        maxWidth="xs"
-        slotProps={{ paper: { sx: { borderRadius: 3 } } }}
-      >
-        <DialogTitle>
-          <Encabezado
-            icon={esAdvertencia ? AlertTriangle : CheckCircle2}
-            titulo={texto?.titulo}
-            color={esAdvertencia ? 'warning.main' : 'primary.main'}
-          />
-        </DialogTitle>
-
-        <DialogContent>
-          <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>
-            {texto?.mensaje}
-          </Typography>
-        </DialogContent>
-
-        <DialogActions sx={{ px: 2.5, pb: 2 }}>
-          <Button
-            variant="outlined"
-            color="inherit"
-            onClick={() => setConfirmacion(null)}
-            autoFocus
-          >
-            {esAdvertencia ? 'Permanecer aquí' : 'Cancelar'}
-          </Button>
-
-          <Button
-            variant="contained"
-            color={esAdvertencia ? 'warning' : 'primary'}
-            onClick={confirmarAccion}
-          >
-            {texto?.boton}
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <Box onKeyDown={event => {
+        if (event.key === 'Escape' && confirmacion && !submitting) {
+          event.stopPropagation()
+          setConfirmacion(null)
+        }
+      }}>
+        <ConfirmDialog
+          open={Boolean(confirmacion)}
+          onClose={() => setConfirmacion(null)}
+          onConfirm={confirmarAccion}
+          title={texto?.titulo}
+          description={texto?.mensaje}
+          confirmText={texto?.boton}
+          cancelText={esAdvertencia ? 'Permanecer aquí' : confirmacion === 'guardar' ? 'Seguir editando' : 'Cancelar'}
+          variant={confirmacion === 'salir' ? 'discard' : confirmacion === 'guardar' ? 'save' : esCreacion ? 'clear' : 'restore'}
+          primaryAction={esAdvertencia ? 'cancel' : 'confirm'}
+          loading={submitting}
+        />
+      </Box>
     </>
   )
 }

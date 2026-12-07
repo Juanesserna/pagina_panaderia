@@ -5,7 +5,7 @@ import { TIPOS_DOCUMENTO } from '../services/clientesService'
 
 const OPCIONES_DOCUMENTO = [
   { value: 'Todos', label: 'Todos los documentos' },
-  ...TIPOS_DOCUMENTO.map(tipo => ({
+  ...[...TIPOS_DOCUMENTO, 'NN'].map(tipo => ({
     value: tipo,
     label: tipo,
   })),
@@ -43,6 +43,7 @@ export default function ClientesToolbar({
   search,
   onSearchChange,
   onNuevoCliente,
+  creacionBloqueada = false,
   filtersOpen,
   onToggleFilters,
   tipoDocumentoFiltro,
@@ -78,7 +79,7 @@ export default function ClientesToolbar({
           }}
         >
           <SearchInput
-            placeholder="Buscar clientes..."
+            placeholder="Buscar por ID, nombre o documento..."
             value={search}
             onChange={e => onSearchChange(e.target.value)}
           />
@@ -87,6 +88,7 @@ export default function ClientesToolbar({
             size="toolbar"
             leftIcon={<Plus size={16} />}
             onClick={onNuevoCliente}
+            disabled={creacionBloqueada}
           >
             Crear cliente
           </Button>

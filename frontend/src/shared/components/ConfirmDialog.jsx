@@ -22,7 +22,7 @@ export default function ConfirmDialog({
   open, onClose, title, description, confirmText = 'Confirmar',
   cancelText = 'Cancelar', onConfirm, loading = false, errorText = '',
   confirmColor = 'primary', actions, maxWidth = 'xs', variant = 'default',
-  icon, primaryAction = 'confirm', loadingText = 'Procesando...', isDark,
+  icon, primaryAction = 'confirm', loadingText = 'Procesando...', isDark, showConfirm = true,
 }) {
   const titleId = useId()
   const descriptionId = useId()
@@ -102,7 +102,7 @@ export default function ConfirmDialog({
       </DialogContent>
       <DialogActions disableSpacing sx={{ px: 3.5, pt: 0, pb: 3, gap: 0.75,
         flexDirection: actions ? 'row' : 'column', flexWrap: 'wrap' }}>
-        {actions ? actions : cancelIsPrimary ? <>{cancelButton}{confirmButton}</> : <>{confirmButton}{cancelButton}</>}
+        {actions ? actions : !showConfirm ? cancelButton : cancelIsPrimary ? <>{cancelButton}{confirmButton}</> : <>{confirmButton}{cancelButton}</>}
       </DialogActions>
     </Dialog>
   )

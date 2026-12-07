@@ -1,6 +1,11 @@
+import { validarNavegacion } from '../../../shared/utils/validarNavegacion.js'
 import { useRef, useState } from 'react'
 import {
   validarCampo,
+  errorEntradaDocumento,
+  restringirPegado,
+  excedeLimitePassword,
+  ERROR_LIMITE_PASSWORD,
   limpiarCampo,
   normalizarNombre,
   normalizarCorreo,
@@ -40,6 +45,8 @@ export default function useAuthForm({
 } = {}) {
   const [form, setForm] = useState({ ...EMPTY_FORM })
   const [touched, setTouched] = useState({})
+  const [limitesPassword, setLimitesPassword] = useState({})
+  const [errorDocumento, setErrorDocumento] = useState('')
   const [notice, setNotice] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
@@ -49,7 +56,7 @@ export default function useAuthForm({
   const errors = Object.fromEntries(
     fields.map((name) => [
       name,
-      validarCampo(name, form, mode),
+      limitesPassword[name] || (name === 'documentNumber' && errorDocumento) || validarCampo(name, form, mode),
     ])
   )
 
@@ -61,6 +68,26 @@ export default function useAuthForm({
 
   const updateField = (name, value) => {
     if (submittingRef.current) return
+
+    if (name === 'confirmPassword' || (name === 'password' && mode !== 'login')) {
+      const excede = excedeLimitePassword(value)
+      setLimitesPassword(prev => ({ ...prev, [name]: excede ? ERROR_LIMITE_PASSWORD : '' }))
+      if (excede) {
+        setTouched(prev => ({ ...prev, [name]: true }))
+        return
+      }
+    }
+
+    if (name === 'documentNumber') {
+      const error = errorEntradaDocumento(value, form.documentType)
+      setErrorDocumento(error)
+      if (error) {
+        setTouched(prev => ({ ...prev, documentNumber: true }))
+        return
+      }
+    }
+
+    if (name === 'documentType') setErrorDocumento('')
 
     if (name === 'documentType') {
       setForm((prev) => ({
@@ -77,6 +104,7 @@ export default function useAuthForm({
       return
     }
 
+    if (name !== 'acceptTerms' && name !== 'acceptPrivacy') setTouched(prev => ({ ...prev, [name]: true }))
     setForm((prev) => ({
       ...prev,
       [name]: typeof value === 'boolean'
@@ -99,17 +127,18 @@ export default function useAuthForm({
   }))
 }
 
-  // Impide avanzar con TAB o Shift + TAB
-  // cuando el campo contiene información inválida.
   const handleFieldKeyDown = (event, name) => {
-    if (event.key !== 'Tab' || submittingRef.current) return
-
-    touch(name)
-
-    if (validarCampo(name, form, mode)) {
-      event.preventDefault()
-    }
+    if (!submittingRef.current) validarNavegacion(event, errors[name], () => touch(name))
   }
+
+  const manejarPegadoDocumento = event => restringirPegado(
+    event,
+    value => errorEntradaDocumento(value, form.documentType),
+    error => {
+      setErrorDocumento(error)
+      touch('documentNumber')
+    },
+  )
 
   const touchAll = () => {
     setTouched((prev) => ({
@@ -122,6 +151,8 @@ export default function useAuthForm({
 
   const resetValidation = () => {
     setTouched({})
+    setErrorDocumento('')
+    setLimitesPassword({})
     setNotice('')
   }
 
@@ -180,7 +211,7 @@ export default function useAuthForm({
 
     if (!isValid) {
       setNotice(
-        'Completa los campos obligatorios y corrige los datos inválidos.'
+        'validacion'
       )
 
       return false
@@ -208,12 +239,15 @@ export default function useAuthForm({
   return {
     form,
     errors,
+    limitesPassword,
+    manejarPegadoDocumento,
     touched,
     notice,
     submitting,
     isValid,
     isDirty,
     setNotice,
+    setErrorDocumento,
     updateField,
     touch,
     handleFieldKeyDown,

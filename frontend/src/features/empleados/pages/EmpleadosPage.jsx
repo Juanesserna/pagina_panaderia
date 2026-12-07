@@ -1,3 +1,4 @@
+import { MENSAJE_VALIDACION } from '@shared/notifications/mensajesValidacion'
 import { useState } from 'react'
 import { Box, Paper, Alert, Button } from '@mui/material'
 import { Users, UserCheck, UserRound } from 'lucide-react'
@@ -8,6 +9,7 @@ import EmpleadosTable from '../components/EmpleadosTable'
 import EmpleadoFormDialog from '../components/EmpleadoFormDialog'
 import EmpleadoDetailsDialog from '../components/EmpleadoDetailsDialog'
 
+import ConfirmDialog from '@shared/components/ConfirmDialog'
 import { Pagination, KPIGrid, KPICard } from '@shared/ui'
 
 import {
@@ -28,8 +30,8 @@ export default function EmpleadosPage() {
     error,
     search,
     setSearch,
-    tipoDocumentoFiltro,
-    setTipoDocumentoFiltro,
+    estadoFiltro,
+    setEstadoFiltro,
     cuentaFiltro,
     setCuentaFiltro,
     hayFiltrosActivos,
@@ -37,17 +39,20 @@ export default function EmpleadosPage() {
     cargarEmpleados,
     registrarEmpleado,
     actualizarEmpleado,
+    cambiarEstado,
   } = useEmpleados()
 
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [formDialog, setFormDialog] = useState(null)
   const [empleadoDetalle, setEmpleadoDetalle] = useState(null)
+  const [empleadoEstado, setEmpleadoEstado] = useState(null)
+  const [errorEstado, setErrorEstado] = useState('')
 
-  const { notificaciones, mostrarNotificacion } =
-    useNotificaciones()
+  const { notificaciones, mostrarNotificacion, cerrarNotificacion } =
+    useNotificaciones({ deduplicar: true })
 
   function abrirFormulario(mode, empleado = null) {
-    if (loading || submitting) return
+    if (loading || submitting || error) return
 
     setFormDialog({ mode, empleado })
   }
@@ -62,29 +67,24 @@ export default function EmpleadosPage() {
 
     const esCreacion = formDialog.mode === 'create'
 
+    if (esCreacion) {
+      await registrarEmpleado(data)
+    } else {
+      await actualizarEmpleado(formDialog.empleado.id, data)
+    }
+    mostrarNotificacion('exito', esCreacion ? 'Empleado registrado correctamente.' : 'Empleado actualizado correctamente.')
+    cerrarFormulario()
+  }
+
+  async function confirmarEstado() {
+    if (!empleadoEstado || submitting) return
+    setErrorEstado('')
     try {
-      if (esCreacion) {
-        await registrarEmpleado(data)
-      } else {
-        await actualizarEmpleado(formDialog.empleado.id, data)
-      }
-
-      mostrarNotificacion(
-        'exito',
-        esCreacion
-          ? 'Empleado registrado correctamente.'
-          : 'Empleado actualizado correctamente.'
-      )
-
-      cerrarFormulario()
-      return true
+      const empleado = await cambiarEstado(empleadoEstado.id, empleadoEstado.estado)
+      mostrarNotificacion('exito', empleado.estado === 'Activo' ? 'Empleado reactivado.' : 'Empleado desactivado.')
+      setEmpleadoEstado(null)
     } catch (error) {
-      mostrarNotificacion(
-        'error',
-        error.message || 'No se pudo guardar el empleado.'
-      )
-
-      return false
+      setErrorEstado(error.message || 'No se pudo cambiar el estado laboral.')
     }
   }
 
@@ -111,8 +111,8 @@ export default function EmpleadosPage() {
 
           <KPICard
             compact
-            title="Sin cuenta"
-            value={loading ? '—' : estadisticas.sinCuenta}
+            title="Empleados activos"
+            value={loading ? '—' : estadisticas.activos}
             icon={<UserRound size={18} />}
             variant="info"
           />
@@ -145,8 +145,6 @@ export default function EmpleadosPage() {
         sx={{
           borderColor: 'divider',
           borderRadius: 3,
-          borderTop: '4px solid',
-          borderTopColor: 'primary.main',
           overflow: 'hidden',
           width: '100%',
           minWidth: 0,
@@ -160,25 +158,27 @@ export default function EmpleadosPage() {
           onToggleFilters={() =>
             setFiltersOpen(prev => !prev)
           }
-          tipoDocumentoFiltro={tipoDocumentoFiltro}
-          onTipoDocumentoFiltroChange={setTipoDocumentoFiltro}
+          estadoFiltro={estadoFiltro}
+          onEstadoFiltroChange={setEstadoFiltro}
           cuentaFiltro={cuentaFiltro}
           onCuentaFiltroChange={setCuentaFiltro}
           hayFiltrosActivos={hayFiltrosActivos}
           onLimpiarFiltros={limpiarFiltros}
         />
 
-        <EmpleadosTable
+        {!error && <EmpleadosTable
           empleados={empleadosPaginados}
           loading={loading}
           submitting={submitting}
           onView={setEmpleadoDetalle}
+          hayFiltrosActivos={hayFiltrosActivos}
+          onCambiarEstado={empleado => { setErrorEstado(''); setEmpleadoEstado(empleado) }}
           onEdit={empleado =>
             abrirFormulario('edit', empleado)
           }
-        />
+        />}
 
-        <Box sx={{
+        {!error && <Box sx={{
           px: 2.5,
           borderTop: '1px solid',
           borderColor: 'divider',
@@ -189,7 +189,7 @@ export default function EmpleadosPage() {
             pageSize={pageSize}
             onPageChange={setPage}
           />
-        </Box>
+        </Box>}
       </Paper>
 
       {/* El formulario gestiona sus propias confirmaciones. */}
@@ -199,9 +199,9 @@ export default function EmpleadosPage() {
         submitting={submitting}
         onSubmit={handleSubmitForm}
         onCancel={cerrarFormulario}
-        onError={mensaje =>
-          mostrarNotificacion('error', mensaje)
-        }
+        onError={mensaje => mensaje
+          ? mostrarNotificacion('error', 'Operación no permitida', mensaje)
+          : mostrarNotificacion(MENSAJE_VALIDACION)}
       />
 
       <EmpleadoDetailsDialog
@@ -210,8 +210,34 @@ export default function EmpleadosPage() {
         onClose={() => setEmpleadoDetalle(null)}
       />
 
+      <ConfirmDialog
+        open={Boolean(empleadoEstado)}
+        onClose={() => { if (!submitting) setEmpleadoEstado(null) }}
+        onConfirm={confirmarEstado}
+        title={empleadoEstado?.estado === 'Activo' ? '¿Desactivar empleado?' : '¿Reactivar empleado?'}
+        variant={empleadoEstado?.estado === 'Activo' ? 'deactivate' : 'activate'}
+        confirmColor={empleadoEstado?.estado === 'Activo' ? 'warning' : 'primary'}
+        confirmText={empleadoEstado?.estado === 'Activo' ? 'Desactivar' : 'Reactivar'}
+        description={empleadoEstado && (
+          <>
+            Estás a punto de cambiar el estado laboral a {empleadoEstado.estado === 'Activo' ? 'Inactivo' : 'Activo'}.
+            <br />
+            <strong>{empleadoEstado.nombre}</strong>
+            <br />
+            {empleadoEstado.estado === 'Activo'
+              ? 'Dejará de estar disponible para nuevas asignaciones y su información histórica se conservará.' +
+                (empleadoEstado.id_usuario == null ? '' : ' Su cuenta se conservará y el acceso estará bloqueado mientras siga laboralmente inactivo.')
+              : 'Volverá a estar disponible para nuevas asignaciones.' +
+                (empleadoEstado.id_usuario == null ? '' : ' El acceso seguirá dependiendo del estado de su cuenta y de su rol.')}
+          </>
+        )}
+        loading={submitting}
+        errorText={errorEstado}
+      />
+
       <NotificacionesContainer
         notificaciones={notificaciones}
+        onClose={cerrarNotificacion}
       />
     </Box>
   )

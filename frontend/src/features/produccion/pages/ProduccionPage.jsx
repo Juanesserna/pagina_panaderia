@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Box, Typography, Divider } from '@mui/material'
-import { SIN_ENCARGADO } from '@features/produccion/utils/produccionHelpers'
+import { esEncargadoDisponible, SIN_ENCARGADO } from '@features/produccion/utils/produccionHelpers'
 import { NotificacionesContainer, useNotificaciones } from '@shared/notifications'
 import { useOrdenes } from '@features/produccion/hooks/useOrdenes'
 import { useCatalogoProductos } from '@features/produccion/hooks/useCatalogoProductos'
@@ -43,6 +43,11 @@ export default function ProduccionPage() {
   const handleConfirmarOrden = () => {
     if (form.items.length === 0) return
     const encargado = form.encargado === SIN_ENCARGADO ? null : form.encargado
+    const existente = form.mode === 'nueva' ? null : ordenes.find(orden => orden.id === form.editingId)?.encargado
+    if (encargado && encargado !== existente && !esEncargadoDisponible(encargado)) {
+      mostrarNotificacion('error', 'El encargado ya no está disponible. Selecciona un panadero activo.')
+      return
+    }
     if (form.mode === 'nueva') {
       crearOrden({ id: form.formId, fechaSolicitud: form.fechaSolicitud, items: form.items, encargado })
     } else if (form.editingId) {

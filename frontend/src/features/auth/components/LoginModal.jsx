@@ -1,3 +1,5 @@
+import { MENSAJE_VALIDACION } from '@shared/notifications/mensajesValidacion'
+import { buscarClientePorDocumento } from '../../clientes/services/clientesService'
 import { useEffect, useState } from 'react'
 import {
   Box,
@@ -24,6 +26,7 @@ import useAuthForm, {
 import {
   DOC_TYPES,
   NUMERIC_DOCS,
+  maximoDocumento,
   EMAIL_MAX_LENGTH,
   NAME_MAX_LENGTH,
   PASSWORD_RULES,
@@ -73,17 +76,18 @@ export function LoginModal({
     fields: register ? REGISTER_FIELDS : LOGIN_FIELDS,
     mode,
   })
-  const { notificaciones, mostrarNotificacion } = useNotificaciones()
+  const { notificaciones, mostrarNotificacion, cerrarNotificacion } = useNotificaciones({ deduplicar: true })
   const { notice, setNotice } = auth
   const showPasswordRequirements = register && (
-    passwordFocused ||
+    passwordFocused || Boolean(auth.limitesPassword.password) ||
     (auth.form.password.length > 0 &&
       PASSWORD_RULES.some((rule) => !rule.test(auth.form.password)))
   )
   // Reutiliza las notificaciones del aplicativo y consume cada aviso.
   useEffect(() => {
     if (!notice) return
-    mostrarNotificacion('error', 'Verifica la información', notice)
+    if (notice === 'validacion') mostrarNotificacion(MENSAJE_VALIDACION)
+    else mostrarNotificacion('error', 'No se pudo completar la operación', notice)
     setNotice('')
   }, [notice, setNotice, mostrarNotificacion])
   const textColor = isDark ? '#F2E9DD' : '#4A2E17'
@@ -133,11 +137,17 @@ export function LoginModal({
     executeAction(action)
   }
   const handleSubmit = (event) => {
-    return auth.handleSubmit(event, async () => {
+    return auth.handleSubmit(event, async ({ documentNumber, documentType }) => {
+      if (register && await buscarClientePorDocumento(documentNumber, documentType)) {
+        // La vinculación pública requiere verificar la identidad en el backend.
+        auth.setErrorDocumento('Ya existe un cliente con ese tipo y número de documento.')
+        auth.setNotice('validacion')
+        return
+      }
       // Flujo simulado existente.
       // Pendiente de conexión con el backend.
       if (onSuccess) {
-        await onSuccess()
+        await onSuccess({ registro: register })
       } else {
         onClose()
       }
@@ -211,6 +221,8 @@ export function LoginModal({
                   icon={IconId}
                   disabled={!auth.form.documentType}
                   inputProps={{
+                    maxLength: maximoDocumento(auth.form.documentType),
+                    onPaste: auth.manejarPegadoDocumento,
                     inputMode: NUMERIC_DOCS.includes(
                       auth.form.documentType
                     )
@@ -292,6 +304,7 @@ export function LoginModal({
               <Collapse in={showPasswordRequirements} timeout={200} unmountOnExit>
                 <PasswordRequirements
                   password={auth.form.password}
+                  limiteExcedido={Boolean(auth.limitesPassword.password)}
                   isDark={isDark}
                 />
               </Collapse>
@@ -489,7 +502,7 @@ export function LoginModal({
         />
       )}
       {/* Notificaciones globales de validación */}
-      <NotificacionesContainer notificaciones={notificaciones} />
+      <NotificacionesContainer notificaciones={notificaciones} onClose={cerrarNotificacion} />
     </>
   )
 }

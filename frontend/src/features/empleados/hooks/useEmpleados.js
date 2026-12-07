@@ -1,3 +1,4 @@
+import { filtrarBusquedaPorId } from '../../../shared/utils/busquedaPorId.js'
 import {
   useCallback,
   useEffect,
@@ -10,6 +11,7 @@ import {
   fetchEmpleados,
   createEmpleado,
   updateEmpleado,
+  cambiarEstadoEmpleado,
 } from '../services/empleadosService'
 
 const PAGE_SIZE = 6
@@ -29,7 +31,7 @@ export default function useEmpleados() {
   const [error, setError] = useState(null)
 
   const [search, setSearch] = useState('')
-  const [tipoDocumentoFiltro, setTipoDocumentoFiltro] = useState('Todos')
+  const [estadoFiltro, setEstadoFiltro] = useState('Todos')
   const [cuentaFiltro, setCuentaFiltro] = useState('Todos')
   const [page, setPage] = useState(1)
 
@@ -62,7 +64,7 @@ export default function useEmpleados() {
     return {
       total: empleados.length,
       conCuenta,
-      sinCuenta: empleados.length - conCuenta,
+      activos: empleados.filter(empleado => empleado.estado === 'Activo').length,
     }
   }, [empleados])
 
@@ -70,16 +72,10 @@ export default function useEmpleados() {
   const empleadosFiltrados = useMemo(() => {
     const termino = normalizar(search)
 
-    return empleados.filter(empleado => {
-      const coincideBusqueda =
-        !termino ||
-        normalizar(empleado.nombre).includes(termino) ||
-        normalizar(empleado.documento).includes(termino) ||
-        normalizar(empleado.telefono).includes(termino)
-
-      const coincideTipo =
-        tipoDocumentoFiltro === 'Todos' ||
-        empleado.tipoDocumento === tipoDocumentoFiltro
+    const filtrados = empleados.filter(empleado => {
+      const coincideEstado =
+        estadoFiltro === 'Todos' ||
+        empleado.estado === estadoFiltro
 
       const coincideCuenta =
         cuentaFiltro === 'Todos' ||
@@ -88,9 +84,17 @@ export default function useEmpleados() {
         (cuentaFiltro === 'Sin cuenta' &&
           empleado.id_usuario == null)
 
-      return coincideBusqueda && coincideTipo && coincideCuenta
+      return coincideEstado && coincideCuenta
     })
-  }, [empleados, search, tipoDocumentoFiltro, cuentaFiltro])
+    return filtrarBusquedaPorId(filtrados, termino, empleado => {
+      const coincideBusqueda =
+        !termino || normalizar(empleado.id).includes(termino) ||
+        normalizar(empleado.nombre).includes(termino) ||
+        normalizar(empleado.documento).includes(termino) ||
+        normalizar(empleado.telefono).includes(termino)
+      return coincideBusqueda
+    })
+  }, [empleados, search, estadoFiltro, cuentaFiltro])
 
   // Paginación.
   const totalEmpleados = empleadosFiltrados.length
@@ -122,8 +126,8 @@ export default function useEmpleados() {
     setPage(1)
   }
 
-  function cambiarFiltroDocumento(valor) {
-    setTipoDocumentoFiltro(valor)
+  function cambiarFiltroEstado(valor) {
+    setEstadoFiltro(valor)
     setPage(1)
   }
 
@@ -134,14 +138,14 @@ export default function useEmpleados() {
 
   function limpiarFiltros() {
     setSearch('')
-    setTipoDocumentoFiltro('Todos')
+    setEstadoFiltro('Todos')
     setCuentaFiltro('Todos')
     setPage(1)
   }
 
   const hayFiltrosActivos =
     search.trim() !== '' ||
-    tipoDocumentoFiltro !== 'Todos' ||
+    estadoFiltro !== 'Todos' ||
     cuentaFiltro !== 'Todos'
 
   // Centraliza el guardado y evita operaciones duplicadas.
@@ -190,6 +194,14 @@ export default function useEmpleados() {
     })
   }
 
+  function cambiarEstado(id, estadoAnterior) {
+    return ejecutarOperacion(async () => {
+      const actualizado = await cambiarEstadoEmpleado(id, estadoAnterior)
+      setEmpleados(prev => prev.map(empleado => empleado.id === id ? actualizado : empleado))
+      return actualizado
+    })
+  }
+
   return {
     empleados,
     empleadosFiltrados,
@@ -203,8 +215,8 @@ export default function useEmpleados() {
     search,
     setSearch: cambiarBusqueda,
 
-    tipoDocumentoFiltro,
-    setTipoDocumentoFiltro: cambiarFiltroDocumento,
+    estadoFiltro,
+    setEstadoFiltro: cambiarFiltroEstado,
 
     cuentaFiltro,
     setCuentaFiltro: cambiarFiltroCuenta,
@@ -221,5 +233,6 @@ export default function useEmpleados() {
     cargarEmpleados,
     registrarEmpleado,
     actualizarEmpleado,
+    cambiarEstado,
   }
 }

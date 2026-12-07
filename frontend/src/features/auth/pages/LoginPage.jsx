@@ -10,10 +10,14 @@ export default function LoginPage() {
   const isDark =
     localStorage.getItem('alhorno-dark') === 'true'
 
-  const handleSuccess = () => {
-    iniciarSesionSimulada()
-    // Si llegó desde otra página (ej: el checkout), vuelve allá; si no, al panel
-    navigate(state?.from || ROUTES.DASHBOARD, { replace: true })
+  const vuelveATienda = [ROUTES.CHECKOUT, ROUTES.MIS_PEDIDOS].includes(state?.from)
+
+  const handleSuccess = ({ registro } = {}) => {
+    const panel = !registro && !vuelveATienda
+    iniciarSesionSimulada({ panel })
+    const destinoPublico = vuelveATienda ? state.from : ROUTES.LANDING
+    const destinoPanel = Object.values(ROUTES).includes(state?.from) ? state.from : ROUTES.DASHBOARD
+    navigate(panel ? destinoPanel : destinoPublico, { replace: true })
   }
 
   return (
@@ -21,7 +25,7 @@ export default function LoginPage() {
       isOpen
       isDark={isDark}
       onClose={() =>
-        navigate(state?.from || ROUTES.LANDING, {
+        navigate(vuelveATienda ? state.from : ROUTES.LANDING, {
           replace: true,
         })
       }

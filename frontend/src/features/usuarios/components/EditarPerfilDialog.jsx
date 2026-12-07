@@ -1,3 +1,5 @@
+import { AVISO_EDICION } from '@shared/components/textosConfirmacion'
+import { validarNavegacion } from '../../../shared/utils/validarNavegacion.js'
 import { useEffect, useRef, useState } from 'react'
 import {
   Box,
@@ -18,9 +20,12 @@ import {
   Pencil,
   Mail,
   Phone,
-  AlertTriangle,
-  CheckCircle2,
 } from 'lucide-react'
+
+import ConfirmDialog from '@shared/components/ConfirmDialog'
+import { validarTelefonoEmpleado } from '../../empleados/services/empleadosService'
+import { EMAIL_MAX_LENGTH } from '../../auth/utils/authValidations'
+import { ErrorUsuario, normalizarEmail, validarEmailUsuario } from '../services/usuariosService'
 
 const EMPTY_FORM = {
   email: '',
@@ -65,35 +70,11 @@ const inputSx = {
 
 function normalizarDatos(data, esEmpleado) {
   return {
-    email: String(data.email ?? '').trim().toLowerCase(),
+    email: normalizarEmail(data.email),
     ...(esEmpleado && {
       telefono: String(data.telefono ?? '').trim(),
     }),
   }
-}
-
-function validarCampo(campo, valor) {
-  const texto = String(valor ?? '').trim()
-
-  if (!texto) {
-    return 'Este campo es obligatorio.'
-  }
-
-  if (campo === 'email') {
-    if (texto.length > 120) {
-      return 'El correo no puede superar los 120 caracteres.'
-    }
-
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(texto)) {
-      return 'Ingresa un correo electrónico válido.'
-    }
-  }
-
-  if (campo === 'telefono' && !/^3\d{9}$/.test(texto)) {
-    return 'Ingresa un celular válido de 10 dígitos.'
-  }
-
-  return ''
 }
 
 function Campo({ label, id, children }) {
@@ -138,6 +119,7 @@ export default function EditarPerfilDialog({
   const [form, setForm] = useState(EMPTY_FORM)
   const [tocados, setTocados] = useState({})
   const [confirmacion, setConfirmacion] = useState(null)
+  const [errorGuardado, setErrorGuardado] = useState(null)
   const [guardando, setGuardando] = useState(false)
 
   const inicial = useRef(EMPTY_FORM)
@@ -159,6 +141,7 @@ export default function EditarPerfilDialog({
       telefono: initialData?.telefono ?? '',
     }
 
+    setErrorGuardado(null)
     inicial.current = datos
 
     setForm(datos)
@@ -169,7 +152,7 @@ export default function EditarPerfilDialog({
   const errores = Object.fromEntries(
     campos.map((campo) => [
       campo,
-      validarCampo(campo, form[campo]),
+      campo === 'email' ? validarEmailUsuario(form.email, initialData?.id) : validarTelefonoEmpleado(form.telefono),
     ])
   )
 
@@ -193,30 +176,21 @@ export default function EditarPerfilDialog({
     let valor = event.target.value
 
     if (campo === 'email') {
-      valor = valor.replace(/\s/g, '').slice(0, 120)
+      valor = valor.replace(/\s/g, '').slice(0, EMAIL_MAX_LENGTH)
     }
 
     if (campo === 'telefono') {
       valor = valor.replace(/\D/g, '').slice(0, 10)
     }
 
+    if (valor !== form[campo]) setErrorGuardado(prev => prev?.campo === campo ? null : prev)
     setForm((prev) => ({
       ...prev,
       [campo]: valor,
     }))
   }
 
-  // Evita avanzar con TAB o Shift + TAB si el campo es inválido.
-  const manejarTab = (campo) => (event) => {
-    if (event.key !== 'Tab') return
-
-    marcarCampo(campo)
-
-    if (errores[campo]) {
-      event.preventDefault()
-      event.stopPropagation()
-    }
-  }
+  const manejarTab = campo => event => validarNavegacion(event, errores[campo], () => marcarCampo(campo))
 
   const propsCampo = (campo) => ({
     id: `perfil-${campo}`,
@@ -225,8 +199,8 @@ export default function EditarPerfilDialog({
     onChange: cambiarCampo(campo),
     onBlur: () => marcarCampo(campo),
     onKeyDown: manejarTab(campo),
-    error: Boolean(tocados[campo] && errores[campo]),
-    helperText: tocados[campo] ? errores[campo] : '',
+    error: Boolean((tocados[campo] && errores[campo]) || errorGuardado?.campo === campo),
+    helperText: errorGuardado?.campo === campo ? errorGuardado.message : tocados[campo] ? errores[campo] : '',
     disabled: ocupado,
     fullWidth: true,
     required: true,
@@ -246,7 +220,7 @@ export default function EditarPerfilDialog({
     )
 
     if (primerError) {
-      onError?.('Revisa los campos obligatorios o inválidos.')
+      onError?.()
 
       requestAnimationFrame(() => {
         document
@@ -271,6 +245,7 @@ export default function EditarPerfilDialog({
 
     if (!validarFormulario()) return
 
+    setErrorGuardado(null)
     enviando.current = true
     setGuardando(true)
     setConfirmacion(null)
@@ -280,9 +255,12 @@ export default function EditarPerfilDialog({
         normalizarDatos(form, esEmpleado)
       )
     } catch (error) {
-      onError?.(
-        error.message || 'No se pudo actualizar el perfil.'
-      )
+      if (error instanceof ErrorUsuario && error.campo) {
+        setErrorGuardado(error)
+        onError?.()
+      } else {
+        onError?.(error instanceof ErrorUsuario ? error.message : 'No se pudo actualizar el perfil.')
+      }
     } finally {
       enviando.current = false
       setGuardando(false)
@@ -310,6 +288,7 @@ export default function EditarPerfilDialog({
 
   const restaurar = () => {
     setForm({ ...inicial.current })
+    setErrorGuardado(null)
     setTocados({})
     setConfirmacion(null)
   }
@@ -343,7 +322,9 @@ export default function EditarPerfilDialog({
       : '¿Salir sin guardar?'
 
   const descripcionConfirmacion = esGuardar
-    ? 'Se actualizarán los datos de contacto de tu perfil.'
+    ? (normalizarEmail(form.email) !== normalizarEmail(inicial.current.email)
+      ? AVISO_EDICION + ' El nuevo correo se usará para iniciar sesión. Su verificación queda pendiente.'
+      : AVISO_EDICION)
     : esRestaurar
       ? 'Se recuperarán los datos originales del formulario.'
       : 'Los cambios realizados se perderán.'
@@ -508,91 +489,25 @@ export default function EditarPerfilDialog({
         </Box>
       </Dialog>
 
-      {/* Confirmaciones de guardado, restauración y salida. */}
-      <Dialog
-        open={open && Boolean(confirmacion)}
-        onClose={(_, reason) => {
-          if (reason === 'escapeKeyDown' && !ocupado) {
-            setConfirmacion(null)
-          }
-        }}
-        fullWidth
-        maxWidth="xs"
-        aria-labelledby="confirmar-perfil-titulo"
-        slotProps={{
-          paper: {
-            sx: { borderRadius: 3 },
-          },
-        }}
-      >
-        <DialogTitle>
-          <Stack
-            direction="row"
-            spacing={1.5}
-            sx={{ alignItems: 'center' }}
-          >
-            <Box
-              sx={{
-                width: 40,
-                height: 40,
-                borderRadius: 2,
-                bgcolor: 'action.hover',
-                color: esGuardar
-                  ? 'primary.main'
-                  : 'warning.main',
-                display: 'grid',
-                placeItems: 'center',
-                flexShrink: 0,
-              }}
-            >
-              {esGuardar
-                ? <CheckCircle2 size={21} />
-                : <AlertTriangle size={21} />}
-            </Box>
-
-            <Typography
-              id="confirmar-perfil-titulo"
-              sx={{ fontSize: 16, fontWeight: 700 }}
-            >
-              {tituloConfirmacion}
-            </Typography>
-          </Stack>
-        </DialogTitle>
-
-        <DialogContent>
-          <Typography
-            variant="body2"
-            color="text.secondary"
-          >
-            {descripcionConfirmacion}
-          </Typography>
-        </DialogContent>
-
-        <DialogActions>
-          <Button
-            color="inherit"
-            disabled={ocupado}
-            onClick={() => setConfirmacion(null)}
-          >
-            {esGuardar || esRestaurar
-              ? 'Cancelar'
-              : 'Seguir editando'}
-          </Button>
-
-          <Button
-            variant="contained"
-            color={esGuardar ? 'primary' : 'warning'}
-            disabled={ocupado}
-            onClick={confirmarAccion}
-          >
-            {esGuardar
-              ? 'Confirmar'
-              : esRestaurar
-                ? 'Restaurar'
-                : 'Salir sin guardar'}
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <Box onKeyDown={event => {
+        if (event.key === 'Escape' && confirmacion && !ocupado) {
+          event.stopPropagation()
+          setConfirmacion(null)
+        }
+      }}>
+        <ConfirmDialog
+          open={Boolean(confirmacion)}
+          onClose={() => setConfirmacion(null)}
+          onConfirm={confirmarAccion}
+          title={tituloConfirmacion}
+          description={descripcionConfirmacion}
+          cancelText={esGuardar ? 'Seguir editando' : 'Cancelar'}
+          variant={esGuardar ? 'save' : esRestaurar ? 'restore' : 'discard'}
+          confirmText={esGuardar ? 'Guardar cambios' : esRestaurar ? 'Restaurar' : 'Salir sin guardar'}
+          primaryAction={esGuardar ? 'confirm' : 'cancel'}
+          loading={ocupado}
+        />
+      </Box>
     </>
   )
 }

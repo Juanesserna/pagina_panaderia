@@ -1,3 +1,4 @@
+import { MENSAJE_VALIDACION } from '@shared/notifications/mensajesValidacion'
 import { useEffect, useState } from 'react'
 import {
   Box,
@@ -68,7 +69,8 @@ export function ForgotPasswordModal({
   const {
     notificaciones,
     mostrarNotificacion,
-  } = useNotificaciones()
+    cerrarNotificacion,
+  } = useNotificaciones({ deduplicar: true })
 
   const { notice, setNotice } = auth
 
@@ -86,7 +88,7 @@ export function ForgotPasswordModal({
   const showPasswordRequirements =
     step === 'password' &&
     (
-      passwordFocused ||
+      passwordFocused || Boolean(auth.limitesPassword.password) ||
       (
         auth.form.password.length > 0 &&
         PASSWORD_RULES.some(
@@ -98,11 +100,8 @@ export function ForgotPasswordModal({
   useEffect(() => {
     if (!notice) return
 
-    mostrarNotificacion(
-      'error',
-      'Verifica la información',
-      notice
-    )
+    if (notice === 'validacion') mostrarNotificacion(MENSAJE_VALIDACION)
+    else mostrarNotificacion('error', 'No se pudo completar la operación', notice)
 
     setNotice('')
   }, [notice, setNotice, mostrarNotificacion])
@@ -299,6 +298,7 @@ export function ForgotPasswordModal({
               >
                 <PasswordRequirements
                   password={auth.form.password}
+                  limiteExcedido={Boolean(auth.limitesPassword.password)}
                   isDark={isDark}
                 />
               </Collapse>
@@ -390,6 +390,7 @@ export function ForgotPasswordModal({
 
       <NotificacionesContainer
         notificaciones={notificaciones}
+        onClose={cerrarNotificacion}
       />
     </>
   )

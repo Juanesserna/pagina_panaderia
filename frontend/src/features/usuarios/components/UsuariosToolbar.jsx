@@ -24,12 +24,15 @@ export default function UsuariosToolbar({
   search,
   onSearchChange,
   onNuevoUsuario,
+  creacionBloqueada = false,
   filtersOpen,
   onToggleFilters,
   rolFiltro,
   onRolFiltroChange,
   estadoFiltro,
   onEstadoFiltroChange,
+  perfilFiltro,
+  onPerfilFiltroChange,
   hayFiltrosActivos,
   onLimpiarFiltros,
 }) {
@@ -67,7 +70,7 @@ export default function UsuariosToolbar({
   const opcionesRol = [
     { value: 'Todos', label: 'Todos los roles' },
     ...roles.map((rol) => ({
-      value: rol.nombre,
+      value: String(rol.id),
       label:
         rol.estado === 'Inactivo'
           ? `${rol.nombre} (Inactivo)`
@@ -82,7 +85,7 @@ export default function UsuariosToolbar({
   ) {
     opcionesRol.push({
       value: rolFiltro,
-      label: rolFiltro,
+      label: `Rol #${rolFiltro}`,
     })
   }
 
@@ -92,16 +95,15 @@ export default function UsuariosToolbar({
         sx={{
           display: 'flex',
           alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 2,
+          justifyContent: 'flex-end',
+          gap: 1,
           flexWrap: 'wrap',
-          p: 2.5,
+          px: { xs: 1.25, sm: 1.5 },
+          py: 0.75,
+          borderBottom: 1,
+          borderColor: 'divider',
         }}
       >
-        <Typography variant="h5" color="text.primary">
-          Gestión de usuarios
-        </Typography>
-
         <Box
           sx={{
             display: 'flex',
@@ -109,7 +111,7 @@ export default function UsuariosToolbar({
             gap: 1,
             flexWrap: 'wrap',
             justifyContent: 'flex-end',
-            flex: '0 1 auto',
+            width: { xs: '100%', sm: 'auto' },
             minWidth: 0,
           }}
         >
@@ -117,11 +119,11 @@ export default function UsuariosToolbar({
             sx={{
               width: 280,
               maxWidth: '100%',
-              flex: '1 1 220px',
+              flex: { xs: '1 1 100%', sm: '0 1 280px' },
             }}
           >
             <SearchInput
-              placeholder="Buscar usuarios..."
+              placeholder="Buscar por ID, nombre o correo..."
               value={search}
               onChange={(e) => onSearchChange(e.target.value)}
             />
@@ -131,6 +133,7 @@ export default function UsuariosToolbar({
             size="toolbar"
             leftIcon={<AddIcon />}
             onClick={onNuevoUsuario}
+            disabled={creacionBloqueada}
           >
             Crear usuario
           </Button>
@@ -150,15 +153,17 @@ export default function UsuariosToolbar({
         <Box
           sx={{
             bgcolor: 'background.alt',
-            px: 2.5,
-            py: 2,
+            px: { xs: 1.25, sm: 1.5 },
+            py: 1,
             display: 'flex',
             alignItems: 'flex-end',
-            gap: 3,
+            gap: 1.5,
+            borderBottom: 1,
+            borderColor: 'divider',
             flexWrap: 'wrap',
           }}
         >
-          <Box sx={{ width: 180, maxWidth: '100%' }}>
+          <Box sx={{ width: { xs: '100%', sm: 180 } }}>
             <Typography variant="overline" component="label">
               ROL
             </Typography>
@@ -187,7 +192,7 @@ export default function UsuariosToolbar({
             )}
           </Box>
 
-          <Box sx={{ width: 180, maxWidth: '100%' }}>
+          <Box sx={{ width: { xs: '100%', sm: 180 } }}>
             <Typography variant="overline" component="label">
               ESTADO
             </Typography>
@@ -197,6 +202,20 @@ export default function UsuariosToolbar({
               value={estadoFiltro}
               onChange={(e) => onEstadoFiltroChange(e.target.value)}
               options={opcionesEstado}
+            />
+          </Box>
+
+          <Box sx={{ width: { xs: '100%', sm: 180 } }}>
+            <Typography variant="overline" component="label">TIPO DE PERFIL</Typography>
+            <Select
+              fullWidth
+              value={perfilFiltro}
+              onChange={e => onPerfilFiltroChange(e.target.value)}
+              options={[
+                { value: 'Todos', label: 'Todos los perfiles' },
+                { value: 'Cliente', label: 'Cliente' },
+                { value: 'Empleado', label: 'Empleado' },
+              ]}
             />
           </Box>
 

@@ -97,7 +97,6 @@ export default function RolesTable({
   const ejecutando = useRef(false)
   const ocupado = submitting || procesando
   const activando = rolPendiente?.estado === 'Inactivo'
-  const accion = activando ? 'Activar' : 'Desactivar'
 
   function solicitarCambio(rol) {
     if (ocupado || bloqueoCambioEstado(rol)) return
@@ -135,7 +134,7 @@ export default function RolesTable({
     setErrorText('')
 
     try {
-      await onToggleEstado(actual.id)
+      await onToggleEstado(actual.id, rolPendiente.estado)
       setRolPendiente(null)
     } catch (error) {
       setErrorText(
@@ -302,20 +301,22 @@ export default function RolesTable({
         open={Boolean(rolPendiente)}
         onClose={cancelarCambio}
         onConfirm={confirmarCambio}
-        title={`¿Deseas ${accion.toLowerCase()} este rol?`}
+        title={activando ? '¿Reactivar rol?' : '¿Desactivar rol?'}
         description={
           <>
-            <strong>{rolPendiente?.nombre}</strong> pasará a {activando ? 'Activo' : 'Inactivo'}.
+            Estás a punto de cambiar el estado del rol a {activando ? 'Activo' : 'Inactivo'}.
+            <br />
+            <strong>{rolPendiente?.nombre}</strong>
             <Box component="p" sx={{ mt: 1, mb: 0 }}>
               {activando
-                ? 'Podrás asignar el rol y reactivar los usuarios asociados.'
+                ? 'El rol volverá a estar disponible para asignaciones. La reactivación de cada cuenta tiene sus propios requisitos.'
                 : 'No podrás asignar el rol ni reactivar los usuarios asociados. Los registros existentes se conservarán.'}
             </Box>
           </>
         }
         variant={activando ? 'activate' : 'deactivate'}
         confirmColor={activando ? 'primary' : 'warning'}
-        confirmText={`${accion} rol`}
+        confirmText={activando ? 'Reactivar' : 'Desactivar'}
         loading={ocupado}
         errorText={errorText}
       />

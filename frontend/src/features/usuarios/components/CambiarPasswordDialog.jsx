@@ -1,6 +1,7 @@
+import { excedeLimitePassword, ERROR_LIMITE_PASSWORD } from '../../auth/utils/authValidations'
+import { validarNavegacion } from '../../../shared/utils/validarNavegacion.js'
 import { useEffect, useRef, useState } from 'react'
 import {
-  Alert,
   Box,
   Button,
   CircularProgress,
@@ -21,10 +22,12 @@ import {
   LockKeyhole,
   Eye,
   EyeOff,
-  CheckCircle2,
-  Circle,
-  AlertTriangle,
 } from 'lucide-react'
+
+import { useTheme } from '@mui/material/styles'
+import PasswordRequirements from '../../auth/components/PasswordRequirements'
+import ConfirmDialog from '@shared/components/ConfirmDialog'
+import { erroresCambioPassword, ErrorUsuario } from '../services/usuariosService'
 
 const EMPTY_FORM = {
   actual: '',
@@ -42,34 +45,6 @@ const CAMPOS = [
   { id: 'actual', label: 'Contraseña actual' },
   { id: 'nueva', label: 'Nueva contraseña' },
   { id: 'confirmar', label: 'Confirmar nueva contraseña' },
-]
-
-const REGLAS = [
-  {
-    label: 'Mínimo 15 caracteres',
-    validar: (valor) => [...valor].length >= 15,
-  },
-  {
-    label: 'Máximo 72 bytes',
-    validar: (valor) =>
-      new TextEncoder().encode(valor).length <= 72,
-  },
-  {
-    label: 'Una letra mayúscula',
-    validar: (valor) => /\p{Lu}/u.test(valor),
-  },
-  {
-    label: 'Una letra minúscula',
-    validar: (valor) => /\p{Ll}/u.test(valor),
-  },
-  {
-    label: 'Un número',
-    validar: (valor) => /\d/.test(valor),
-  },
-  {
-    label: 'Un carácter especial',
-    validar: (valor) => /[\p{P}\p{S}]/u.test(valor),
-  },
 ]
 
 const inputSx = {
@@ -108,98 +83,6 @@ const inputSx = {
   },
 }
 
-function validarCampo(campo, form) {
-  const valor = form[campo]
-
-  if (!valor.trim()) {
-    return 'Este campo es obligatorio.'
-  }
-
-  if (campo === 'nueva') {
-    if (valor === form.actual) {
-      return 'La nueva contraseña debe ser diferente a la actual.'
-    }
-
-    if (!REGLAS.every((regla) => regla.validar(valor))) {
-      return 'La contraseña no cumple todos los requisitos.'
-    }
-  }
-
-  if (campo === 'confirmar' && valor !== form.nueva) {
-    return 'Las contraseñas no coinciden.'
-  }
-
-  return ''
-}
-
-// Requisitos de seguridad de la nueva contraseña.
-function RequisitosPassword({ password }) {
-  return (
-    <Box
-      sx={{
-        border: '1px solid',
-        borderColor: 'divider',
-        borderRadius: '8px',
-        bgcolor: 'background.alt',
-        p: 1.5,
-      }}
-    >
-      <Typography
-        sx={{
-          fontSize: 11.5,
-          fontWeight: 700,
-          mb: 1,
-        }}
-      >
-        Requisitos de seguridad
-      </Typography>
-
-      <Box
-        sx={{
-          display: 'grid',
-          gridTemplateColumns: {
-            xs: '1fr',
-            sm: '1fr 1fr',
-          },
-          gap: 0.75,
-        }}
-      >
-        {REGLAS.map((regla) => {
-          const cumple =
-            Boolean(password) && regla.validar(password)
-
-          const Icon = cumple ? CheckCircle2 : Circle
-
-          return (
-            <Stack
-              key={regla.label}
-              direction="row"
-              spacing={0.75}
-              sx={{
-                alignItems: 'center',
-                color: cumple
-                  ? 'success.main'
-                  : 'text.secondary',
-              }}
-            >
-              <Icon size={14} />
-
-              <Typography
-                sx={{
-                  fontSize: 11,
-                  color: 'inherit',
-                }}
-              >
-                {regla.label}
-              </Typography>
-            </Stack>
-          )
-        })}
-      </Box>
-    </Box>
-  )
-}
-
 export default function CambiarPasswordDialog({
   open,
   onClose,
@@ -207,6 +90,8 @@ export default function CambiarPasswordDialog({
   onError,
   submitting = false,
 }) {
+  const isDark = useTheme().palette.mode === 'dark'
+  const [limitesPassword, setLimitesPassword] = useState({})
   const [form, setForm] = useState(EMPTY_FORM)
   const [mostrar, setMostrar] = useState(EMPTY_MOSTRAR)
   const [tocados, setTocados] = useState({})
@@ -219,15 +104,14 @@ export default function CambiarPasswordDialog({
 
   const hayCambios = Object.values(form).some(Boolean)
 
-  const errores = Object.fromEntries(
-    CAMPOS.map(({ id }) => [
-      id,
-      validarCampo(id, form),
-    ])
-  )
+  const errores = erroresCambioPassword(form)
+  for (const campo of Object.keys(limitesPassword)) {
+    if (limitesPassword[campo]) errores[campo] = limitesPassword[campo]
+  }
 
   // Limpia las contraseñas al abrir o cerrar el formulario.
   useEffect(() => {
+    setLimitesPassword({})
     setForm({ ...EMPTY_FORM })
     setMostrar({ ...EMPTY_MOSTRAR })
     setTocados({})
@@ -243,6 +127,12 @@ export default function CambiarPasswordDialog({
 
   const cambiarCampo = (campo) => (event) => {
     const valor = event.target.value
+    marcarCampo(campo)
+    if (campo !== 'actual') {
+      const excede = excedeLimitePassword(valor)
+      setLimitesPassword(prev => ({ ...prev, [campo]: excede ? ERROR_LIMITE_PASSWORD : '' }))
+      if (excede) return
+    }
 
     setForm((prev) => ({
       ...prev,
@@ -257,16 +147,7 @@ export default function CambiarPasswordDialog({
     }))
   }
 
-  const manejarTab = (campo) => (event) => {
-    if (event.key !== 'Tab') return
-
-    marcarCampo(campo)
-
-    if (errores[campo]) {
-      event.preventDefault()
-      event.stopPropagation()
-    }
-  }
+  const manejarTab = campo => event => validarNavegacion(event, errores[campo], () => marcarCampo(campo))
 
   const validarFormulario = () => {
     setTocados(
@@ -280,7 +161,7 @@ export default function CambiarPasswordDialog({
     )
 
     if (primerError) {
-      onError?.('Revisa los campos y requisitos de seguridad.')
+      onError?.()
 
       requestAnimationFrame(() => {
         document
@@ -306,16 +187,18 @@ export default function CambiarPasswordDialog({
       const resultado = await onSubmit({
         actual: form.actual,
         nueva: form.nueva,
+        confirmar: form.confirmar,
       })
 
       if (resultado !== false) {
+        setLimitesPassword({})
         setForm({ ...EMPTY_FORM })
         setMostrar({ ...EMPTY_MOSTRAR })
         setTocados({})
       }
     } catch (error) {
       onError?.(
-        error.message || 'No se pudo cambiar la contraseña.'
+        error instanceof ErrorUsuario ? error.message : 'No se pudieron comprobar los requisitos de contraseña.'
       )
     } finally {
       enviando.current = false
@@ -345,6 +228,7 @@ export default function CambiarPasswordDialog({
   }
 
   const limpiar = () => {
+    setLimitesPassword({})
     setForm({ ...EMPTY_FORM })
     setMostrar({ ...EMPTY_MOSTRAR })
     setTocados({})
@@ -374,13 +258,13 @@ export default function CambiarPasswordDialog({
   const esLimpiar = confirmacion === 'limpiar'
 
   const tituloConfirmacion = esGuardar
-    ? '¿Actualizar la contraseña?'
+    ? '¿Comprobar la nueva contraseña?'
     : esLimpiar
       ? '¿Limpiar el formulario?'
       : '¿Salir sin guardar?'
 
   const descripcionConfirmacion = esGuardar
-    ? 'Se realizará el cambio de contraseña en modo de prueba.'
+    ? 'En esta demostración solo se comprueba que la nueva contraseña cumpla los requisitos. Tu contraseña seguirá siendo la misma.'
     : esLimpiar
       ? 'Se eliminarán los datos ingresados en el formulario.'
       : 'Los datos ingresados se perderán.'
@@ -452,10 +336,6 @@ export default function CambiarPasswordDialog({
 
           <DialogContent sx={{ py: 2 }}>
             <Stack spacing={1.5}>
-              <Alert severity="info" sx={{ fontSize: 11.5 }}>
-                Modo de prueba. No se modifican credenciales reales.
-              </Alert>
-
               {CAMPOS.map(({ id, label }) => (
                 <Box key={id}>
                   <Typography
@@ -543,9 +423,7 @@ export default function CambiarPasswordDialog({
 
                   {id === 'nueva' && (
                     <Box sx={{ mt: 1.25 }}>
-                      <RequisitosPassword
-                        password={form.nueva}
-                      />
+                      <PasswordRequirements password={form.nueva} limiteExcedido={Boolean(limitesPassword.nueva)} isDark={isDark} />
                     </Box>
                   )}
                 </Box>
@@ -596,94 +474,24 @@ export default function CambiarPasswordDialog({
         </Box>
       </Dialog>
 
-      {/* Confirmaciones del formulario. */}
-      <Dialog
-        open={open && Boolean(confirmacion)}
-        onClose={(_, reason) => {
-          if (reason === 'escapeKeyDown' && !ocupado) {
-            setConfirmacion(null)
-          }
-        }}
-        fullWidth
-        maxWidth="xs"
-        aria-labelledby="confirmar-password-titulo"
-        slotProps={{
-          paper: {
-            sx: { borderRadius: 3 },
-          },
-        }}
-      >
-        <DialogTitle>
-          <Stack
-            direction="row"
-            spacing={1.5}
-            sx={{ alignItems: 'center' }}
-          >
-            <Box
-              sx={{
-                width: 40,
-                height: 40,
-                borderRadius: 2,
-                bgcolor: 'action.hover',
-                color: esGuardar
-                  ? 'primary.main'
-                  : 'warning.main',
-                display: 'grid',
-                placeItems: 'center',
-                flexShrink: 0,
-              }}
-            >
-              {esGuardar
-                ? <CheckCircle2 size={21} />
-                : <AlertTriangle size={21} />}
-            </Box>
-
-            <Typography
-              id="confirmar-password-titulo"
-              sx={{
-                fontSize: 16,
-                fontWeight: 700,
-              }}
-            >
-              {tituloConfirmacion}
-            </Typography>
-          </Stack>
-        </DialogTitle>
-
-        <DialogContent>
-          <Typography
-            variant="body2"
-            color="text.secondary"
-          >
-            {descripcionConfirmacion}
-          </Typography>
-        </DialogContent>
-
-        <DialogActions>
-          <Button
-            color="inherit"
-            disabled={ocupado}
-            onClick={() => setConfirmacion(null)}
-          >
-            {esGuardar || esLimpiar
-              ? 'Cancelar'
-              : 'Seguir editando'}
-          </Button>
-
-          <Button
-            variant="contained"
-            color={esGuardar ? 'primary' : 'warning'}
-            disabled={ocupado}
-            onClick={confirmarAccion}
-          >
-            {esGuardar
-              ? 'Confirmar'
-              : esLimpiar
-                ? 'Limpiar'
-                : 'Salir sin guardar'}
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <Box onKeyDown={event => {
+        if (event.key === 'Escape' && confirmacion && !ocupado) {
+          event.stopPropagation()
+          setConfirmacion(null)
+        }
+      }}>
+        <ConfirmDialog
+          open={Boolean(confirmacion)}
+          onClose={() => setConfirmacion(null)}
+          onConfirm={confirmarAccion}
+          title={tituloConfirmacion}
+          description={descripcionConfirmacion}
+          variant={esGuardar ? 'save' : esLimpiar ? 'clear' : 'discard'}
+          confirmText={esGuardar ? 'Comprobar requisitos' : esLimpiar ? 'Limpiar' : 'Salir sin guardar'}
+          primaryAction={esGuardar ? 'confirm' : 'cancel'}
+          loading={ocupado}
+        />
+      </Box>
     </>
   )
 }

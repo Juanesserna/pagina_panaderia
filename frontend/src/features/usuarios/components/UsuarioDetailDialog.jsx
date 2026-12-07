@@ -1,3 +1,4 @@
+import { useId, useState } from 'react'
 import {
   Dialog,
   DialogTitle,
@@ -5,25 +6,30 @@ import {
   DialogActions,
   Box,
   Typography,
-  Chip,
+  List,
+  ListItem,
+  ListItemButton,
+  TextField,
   Button,
   Stack,
-  Alert,
 } from '@mui/material'
 
 import {
   ShieldCheck,
   UserRound,
   BriefcaseBusiness,
-  LayoutGrid,
-  CheckCircle2,
+  Check,
 } from 'lucide-react'
 
 import UserAvatar from '@shared/components/UserAvatar'
+import { getModuleIcon } from '@shared/utils/moduleIcons'
 import StatusChip from './StatusChip'
+import UsuariosAlert from './UsuariosAlert'
 
-import { getModulosVisibles } from '../services/usuariosService'
-import { formatearHora } from '../../empleados/services/empleadosService'
+import { esRolCompatible, getModulosVisibles } from '../services/usuariosService'
+import { getRolPorId, MODULOS, PRIVILEGIOS_POR_MODULO } from '../../roles/services/rolesService'
+
+const escritorioConAltura = '@media (min-width: 900px) and (min-height: 560px)'
 
 function Dato({ label, value }) {
   return (
@@ -33,7 +39,7 @@ function Dato({ label, value }) {
           fontSize: 11,
           fontWeight: 600,
           color: 'text.secondary',
-          mb: 0.25,
+          lineHeight: 1.25,
         }}
       >
         {label}
@@ -56,14 +62,14 @@ function Dato({ label, value }) {
   )
 }
 
-function Seccion({ icon: Icon, titulo, extra, children }) {
+function Seccion({ icon: Icon, titulo, children }) {
   return (
     <Box
       sx={{
         border: '1px solid',
         borderColor: 'divider',
         borderRadius: 2,
-        p: 1.5,
+        p: 1,
         minWidth: 0,
       }}
     >
@@ -73,7 +79,7 @@ function Seccion({ icon: Icon, titulo, extra, children }) {
         sx={{
           alignItems: 'center',
           flexWrap: 'wrap',
-          mb: 1.3,
+          mb: 0.5,
         }}
       >
         <Box
@@ -95,7 +101,6 @@ function Seccion({ icon: Icon, titulo, extra, children }) {
           {titulo}
         </Typography>
 
-        {extra}
       </Stack>
 
       {children}
@@ -107,26 +112,12 @@ function Seccion({ icon: Icon, titulo, extra, children }) {
 function PerfilCard({ perfil, tipo }) {
   const esCliente = tipo === 'Cliente'
 
-  const horario =
-    perfil.horaEntrada && perfil.horaSalida
-      ? `${formatearHora(perfil.horaEntrada)} – ${formatearHora(perfil.horaSalida)}`
-      : perfil.horario || null
-
   return (
     <Seccion
       icon={esCliente ? UserRound : BriefcaseBusiness}
       titulo={`Perfil de ${tipo.toLowerCase()}`}
-      extra={
-        <Chip
-          label="Vinculado"
-          color="success"
-          variant="outlined"
-          size="small"
-          sx={{ height: 22, fontSize: 10.5 }}
-        />
-      }
     >
-      <Stack spacing={1.2}>
+      <Stack spacing={0.5}>
         <Dato
           label={perfil.tipoDocumento || 'Documento'}
           value={perfil.documento}
@@ -139,10 +130,6 @@ function PerfilCard({ perfil, tipo }) {
               value={perfil.telefono}
             />
 
-            <Dato
-              label="Horario laboral"
-              value={horario}
-            />
           </>
         )}
       </Stack>
@@ -150,100 +137,166 @@ function PerfilCard({ perfil, tipo }) {
   )
 }
 
-// Resumen compacto de los accesos heredados del rol.
-function ModulosDisponibles({ usuario }) {
-  const modulos = getModulosVisibles(usuario)
+const ICONOS_MODULOS = Object.fromEntries(
+  MODULOS.map(nombre => [nombre, getModuleIcon(nombre)])
+)
 
-  const totalPrivilegios = modulos.reduce(
-    (total, modulo) => total + modulo.acciones.length,
-    0
-  )
-
-  const mensaje =
-    usuario.estado !== 'Activo'
-      ? 'La cuenta está inactiva y no tiene accesos habilitados.'
-      : usuario.estadoRol !== 'Activo'
-        ? 'El rol está inactivo o no está disponible.'
-        : 'El rol no tiene privilegios asignados.'
+function PrivilegiosPorModulo({ modulos }) {
+  const tituloPanel = useId()
+  const [nombreSeleccionado, setNombreSeleccionado] = useState(modulos[0]?.nombre)
+  const seleccionado = modulos.find(modulo => modulo.nombre === nombreSeleccionado) ?? modulos[0]
+  const IconoSeleccionado = ICONOS_MODULOS[seleccionado.nombre]
 
   return (
-    <Seccion
-      icon={LayoutGrid}
-      titulo="Módulos disponibles"
-      extra={
-        <Typography
-          sx={{
-            fontSize: 11,
-            color: 'text.secondary',
-            fontWeight: 600,
-          }}
-        >
-          {modulos.length} módulos · {totalPrivilegios} privilegios
-        </Typography>
-      }
+    <Box
+      sx={{
+        display: 'grid',
+        gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'minmax(0, 5fr) minmax(0, 7fr)' },
+        border: 1,
+        borderColor: 'divider',
+        borderRadius: 2,
+        overflow: 'hidden',
+        minHeight: 0,
+        [escritorioConAltura]: {
+          flex: '0 1 auto',
+          minHeight: '6rem',
+          gridTemplateRows: 'minmax(0, 1fr)',
+        },
+      }}
     >
-      <Typography
+      <Box sx={{ display: { xs: 'block', sm: 'none' }, p: 1.25, borderBottom: 1, borderColor: 'divider' }}>
+        <TextField
+          select
+          fullWidth
+          size="small"
+          label="Módulo heredado"
+          value={seleccionado.nombre}
+          onChange={event => setNombreSeleccionado(event.target.value)}
+          slotProps={{ select: { native: true }, inputLabel: { shrink: true } }}
+        >
+          {modulos.map(({ nombre, asignados, total }) => (
+            <option key={nombre} value={nombre}>
+              {nombre} ({asignados.length}/{total})
+            </option>
+          ))}
+        </TextField>
+      </Box>
+
+      <Box
         sx={{
-          fontSize: 11.5,
-          color: 'text.secondary',
-          mb: 1.3,
+          display: { xs: 'none', sm: 'block' },
+          borderRight: 1,
+          borderColor: 'divider',
+          maxHeight: 'min(19rem, 45dvh)',
+          overflowY: 'auto',
+          scrollbarGutter: 'stable',
+          minHeight: 0,
+          [escritorioConAltura]: { maxHeight: 'none' },
         }}
       >
-        Accesos heredados del rol asignado.
-        Los privilegios se administran desde Roles.
-      </Typography>
+        <List aria-label="Módulos heredados" disablePadding sx={{ p: 0.5 }}>
+          {modulos.map(({ nombre, asignados, total }) => {
+            const Icono = ICONOS_MODULOS[nombre]
+            const seleccionadoActual = nombre === seleccionado.nombre
+            return (
+              <ListItem disablePadding key={nombre}>
+                <ListItemButton
+                  component="button"
+                  type="button"
+                  selected={seleccionadoActual}
+                  aria-pressed={seleccionadoActual}
+                  onClick={() => setNombreSeleccionado(nombre)}
+                  sx={{ px: 1, py: 0.75, minHeight: 36, gap: 1, borderRadius: 1.25, width: '100%' }}
+                >
+                  <Box component="span" sx={{ display: 'flex', color: seleccionadoActual ? 'primary.main' : 'text.secondary' }}>
+                    <Icono size={17} aria-hidden="true" />
+                  </Box>
+                  <Typography component="span" fontSize={13} fontWeight={seleccionadoActual ? 700 : 500}
+                    sx={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
+                    {nombre}
+                  </Typography>
+                  <Typography component="span" variant="caption" color="text.secondary"
+                    aria-label={asignados.length + ' de ' + total + ' privilegios asignados'}>
+                    {asignados.length}/{total}
+                  </Typography>
+                </ListItemButton>
+              </ListItem>
+            )
+          })}
+        </List>
+      </Box>
 
-      {modulos.length === 0 ? (
-        <Alert severity="info">
-          {mensaje}
-        </Alert>
-      ) : (
-        <Box
-          sx={{
-            display: 'grid',
-            gridTemplateColumns: {
-              xs: 'repeat(2, minmax(0, 1fr))',
-              sm: 'repeat(3, minmax(0, 1fr))',
-              md: 'repeat(4, minmax(0, 1fr))',
-            },
-            columnGap: 1.5,
-            rowGap: 1.2,
-          }}
-        >
-          {modulos.map((modulo) => (
-            <Stack
-              key={modulo.nombre}
-              direction="row"
-              spacing={0.8}
-              sx={{
-                alignItems: 'center',
-                minWidth: 0,
-              }}
-            >
-              <Box
-                sx={{
-                  display: 'flex',
-                  color: 'success.main',
-                  flexShrink: 0,
-                }}
-              >
-                <CheckCircle2 size={15} />
-              </Box>
-
-              <Typography
-                sx={{
-                  fontSize: 12,
-                  fontWeight: 500,
-                  overflowWrap: 'anywhere',
-                }}
-              >
-                {modulo.nombre}
-              </Typography>
-            </Stack>
-          ))}
+      <Box
+        component="section"
+        aria-labelledby={tituloPanel}
+        sx={{
+          px: 1.5,
+          py: 1.25,
+          minHeight: { sm: 'min(12rem, 40dvh)' },
+          maxHeight: { sm: 'min(19rem, 45dvh)' },
+          overflowY: { sm: 'auto' },
+          [escritorioConAltura]: { minHeight: 0, maxHeight: 'none' },
+        }}
+      >
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, color: 'primary.main' }}>
+          <IconoSeleccionado size={19} aria-hidden="true" />
+          <Typography id={tituloPanel} component="h3" color="text.primary" fontSize={14} fontWeight={700} aria-live="polite">
+            {seleccionado.nombre}
+          </Typography>
         </Box>
+        <List key={seleccionado.nombre} dense disablePadding aria-label="Privilegios heredados" sx={{ mt: 0.5 }}>
+          {seleccionado.asignados.map(({ id, nombre }) => (
+            <ListItem disableGutters key={id} sx={{ gap: 0.75, minHeight: 29 }}>
+              <Box component="span" sx={{ color: 'success.main', display: 'flex', flexShrink: 0 }}>
+                <Check size={16} aria-hidden="true" />
+              </Box>
+              <Typography component="span" fontSize={13}>{nombre}</Typography>
+            </ListItem>
+          ))}
+        </List>
+      </Box>
+    </Box>
+  )
+}
+
+function ModulosDisponibles({ usuario }) {
+  const modulos = getModulosVisibles(usuario).map(({ nombre, acciones }) => {
+    const catalogo = PRIVILEGIOS_POR_MODULO[nombre] ?? []
+    return {
+      nombre,
+      total: catalogo.length,
+      asignados: acciones.map(id => ({
+        id,
+        nombre: catalogo.find(accion => accion.id === id)?.nombre ?? id,
+      })),
+    }
+  })
+  const total = modulos.reduce((suma, modulo) => suma + modulo.asignados.length, 0)
+  let mensaje = 'El rol no tiene privilegios asignados.'
+  if (usuario.estadoRol == null) mensaje = 'El rol asignado no existe.'
+  else if (usuario.estadoRol !== 'Activo') mensaje = 'El rol asignado está inactivo.'
+  else if (usuario.errorPerfil || usuario.bloqueoPerfil) mensaje = 'La asociación del perfil no permite habilitar accesos.'
+  else if (!esRolCompatible(usuario.id_rol, usuario.tipoPerfil)) mensaje = 'El rol asignado no es compatible con el perfil.'
+  else if (usuario.estado !== 'Activo') mensaje = 'La cuenta está inactiva y no tiene accesos habilitados.'
+
+  return (
+    <Box component="section" sx={{
+      [escritorioConAltura]: { display: 'flex', flexDirection: 'column', minHeight: 0 },
+    }}>
+      <Box sx={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: 0.75, mb: 0.75, flexShrink: 0 }}>
+        <Typography component="h3" variant="body2" fontWeight={700}>
+          Privilegios heredados
+        </Typography>
+        <Typography variant="caption" color="text.secondary">
+          {modulos.length} módulos · {total} privilegios
+        </Typography>
+      </Box>
+      {modulos.length ? (
+        <PrivilegiosPorModulo modulos={modulos} />
+      ) : (
+        <UsuariosAlert severity="info">{mensaje}</UsuariosAlert>
       )}
-    </Seccion>
+    </Box>
   )
 }
 
@@ -252,7 +305,9 @@ export default function UsuarioDetailDialog({
   usuario,
   onClose,
 }) {
+  const titulo = useId()
   if (!usuario) return null
+  const rolVigente = getRolPorId(usuario.id_rol)
 
   const nombre =
     usuario.nombre?.trim() ||
@@ -270,48 +325,59 @@ export default function UsuarioDetailDialog({
       onClose={() => {}}
       fullWidth
       maxWidth="md"
+      aria-labelledby={titulo}
       slotProps={{
         paper: {
           sx: {
             borderRadius: 3,
+            maxWidth: 760,
             m: { xs: 1, sm: 2 },
             maxHeight: 'calc(100dvh - 32px)',
           },
         },
       }}
     >
-      <DialogTitle sx={{ px: 2.5, py: 1.8 }}>
-        <Typography
-          sx={{ fontSize: 18, fontWeight: 700 }}
-        >
-          Detalles del usuario
-        </Typography>
-
-        <Typography
-          sx={{
-            fontSize: 12,
-            color: 'text.secondary',
-          }}
-        >
-          Información de la cuenta y accesos asignados.
-        </Typography>
+      <DialogTitle id={titulo} sx={{ px: 2, py: 0.75, flexShrink: 0, display: 'flex', alignItems: 'center', gap: 1 }}>
+        <Box component="span" sx={{
+          width: 36, height: 36, flexShrink: 0, display: 'grid', placeItems: 'center',
+          borderRadius: 2, color: 'primary.main', bgcolor: 'action.hover',
+        }}>
+          <UserRound size={20} aria-hidden="true" />
+        </Box>
+        <Box component="span" sx={{ display: 'grid', gap: 0.25, minWidth: 0 }}>
+          <Typography component="span" variant="body1" fontWeight={700}>Detalles del usuario</Typography>
+          <Typography component="span" variant="caption" color="text.secondary">
+            Información de la cuenta y accesos asignados.
+          </Typography>
+        </Box>
       </DialogTitle>
 
       <DialogContent
         dividers
         sx={{
-          px: { xs: 1.5, sm: 2.5 },
-          py: 1.8,
+          px: { xs: 1.25, sm: 2 },
+          py: 1,
+          minHeight: 0,
+          [escritorioConAltura]: { display: 'flex', flexDirection: 'column' },
         }}
       >
-        <Stack spacing={1.5}>
+        <Stack
+          spacing={1}
+          useFlexGap
+          sx={{
+            [escritorioConAltura]: {
+              flex: '1 1 auto',
+              minHeight: 0,
+            },
+          }}
+        >
           {/* Identificación de la cuenta */}
           <Stack
             direction="row"
             spacing={1.3}
-            sx={{ alignItems: 'center' }}
+            sx={{ alignItems: 'center', flexShrink: 0 }}
           >
-            <UserAvatar name={nombre} size={44} />
+            <UserAvatar name={nombre} size={40} />
 
             <Box sx={{ flex: 1, minWidth: 0 }}>
               <Typography
@@ -340,12 +406,10 @@ export default function UsuarioDetailDialog({
             <StatusChip estado={usuario.estado} />
           </Stack>
 
-          {perfilInvalido && (
-            <Alert severity="warning">
-              {tieneCliente && tieneEmpleado
-                ? 'La cuenta tiene más de un perfil asociado.'
-                : 'La cuenta no tiene un perfil asociado.'}
-            </Alert>
+          {(usuario.errorPerfil || usuario.bloqueoPerfil || perfilInvalido) && (
+            <UsuariosAlert severity="warning" sx={{ flexShrink: 0 }}>
+              {usuario.errorPerfil || usuario.bloqueoPerfil || 'La cuenta no tiene un perfil asociado válido.'}
+            </UsuariosAlert>
           )}
 
           {/* Cuenta y perfil distribuidos horizontalmente */}
@@ -356,14 +420,15 @@ export default function UsuarioDetailDialog({
                 xs: '1fr',
                 sm: 'repeat(2, minmax(0, 1fr))',
               },
-              gap: 1.5,
+              gap: 1,
+              flexShrink: 0,
             }}
           >
             <Seccion
               icon={ShieldCheck}
               titulo="Información de la cuenta"
             >
-              <Stack spacing={1.2}>
+              <Stack spacing={0.5}>
                 <Dato
                   label="Correo electrónico"
                   value={usuario.email}
@@ -371,14 +436,14 @@ export default function UsuarioDetailDialog({
 
                 <Dato
                   label="Rol asignado"
-                  value={usuario.rol}
+                  value={rolVigente?.nombre ?? 'Sin rol'}
                 />
 
                 <Dato
                   label="Estado del rol"
                   value={
-                    usuario.estadoRol
-                      ? <StatusChip estado={usuario.estadoRol} />
+                    rolVigente
+                      ? <StatusChip estado={rolVigente.estado} />
                       : 'No disponible'
                   }
                 />
@@ -400,15 +465,14 @@ export default function UsuarioDetailDialog({
             )}
           </Box>
 
-          <ModulosDisponibles usuario={usuario} />
+          {open && <ModulosDisponibles key={usuario.id} usuario={{ ...usuario, estadoRol: rolVigente?.estado }} />}
         </Stack>
       </DialogContent>
 
-      <DialogActions sx={{ px: 2.5, py: 1.3 }}>
+      <DialogActions sx={{ px: 2, py: 0.75, flexShrink: 0 }}>
         <Button
           onClick={onClose}
-          variant="outlined"
-          color="inherit"
+          variant="contained"
           size="small"
         >
           Cerrar

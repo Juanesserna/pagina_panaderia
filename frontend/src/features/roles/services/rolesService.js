@@ -1,14 +1,16 @@
 // Servicio simulado. Las restricciones deberán replicarse en el backend.
-export const ESTADOS = ['Activo', 'Inactivo']
+export const ESTADOS = Object.freeze(['Activo', 'Inactivo'])
 export const MAX_LONGITUD_NOMBRE_ROL = 40
 
-export const ROLES_SISTEMA_IDS = [1, 2, 3, 4]
+export class ErrorValidacionRol extends Error {}
 
-export const MODULOS = [
+export const ROLES_SISTEMA_IDS = Object.freeze([1, 2, 3, 4])
+
+export const MODULOS = Object.freeze([
   'Dashboard', 'Ventas', 'Pedidos', 'Producción', 'Insumos',
   'Compras', 'Proveedores', 'Categorías', 'Productos', 'Usuarios', 'Roles',
   'Clientes', 'Empleados',
-]
+])
 
 export const PRIVILEGIOS_POR_MODULO = {
   Dashboard: [
@@ -110,12 +112,20 @@ export const PRIVILEGIOS_POR_MODULO = {
     { id: 'buscar', nombre: 'Buscar' },
     { id: 'crear', nombre: 'Crear' },
     { id: 'editar', nombre: 'Editar' },
+    { id: 'cambiar_estado', nombre: 'Cambiar estado' },
     { id: 'ver_detalle', nombre: 'Ver detalle' },
     { id: 'filtrar', nombre: 'Filtrar' },
   ],
 }
 
+Object.values(PRIVILEGIOS_POR_MODULO).forEach(acciones => {
+  acciones.forEach(Object.freeze)
+  Object.freeze(acciones)
+})
+Object.freeze(PRIVILEGIOS_POR_MODULO)
+
 export const GERENTE_ID = 1
+export const CLIENTE_ROL_ID = 3
 
 // El Gerente conserva todos los privilegios del sistema.
 export const PRIVILEGIOS_PROTEGIDOS_GERENTE = Object.fromEntries(
@@ -136,7 +146,7 @@ const todosLosPrivilegios = modulos => Object.fromEntries(
 let roles = [
   { id: 1, nombre: 'Gerente', modulos: [...MODULOS] },
   { id: 2, nombre: 'Panadero', modulos: ['Dashboard', 'Insumos', 'Producción'] },
-  { id: 3, nombre: 'Cliente', modulos: ['Dashboard', 'Ventas'] },
+  { id: CLIENTE_ROL_ID, nombre: 'Cliente', modulos: ['Dashboard', 'Ventas'] },
   { id: 4, nombre: 'Vendedor', modulos: ['Dashboard', 'Productos', 'Ventas'] },
 ].map(rol => ({
   ...rol,
@@ -144,7 +154,17 @@ let roles = [
   privilegios: todosLosPrivilegios(rol.modulos),
 }))
 
+// El perfil Cliente conserva como límite su catálogo inicial mientras se define su alcance.
+const privilegiosCliente = roles.find(rol => rol.id === CLIENTE_ROL_ID).privilegios
+
+export function privilegiosPermitidosRol(idRol, modulo) {
+  if (!Object.hasOwn(PRIVILEGIOS_POR_MODULO, modulo)) return []
+  const ids = PRIVILEGIOS_POR_MODULO[modulo].map(({ id }) => id)
+  return Number(idRol) === CLIENTE_ROL_ID ? ids.filter(id => privilegiosCliente[modulo]?.includes(id)) : ids
+}
+
 let nextId = 5
+const mutaciones = new Set()
 
 export const getNextRoleId = () => nextId
 
@@ -178,11 +198,17 @@ function copiarRol(rol) {
 export function esRolSistema(rol) {
   const id = typeof rol === 'object' ? rol?.id : rol
 
-  return ROLES_SISTEMA_IDS.includes(Number(id))
+  return ROLES_SISTEMA_IDS.includes(normalizarIdRol(id))
 }
 
 function conAsignaciones(rol, consultar) {
-  const { total, activos } = consultar(rol.id) ?? {}
+  let conteo
+  try {
+    conteo = consultar(rol.id)
+  } catch {
+    conteo = null
+  }
+  const { total, activos } = conteo ?? {}
   const asignaciones = { usuariosAsignados: total, usuariosActivos: activos }
   return asignacionesConfirmadas(asignaciones)
     ? { ...rol, ...asignaciones }
@@ -218,6 +244,10 @@ export function esDesactivable(rol) {
   return !motivoBloqueoDesactivar(rol)
 }
 
+export function admiteNombreRol(nombre) {
+  return typeof nombre === 'string' && !/[^a-zA-ZáéíóúüñÁÉÍÓÚÜÑ ]/u.test(nombre.normalize('NFC'))
+}
+
 export function normalizarNombreRol(nombre) {
   const limpio = String(nombre ?? '')
     .normalize('NFC')
@@ -232,24 +262,33 @@ export function normalizarNombreRol(nombre) {
 
 // Valida el nombre y evita registros duplicados.
 export function validarNombreRol(nombre, idExcluir = null) {
-  const limpio = normalizarNombreRol(nombre)
+  const limpio = admiteNombreRol(nombre) ? normalizarNombreRol(nombre) : ''
 
   if (
     limpio.length < 3 ||
     limpio.length > MAX_LONGITUD_NOMBRE_ROL ||
-    !/^\p{L}[\p{L}\p{M}]*(?: [\p{L}\p{M}]+)*$/u.test(limpio) ||
     (limpio.match(/\p{L}/gu) ?? []).length < 3
   ) {
-    return `El nombre debe tener entre 3 y ${MAX_LONGITUD_NOMBRE_ROL} caracteres y contener al menos 3 letras. Solo se permiten letras y espacios.`
+    return `El nombre debe tener entre 3 y ${MAX_LONGITUD_NOMBRE_ROL} caracteres y contener al menos 3 letras. Solo se permiten letras del alfabeto español y espacios.`
   }
 
-  if (
-    roles.some(rol =>
-      rol.id !== Number(idExcluir) &&
-      normalizarNombreRol(rol.nombre) === limpio
-    )
-  ) {
-    return 'Ya existe un rol con ese nombre.'
+  // Detecta patrones extremos; la estructura de una palabra no determina su significado.
+  const palabras = limpio.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').split(' ')
+  const patronInvalido = palabras.some(palabra =>
+    /[b-df-hj-np-tv-z]{6}/.test(palabra) ||
+    /([a-z])\1{3,}/.test(palabra) ||
+    /([a-z]{2,4})\1{2,}/.test(palabra) ||
+    (palabra.length >= 20 && new Set(palabra).size <= 4)
+  )
+  if (patronInvalido) return 'Ingresa un nombre de rol válido y descriptivo.'
+
+  const duplicado = roles.find(rol =>
+    rol.id !== normalizarIdRol(idExcluir) && normalizarNombreRol(rol.nombre) === limpio
+  )
+  if (duplicado) {
+    return esRolSistema(duplicado)
+      ? 'Este nombre está reservado para un rol predeterminado.'
+      : 'Ya existe un rol con ese nombre.'
   }
 
   return ''
@@ -257,40 +296,56 @@ export function validarNombreRol(nombre, idExcluir = null) {
 
 // Centraliza las validaciones de creación y edición.
 function validarDatos(data, anterior) {
-  const nombre = normalizarNombreRol(data.nombre ?? anterior?.nombre)
-  const estado = data.estado ?? anterior?.estado ?? 'Activo'
-
-  if (anterior && nombre !== anterior.nombre) {
-    throw new Error('El nombre del rol solo se puede establecer al crearlo.')
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    throw new ErrorValidacionRol('Los datos del rol no son válidos.')
+  }
+  if (Object.hasOwn(data, 'id') || Object.hasOwn(data, 'id_rol')) {
+    throw new ErrorValidacionRol('El identificador del rol es inmutable.')
   }
 
-  const error = anterior ? '' : validarNombreRol(nombre)
-
-  if (error) throw new Error(error)
-
-  if (!ESTADOS.includes(estado)) {
-    throw new Error('Selecciona un estado válido.')
+  const nombreIngresado = Object.hasOwn(data, 'nombre') ? data.nombre : anterior?.nombre
+  const nombre = admiteNombreRol(nombreIngresado) ? normalizarNombreRol(nombreIngresado) : ''
+  if (Object.hasOwn(data, 'estado')) throw new ErrorValidacionRol('Cambia el estado desde el listado de roles.')
+  const estado = anterior?.estado ?? 'Activo'
+  if (esRolSistema(anterior) && nombre !== anterior.nombre) {
+    throw new ErrorValidacionRol('El nombre de los roles predeterminados no se puede modificar.')
   }
 
-  const entrada = data.privilegios ?? anterior?.privilegios ?? {}
+  const error = validarNombreRol(nombreIngresado, anterior?.id)
+  if (error) throw new ErrorValidacionRol(error)
 
-  // Solo se conservan módulos y privilegios reconocidos.
+  const entrada = Object.hasOwn(data, 'privilegios') ? data.privilegios : anterior?.privilegios ?? {}
+  if (!entrada || typeof entrada !== 'object' || Array.isArray(entrada)) {
+    throw new ErrorValidacionRol('La selección de privilegios no es válida.')
+  }
+
+  for (const [modulo, ids] of Object.entries(entrada)) {
+    if (!MODULOS.includes(modulo) || !Array.isArray(ids)) {
+      throw new ErrorValidacionRol('La selección contiene un módulo desconocido o inválido.')
+    }
+    const permitidos = privilegiosPermitidosRol(anterior?.id, modulo)
+    if (ids.some(id => !permitidos.includes(id))) {
+      throw new ErrorValidacionRol('La selección contiene privilegios inexistentes o incompatibles con el rol.')
+    }
+  }
+
   const privilegios = Object.fromEntries(
     MODULOS.map(modulo => [
       modulo,
-      PRIVILEGIOS_POR_MODULO[modulo]
-        .map(({ id }) => id)
-        .filter(id =>
-          Array.isArray(entrada[modulo]) &&
-          entrada[modulo].includes(id)
-        ),
+      privilegiosPermitidosRol(anterior?.id, modulo).filter(id => Object.hasOwn(entrada, modulo) && entrada[modulo].includes(id)),
     ]).filter(([, ids]) => ids.length > 0)
   )
-
   const modulos = Object.keys(privilegios)
+  if (Object.hasOwn(data, 'modulos')) {
+    const declarados = data.modulos
+    if (!Array.isArray(declarados) || declarados.length !== modulos.length || new Set(declarados).size !== declarados.length ||
+      declarados.some(modulo => !modulos.includes(modulo))) {
+      throw new ErrorValidacionRol('Los módulos deben coincidir con los privilegios seleccionados.')
+    }
+  }
 
   if (!modulos.length) {
-    throw new Error(
+    throw new ErrorValidacionRol(
       'Selecciona al menos un privilegio en algún módulo.'
     )
   }
@@ -298,12 +353,31 @@ function validarDatos(data, anterior) {
   return { nombre, estado, modulos, privilegios }
 }
 
-function buscarRol(id) {
-  const rol = roles.find(item => item.id === Number(id))
+function normalizarIdRol(id) {
+  const valor = typeof id === 'string' ? Number(id) : id
+  if (!Number.isSafeInteger(valor) || valor <= 0) return null
+  return typeof id !== 'string' || String(valor) === id ? valor : null
+}
 
-  if (!rol) throw new Error('El rol no existe.')
+function buscarRol(id) {
+  const rol = roles.find(item => item.id === normalizarIdRol(id))
+
+  if (!rol) throw new ErrorValidacionRol('El rol no existe.')
 
   return rol
+}
+
+async function conMutacion(id, operacion) {
+  const idRol = normalizarIdRol(id)
+  if (idRol == null) throw new ErrorValidacionRol('El identificador del rol no es válido.')
+  if (mutaciones.has(idRol)) throw new ErrorValidacionRol('Ya hay una operación en curso para este rol.')
+
+  mutaciones.add(idRol)
+  try {
+    return await operacion(idRol)
+  } finally {
+    mutaciones.delete(idRol)
+  }
 }
 
 // Consulta todos los roles.
@@ -333,77 +407,89 @@ export async function createRole(data) {
 
 // Actualiza un rol respetando sus restricciones.
 export async function updateRole(id, data) {
-  await delay(600)
+  return conMutacion(id, async idRol => {
+    await delay(600)
 
-  const consultar = await obtenerConsultaAsignaciones()
-  const anterior = buscarRol(id)
+    const consultar = await obtenerConsultaAsignaciones()
+    const anterior = buscarRol(idRol)
 
-  if (anterior.id === GERENTE_ID) {
-    throw new Error('El rol Gerente no se puede modificar.')
-  }
+    if (anterior.id === GERENTE_ID) {
+      throw new ErrorValidacionRol('El rol Gerente no se puede modificar.')
+    }
 
-  const datos = validarDatos(data, anterior)
-  const asignaciones = conAsignaciones(anterior, consultar)
-  if (
-    datos.estado === 'Inactivo' &&
-    (esRolSistema(anterior) || anterior.estado === 'Activo')
-  ) {
-    const motivo = motivoBloqueoDesactivar(asignaciones)
-    if (motivo) throw new Error(motivo)
-  }
-  const actualizado = { ...anterior, ...datos }
+    const datos = validarDatos(data, anterior)
+    if (datos.nombre === anterior.nombre && datos.estado === anterior.estado &&
+      JSON.stringify(datos.privilegios) === JSON.stringify(anterior.privilegios)) {
+      throw new ErrorValidacionRol('No hay cambios para guardar.')
+    }
 
-  roles = roles.map(rol =>
-    rol.id === anterior.id ? actualizado : rol
-  )
+    const actualizado = { ...anterior, ...datos }
 
-  return copiarRol({ ...asignaciones, ...actualizado })
+    roles = roles.map(rol =>
+      rol.id === anterior.id ? actualizado : rol
+    )
+
+    return copiarRol(conAsignaciones(actualizado, consultar))
+  })
 }
 
 // Cambia el estado de un rol respetando sus asignaciones.
-export async function toggleEstadoRole(id) {
-  await delay()
+export async function toggleEstadoRole(id, estadoAnterior) {
+  return conMutacion(id, async idRol => {
+    await delay()
 
-  const consultar = await obtenerConsultaAsignaciones()
-  const rol = buscarRol(id)
+    const consultar = await obtenerConsultaAsignaciones()
+    const rol = buscarRol(idRol)
 
-  const asignaciones = conAsignaciones(rol, consultar)
-  if (esRolSistema(rol) || rol.estado === 'Activo') {
-    const motivo = motivoBloqueoDesactivar(asignaciones)
-    if (motivo) throw new Error(motivo)
-  }
+    if (estadoAnterior !== undefined && estadoAnterior !== rol.estado) {
+      throw new ErrorValidacionRol('El estado del rol cambió. Consulta el listado antes de reintentar.')
+    }
+    const asignaciones = conAsignaciones(rol, consultar)
+    if (esRolSistema(rol) || rol.estado === 'Activo') {
+      const motivo = motivoBloqueoDesactivar(asignaciones)
+      if (motivo) throw new ErrorValidacionRol(motivo)
+    }
 
-  const actualizado = {
-    ...rol,
-    estado: rol.estado === 'Activo' ? 'Inactivo' : 'Activo',
-  }
+    const actualizado = {
+      ...rol,
+      estado: rol.estado === 'Activo' ? 'Inactivo' : 'Activo',
+    }
 
-  roles = roles.map(item =>
-    item.id === rol.id ? actualizado : item
-  )
+    roles = roles.map(item =>
+      item.id === rol.id ? actualizado : item
+    )
 
-  return copiarRol({ ...asignaciones, ...actualizado })
+    return copiarRol({ ...asignaciones, ...actualizado })
+  })
 }
 
 // Elimina únicamente roles personalizados sin usuarios asociados.
 export async function deleteRole(id) {
-  await delay(600)
+  return conMutacion(id, async idRol => {
+    await delay(600)
 
-  const consultar = await obtenerConsultaAsignaciones()
-  const rol = buscarRol(id)
+    const consultar = await obtenerConsultaAsignaciones()
+    const rol = buscarRol(idRol)
 
-  const motivo = motivoBloqueoEliminar(conAsignaciones(rol, consultar))
-  if (motivo) throw new Error(motivo)
+    const motivo = motivoBloqueoEliminar(conAsignaciones(rol, consultar))
+    if (motivo) throw new ErrorValidacionRol(motivo)
 
-  roles = roles.filter(item => item.id !== rol.id)
+    roles = roles.filter(item => item.id !== rol.id)
 
-  return true
+    return true
+  })
+}
+
+// Lectura síncrona del estado actual para validar una asignación antes de guardarla.
+export function getRolPorId(id) {
+  const rol = roles.find(item => item.id === normalizarIdRol(id))
+  return rol ? { id: rol.id, nombre: rol.nombre, estado: rol.estado } : null
 }
 
 // Consulta los privilegios mediante el identificador del rol.
 export function getPrivilegiosPorId(id) {
   const rol = roles.find(
-    item => item.id === Number(id) && item.estado === 'Activo'
+    item => item.id === normalizarIdRol(id) && item.estado === 'Activo'
   )
 
   return Object.fromEntries(

@@ -1,3 +1,4 @@
+import { filtrarBusquedaPorId } from '../../../shared/utils/busquedaPorId.js'
 import {
   useEffect,
   useMemo,
@@ -11,7 +12,6 @@ import {
   createUsuario,
   updateUsuario,
   toggleEstadoUsuario,
-  esUnicoGerente,
 } from '../services/usuariosService'
 
 const PAGE_SIZE = 6
@@ -21,10 +21,12 @@ export default function useUsuarios() {
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState(null)
+  const [intentoCarga, setIntentoCarga] = useState(0)
 
   const [search, setSearch] = useState('')
   const [rolFiltro, setRolFiltro] = useState('Todos')
   const [estadoFiltro, setEstadoFiltro] = useState('Todos')
+  const [perfilFiltro, setPerfilFiltro] = useState('Todos')
   const [page, setPage] = useState(1)
 
   const ejecutando = useRef(false)
@@ -54,14 +56,33 @@ export default function useUsuarios() {
     return () => {
       activo = false
     }
-  }, [])
+  }, [intentoCarga])
+
+  function reintentarCarga() {
+    setError(null)
+    setLoading(true)
+    setIntentoCarga(anterior => anterior + 1)
+  }
 
   // Búsqueda y filtros.
   const usuariosFiltrados = useMemo(() => {
     const term = search.trim().toLowerCase()
 
-    return usuarios.filter((usuario) => {
+    const filtrados = usuarios.filter(usuario => {
+      const coincideRol =
+        rolFiltro === 'Todos' || String(usuario.id_rol) === rolFiltro
+
+      const coincideEstado =
+        estadoFiltro === 'Todos' ||
+        usuario.estado === estadoFiltro
+
+      const coincidePerfil = perfilFiltro === 'Todos' || usuario.tipoPerfil === perfilFiltro
+
+      return coincideRol && coincideEstado && coincidePerfil
+    })
+    return filtrarBusquedaPorId(filtrados, term, usuario => {
       const valoresBusqueda = [
+        usuario.id,
         usuario.nombre,
         usuario.email,
         usuario.rol,
@@ -75,17 +96,9 @@ export default function useUsuarios() {
         valoresBusqueda.some((valor) =>
           String(valor ?? '').toLowerCase().includes(term)
         )
-
-      const coincideRol =
-        rolFiltro === 'Todos' || usuario.rol === rolFiltro
-
-      const coincideEstado =
-        estadoFiltro === 'Todos' ||
-        usuario.estado === estadoFiltro
-
-      return coincideBusqueda && coincideRol && coincideEstado
+      return coincideBusqueda
     })
-  }, [usuarios, search, rolFiltro, estadoFiltro])
+  }, [usuarios, search, rolFiltro, estadoFiltro, perfilFiltro])
 
   // Paginación.
   const pageCount = Math.max(
@@ -138,14 +151,20 @@ export default function useUsuarios() {
     setPage(1)
   }, [])
 
+  const cambiarPerfilFiltro = useCallback(value => {
+    setPerfilFiltro(value)
+    setPage(1)
+  }, [])
+
   const limpiarFiltros = useCallback(() => {
     setRolFiltro('Todos')
     setEstadoFiltro('Todos')
+    setPerfilFiltro('Todos')
     setPage(1)
   }, [])
 
   const hayFiltrosActivos =
-    rolFiltro !== 'Todos' || estadoFiltro !== 'Todos'
+    rolFiltro !== 'Todos' || estadoFiltro !== 'Todos' || perfilFiltro !== 'Todos'
 
   // Centraliza el control de operaciones y evita envíos duplicados.
   const ejecutarOperacion = useCallback(async (operacion) => {
@@ -175,6 +194,7 @@ export default function useUsuarios() {
         setSearch('')
         setRolFiltro('Todos')
         setEstadoFiltro('Todos')
+        setPerfilFiltro('Todos')
 
         setPage(
           Math.max(
@@ -214,9 +234,9 @@ export default function useUsuarios() {
 
   // Activar o desactivar usuario.
   const cambiarEstado = useCallback(
-    (id) =>
+    (id, estadoAnterior) =>
       ejecutarOperacion(async () => {
-        const actualizado = await toggleEstadoUsuario(id)
+        const actualizado = await toggleEstadoUsuario(id, estadoAnterior)
 
         return actualizarRegistro(actualizado)
       }),
@@ -235,6 +255,7 @@ export default function useUsuarios() {
     loading,
     submitting,
     error,
+    reintentarCarga,
     kpis,
 
     search,
@@ -246,12 +267,14 @@ export default function useUsuarios() {
     estadoFiltro,
     setEstadoFiltro: cambiarEstadoFiltro,
 
+    perfilFiltro,
+    setPerfilFiltro: cambiarPerfilFiltro,
+
     hayFiltrosActivos,
     limpiarFiltros,
 
     agregarUsuario,
     editarUsuario,
     cambiarEstado,
-    esUnicoGerente,
   }
 }

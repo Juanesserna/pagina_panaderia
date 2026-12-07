@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { fetchEmpleados } from '@features/empleados/services/empleadosService'
 import { fetchUsuarios } from '@features/usuarios/services/usuariosService'
 
-const ROL_PANADERO = 'Panadero'
+import { PANADERO_ID } from '../utils/produccionHelpers'
 
 // Empleados del sistema y, entre ellos, los panaderos: los que tienen un usuario activo
 // con rol Panadero. Solo un panadero puede quedar como encargado de una orden.
@@ -17,11 +17,11 @@ export function useEmpleados() {
         if (!activo) return
         const idsPanaderos = new Set(
           usuarios
-            .filter((u) => u.rol === ROL_PANADERO && u.estado === 'Activo' && u.id_empleado != null)
+            .filter((u) => u.id_rol === PANADERO_ID && u.estado === 'Activo' && u.estadoRol === 'Activo' && !u.errorPerfil && !u.bloqueoPerfil && u.id_empleado != null)
             .map((u) => u.id_empleado)
         )
         setEmpleados(listaEmpleados)
-        setPanaderos(listaEmpleados.filter((e) => idsPanaderos.has(e.id)))
+        setPanaderos(listaEmpleados.filter((e) => e.estado === 'Activo' && idsPanaderos.has(e.id)))
       })
       .catch(() => {
         if (!activo) return

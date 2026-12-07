@@ -1,4 +1,8 @@
+import { getEmpleadoPorReferencia } from '../../empleados/services/empleadosService'
+import { getCuentaEmpleado } from '../../usuarios/services/usuariosService'
 import { origenOptions } from '@features/produccion/constants/produccion.constants'
+
+export const PANADERO_ID = 2
 
 export const cap = (texto) => texto.charAt(0).toUpperCase() + texto.slice(1)
 
@@ -193,21 +197,32 @@ export const nombreOrigen = (orden) => origenOptions.find((o) => o.value === ord
 export const nombreGenerador = (orden) => orden.generadoPor?.nombre ?? 'Sin empleado'
 export const documentoGenerador = (orden) => orden.generadoPor?.documento ?? 'No aplica'
 
-// Encargado (panadero) de la orden: se guarda su documento, que es su id.
+// Las órdenes nuevas usan un ID estable. Las antiguas pueden guardar un documento.
 export const SIN_ENCARGADO = 'sin-asignar'
+const referenciaEmpleado = empleado => 'empleado:' + empleado.id
 
 export const nombreEncargado = (orden, empleados) =>
-  empleados.find((e) => e.documento === orden.encargado)?.nombre ?? 'Sin asignar'
+  getEmpleadoPorReferencia(orden.encargado)?.nombre ??
+  empleados.find(e => e.documento === orden.encargado)?.nombre ??
+  (orden.encargado ? String(orden.encargado) : 'Sin asignar')
 
-// Opciones del selector: los panaderos y, si la orden ya tenía un encargado que dejó de
-// serlo, también ese empleado, para no perderlo al editar.
+export function esEncargadoDisponible(referencia) {
+  if (typeof referencia !== 'string' || !referencia.startsWith('empleado:')) return false
+  const empleado = getEmpleadoPorReferencia(referencia)
+  const cuenta = getCuentaEmpleado(empleado)
+  return empleado?.estado === 'Activo' && cuenta?.estado === 'Activo' &&
+    cuenta.estadoRol === 'Activo' && cuenta.id_rol === PANADERO_ID
+}
+
 export const opcionesEncargado = (panaderos, empleados, encargadoActual) => {
-  const lista = [...panaderos]
-  const actual = empleados.find((e) => e.documento === encargadoActual)
-  if (actual && !lista.some((e) => e.documento === actual.documento)) lista.push(actual)
+  const actual = getEmpleadoPorReferencia(encargadoActual) ?? empleados.find(e => e.documento === encargadoActual)
+  const opciones = panaderos.filter(e => e.id !== actual?.id && esEncargadoDisponible(referenciaEmpleado(e)))
   return [
     { value: SIN_ENCARGADO, label: 'Sin asignar' },
-    ...lista.map((e) => ({ value: e.documento, label: e.nombre })),
+    ...opciones.map(e => ({ value: referenciaEmpleado(e), label: e.nombre })),
+    ...(encargadoActual && encargadoActual !== SIN_ENCARGADO
+      ? [{ value: encargadoActual, label: actual?.nombre ?? String(encargadoActual) }]
+      : []),
   ]
 }
 

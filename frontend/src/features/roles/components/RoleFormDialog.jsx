@@ -1,3 +1,5 @@
+import { AVISO_EDICION } from '@shared/components/textosConfirmacion'
+import { validarNavegacion } from '../../../shared/utils/validarNavegacion.js'
 import { useEffect, useRef, useState } from 'react'
 import {
   Box,
@@ -8,7 +10,6 @@ import {
   DialogActions,
   Typography,
   TextField,
-  MenuItem,
 } from '@mui/material'
 import {
   Plus,
@@ -16,9 +17,8 @@ import {
   RotateCcw,
 } from 'lucide-react'
 import {
-  ESTADOS,
+  admiteNombreRol,
   MAX_LONGITUD_NOMBRE_ROL,
-  motivoBloqueoDesactivar,
   MODULOS,
   PRIVILEGIOS_POR_MODULO,
   PRIVILEGIOS_PROTEGIDOS_GERENTE,
@@ -44,14 +44,12 @@ function obtenerPermisos(privilegios = {}) {
 function obtenerValores(rol) {
   return {
     nombre: rol?.nombre ?? '',
-    estado: rol?.estado ?? 'Activo',
     privilegios: obtenerPermisos(rol?.privilegios),
   }
 }
 function crearSnapshot(datos) {
   return JSON.stringify({
     nombre: normalizarNombreRol(datos.nombre),
-    estado: datos.estado,
     privilegios: obtenerPermisos(datos.privilegios),
   })
 }
@@ -84,7 +82,7 @@ function Confirmar({ tipo, isCreate, onCancel, onConfirm, submitting }) {
       : '¿Guardar los cambios?'
   const description = esDescarte
     ? 'Se perderán los cambios sin guardar.'
-    : 'Los cambios afectarán a los usuarios con este rol. Si lo desactivas, dejará de estar disponible para nuevas asignaciones y reactivaciones.'
+    : AVISO_EDICION
 
   return (
     <ConfirmDialog
@@ -95,7 +93,7 @@ function Confirmar({ tipo, isCreate, onCancel, onConfirm, submitting }) {
       description={description}
       variant={esSalida ? 'discard' : esRestaurar ? (isCreate ? 'clear' : 'restore') : 'save'}
       cancelText="Seguir editando"
-      confirmText={esSalida ? 'Salir del formulario' : esRestaurar ? accionRestaurar : 'Confirmar cambios'}
+      confirmText={esSalida ? 'Salir del formulario' : esRestaurar ? accionRestaurar : 'Guardar cambios'}
       primaryAction={esDescarte ? 'cancel' : 'confirm'}
       loading={submitting}
       loadingText="Guardando..."
@@ -114,7 +112,6 @@ export default function RoleFormDialog({
   const isCreate = mode === 'create'
   const protegido = !isCreate && esRolSistema(initialData)
   const esGerente = !isCreate && Number(initialData?.id) === GERENTE_ID
-  const motivoDesactivar = isCreate ? '' : motivoBloqueoDesactivar(initialData)
   const [datos, setDatos] = useState(() => obtenerValores())
   const [touched, setTouched] = useState(false)
   const [intentoGuardar, setIntentoGuardar] = useState(false)
@@ -136,7 +133,7 @@ export default function RoleFormDialog({
   }
   const permisos = obtenerPermisos(datos.privilegios)
   const modulos = Object.keys(permisos)
-  const errorNombre = isCreate ? validarNombreRol(datos.nombre) : ''
+  const errorNombre = protegido ? '' : validarNombreRol(datos.nombre, initialData?.id)
   const hayCambios =
     crearSnapshot(datos) !== crearSnapshot(inicial.current)
   const errorPermisos = !modulos.length
@@ -163,41 +160,28 @@ export default function RoleFormDialog({
     setTouched(true)
     setIntentoGuardar(true)
     if (errorNombre) {
-      onError?.(errorNombre)
+      onError?.()
       nombreRef.current?.focus()
       return false
     }
     if (errorPermisos) {
-      onError?.(errorPermisos)
-      return false
-    }
-    if (!ESTADOS.includes(datos.estado)) {
-      onError?.('Selecciona un estado válido.')
+      onError?.()
       return false
     }
     if (esGerente) {
       onError?.('El rol Gerente no se puede modificar.')
       return false
     }
-    if (
-      datos.estado === 'Inactivo' &&
-      (protegido || inicial.current.estado === 'Activo') &&
-      motivoDesactivar
-    ) {
-      onError?.(motivoDesactivar)
-      return false
-    }
     return true
   }
   async function guardar() {
     if (submitting || enviando.current) return
-    if (!validarFormulario()) return
+    if ((!isCreate && !hayCambios) || !validarFormulario()) return
     enviando.current = true
     setConfirmacion(null)
     try {
       await onSubmit({
-        ...(isCreate && { nombre: normalizarNombreRol(datos.nombre) }),
-        estado: datos.estado,
+        ...(!protegido && { nombre: normalizarNombreRol(datos.nombre) }),
         modulos,
         privilegios: permisos,
       })
@@ -205,7 +189,8 @@ export default function RoleFormDialog({
       enviando.current = false
     }
   }
-  function handleSubmit() {
+  function handleSubmit(event) {
+    event.preventDefault()
     if (submitting || enviando.current) return
     if (!isCreate && !hayCambios) return
     if (!validarFormulario()) return
@@ -249,13 +234,16 @@ export default function RoleFormDialog({
           if (reason === 'escapeKeyDown' && !confirmacion) handleCancel()
         }}
         maxWidth={false}
+        aria-labelledby="role-form-title"
         slotProps={{
           paper: {
+            component: 'form',
+            noValidate: true,
+            onSubmit: handleSubmit,
             sx: {
-              width: '94vw',
-              maxWidth: 1250,
-              height: '88dvh',
-              maxHeight: '88dvh',
+              width: 'calc(100% - 32px)',
+              maxWidth: 820,
+              maxHeight: 'min(90dvh, calc(100dvh - 32px))',
               borderRadius: 3,
               overflow: 'hidden',
               m: 1,
@@ -263,9 +251,10 @@ export default function RoleFormDialog({
           },
         }}
       >
-        <DialogTitle sx={{ px: { xs: 1.5, sm: 2 }, py: 1 }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+        <DialogTitle id="role-form-title" sx={{ px: { xs: 1.5, sm: 2 }, py: 1, flexShrink: 0 }}>
+          <Box component="span" sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
             <Box
+              component="span"
               sx={{
                 width: 34,
                 height: 34,
@@ -277,30 +266,25 @@ export default function RoleFormDialog({
                 color: 'primary.main',
               }}
             >
-              <IconoTitulo size={21} />
+              <IconoTitulo size={21} aria-hidden="true" />
             </Box>
-            <Box sx={{ flex: 1 }}>
-              <Typography fontWeight={700}>
+            <Box component="span" sx={{ display: 'grid', gap: 0.25, flex: 1, minWidth: 0 }}>
+              <Typography component="span" variant="body1" fontWeight={700}>
                 {isCreate ? 'Crear rol' : 'Editar rol'}
               </Typography>
-              <Typography variant="caption" color="text.secondary">
+              <Typography component="span" variant="caption" color="text.secondary">
                 Configura la información y los permisos de acceso.
               </Typography>
             </Box>
           </Box>
         </DialogTitle>
-        <DialogContent dividers sx={{ p: { xs: 1.25, sm: 1.5 }, overflowY: 'auto' }}>
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.25 }}>
+        <DialogContent dividers sx={{ p: { xs: 1.25, sm: 1.5 }, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
+          <Box sx={{
+            display: 'flex', flexDirection: 'column', gap: 1, flexShrink: 0,
+          }}>
             {/* Información general */}
-            <Box
-              sx={{
-                border: 1,
-                borderColor: 'divider',
-                borderRadius: 2,
-                p: 1.25,
-              }}
-            >
-              <Typography fontWeight={600} fontSize={14} sx={{ mb: 1.25 }}>
+            <Box>
+              <Typography fontWeight={700} fontSize={14} sx={{ mb: 1.25 }}>
                 Información del rol
               </Typography>
               <Box
@@ -308,49 +292,44 @@ export default function RoleFormDialog({
                   display: 'grid',
                   gridTemplateColumns: {
                     xs: 'minmax(0, 1fr)',
-                    sm: 'minmax(110px, 0.65fr) minmax(0, 2fr) minmax(140px, 1fr)',
+                    sm: 'repeat(2, minmax(0, 1fr))',
                   },
-                  gap: 1.25,
+                  gap: 1,
                   alignItems: 'start',
                 }}
               >
-                <TextField
-                  label="Identificador"
-                  value={isCreate ? 'Automático' : initialData?.id ?? ''}
-                  disabled
-                  size="small"
-                  fullWidth
-                  sx={campoSx}
-                />
                 <TextField
                   label="Nombre del rol"
                   required
                   inputRef={nombreRef}
                   value={datos.nombre}
-                  onChange={e => actualizar('nombre', e.target.value)}
+                  onChange={e => {
+                    const valor = e.target.value.normalize('NFC')
+                    if (!protegido) {
+                      setTouched(true)
+                      actualizar('nombre', valor)
+                    }
+                  }}
                   onBlur={() => {
-                    if (!isCreate) return
-                    actualizar('nombre', normalizarNombreRol(datos.nombre))
+                    if (protegido) return
+                    if (admiteNombreRol(datos.nombre)) actualizar('nombre', normalizarNombreRol(datos.nombre))
                     setTouched(true)
                   }}
                   onKeyDown={(event) => {
-                    if (event.key !== 'Tab' || !isCreate || submitting) return
-                    setTouched(true)
-                    if (errorNombre) event.preventDefault()
+                    if (!protegido && !submitting) validarNavegacion(event, errorNombre, () => setTouched(true))
                   }}
-                  disabled={submitting}
+                  disabled={protegido || submitting}
                   placeholder="Ej. Auxiliar administrativo"
                   error={touched && Boolean(errorNombre)}
                   helperText={
-                    !isCreate
-                      ? 'Solo lectura.'
+                    protegido
+                      ? 'El nombre de los roles predeterminados no se puede modificar'
                       : touched && errorNombre
                         ? errorNombre
                         : `Entre 3 y ${MAX_LONGITUD_NOMBRE_ROL} caracteres.`
                   }
                   slotProps={{
                     htmlInput: {
-                      readOnly: !isCreate,
                       maxLength: MAX_LONGITUD_NOMBRE_ROL,
                     },
                   }}
@@ -358,31 +337,10 @@ export default function RoleFormDialog({
                   fullWidth
                   sx={campoSx}
                 />
-                <TextField
-                  select
-                  label="Estado"
-                  value={datos.estado}
-                  onChange={e => actualizar('estado', e.target.value)}
-                  disabled={protegido || submitting}
-                  size="small"
-                  fullWidth
-                  sx={campoSx}
-                  helperText={motivoDesactivar}
-                >
-                  {ESTADOS.map(estado => (
-                    <MenuItem
-                      key={estado}
-                      value={estado}
-                      disabled={estado === 'Inactivo' && Boolean(motivoDesactivar)}
-                    >
-                      {estado}
-                    </MenuItem>
-                  ))}
-                </TextField>
               </Box>
             </Box>
             {intentoGuardar && errorPermisos && (
-              <RolesAlert severity="error">
+              <RolesAlert severity="error" sx={{ flexShrink: 0 }}>
                 {errorPermisos}
               </RolesAlert>
             )}
@@ -390,10 +348,16 @@ export default function RoleFormDialog({
               sx={{
                 pointerEvents: submitting ? 'none' : 'auto',
                 opacity: submitting ? 0.7 : 1,
+                display: 'flex',
+                flexDirection: 'column',
+                flex: '1 1 auto',
+                minHeight: 0,
               }}
               inert={submitting || undefined}
             >
               <ModulosGrid
+                key={isCreate ? 'crear' : initialData?.id}
+                idRol={initialData?.id}
                 privilegios={datos.privilegios}
                 onPrivilegiosChange={cambiarPrivilegios}
                 privilegiosProtegidos={
@@ -410,6 +374,7 @@ export default function RoleFormDialog({
             py: 0.75,
             gap: 0.5,
             flexWrap: 'wrap',
+            flexShrink: 0,
           }}
         >
           <Button
@@ -430,7 +395,7 @@ export default function RoleFormDialog({
           </Button>
           <Button
             variant="contained"
-            onClick={handleSubmit}
+            type="submit"
             disabled={submitting || (!isCreate && !hayCambios)}
           >
             {submitting

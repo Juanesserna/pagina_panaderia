@@ -1,16 +1,19 @@
+import { MENSAJE_VALIDACION } from '@shared/notifications/mensajesValidacion'
 import { useEffect, useState } from 'react'
+import Typography from '@mui/material/Typography'
 import Box from '@mui/material/Box'
 import Paper from '@mui/material/Paper'
 
 import useUsuarios from '../hooks/useUsuarios'
+import UsuariosAlert from '../components/UsuariosAlert'
 import UsuariosKpis from '../components/UsuariosKpis'
 import UsuariosToolbar from '../components/UsuariosToolbar'
 import UsuariosTable from '../components/UsuariosTable'
 import UsuarioFormDialog from '../components/UsuarioFormDialog'
 import UsuarioDetailDialog from '../components/UsuarioDetailDialog'
-import DeleteUserDialog from '../components/DeleteUserDialog'
+import CambiarEstadoUsuarioDialog from '../components/DeleteUserDialog'
 
-import { Pagination } from '@shared/ui'
+import { Button, Pagination } from '@shared/ui'
 import {
   NotificacionesContainer,
   useNotificaciones,
@@ -26,6 +29,7 @@ export default function UsuariosPage() {
     loading,
     submitting,
     error,
+    reintentarCarga,
     kpis,
     search,
     setSearch,
@@ -33,12 +37,13 @@ export default function UsuariosPage() {
     setRolFiltro,
     estadoFiltro,
     setEstadoFiltro,
+    perfilFiltro,
+    setPerfilFiltro,
     hayFiltrosActivos,
     limpiarFiltros,
     agregarUsuario,
     editarUsuario,
     cambiarEstado,
-    esUnicoGerente,
   } = useUsuarios()
 
   const [filtersOpen, setFiltersOpen] = useState(false)
@@ -46,8 +51,8 @@ export default function UsuariosPage() {
   const [usuarioDetalle, setUsuarioDetalle] = useState(null)
   const [usuarioCambioEstado, setUsuarioCambioEstado] = useState(null)
 
-  const { notificaciones, mostrarNotificacion } =
-    useNotificaciones()
+  const { notificaciones, mostrarNotificacion, cerrarNotificacion } =
+    useNotificaciones({ deduplicar: true })
 
   // Notificar errores durante la carga inicial.
   useEffect(() => {
@@ -58,64 +63,35 @@ export default function UsuariosPage() {
 
   // Crear o actualizar una cuenta.
   async function handleSubmitForm(data) {
-    if (submitting || !formDialog) return false
+    if (submitting || !formDialog) return
 
     const esCreacion = formDialog.mode === 'create'
-
-    try {
-      if (esCreacion) {
-        await agregarUsuario(data)
-      } else {
-        await editarUsuario(formDialog.usuario.id, data)
-      }
-
-      mostrarNotificacion(
-        'exito',
-        esCreacion
-          ? 'Usuario registrado correctamente.'
-          : 'Usuario actualizado correctamente.'
-      )
-
-      setFormDialog(null)
-      return true
-    } catch (error) {
-      mostrarNotificacion(
-        'error',
-        error.message || 'No se pudo guardar el usuario.'
-      )
-
-      return false
+    if (esCreacion) {
+      await agregarUsuario(data)
+    } else {
+      await editarUsuario(formDialog.usuario.id, data)
     }
+
+    mostrarNotificacion(
+      'exito',
+      esCreacion ? 'Usuario registrado correctamente.' : 'Usuario actualizado correctamente.'
+    )
+    setFormDialog(null)
   }
 
-  // Activar o desactivar una cuenta.
-  async function handleCambiarEstado(id) {
-    if (submitting) return false
+  async function handleCambiarEstado(id, estadoAnterior) {
+    if (submitting) return
 
-    try {
-      const actualizado = await cambiarEstado(id)
-
-      mostrarNotificacion(
-        'exito',
-        actualizado.estado === 'Activo'
-          ? 'Usuario activado correctamente.'
-          : 'Usuario desactivado correctamente.'
-      )
-
-      setUsuarioCambioEstado(null)
-      return true
-    } catch (error) {
-      mostrarNotificacion(
-        'error',
-        error.message || 'No se pudo cambiar el estado del usuario.'
-      )
-
-      return false
-    }
+    const actualizado = await cambiarEstado(id, estadoAnterior)
+    mostrarNotificacion(
+      'exito',
+      actualizado.estado === 'Activo' ? 'Usuario activado correctamente.' : 'Usuario desactivado correctamente.'
+    )
+    setUsuarioCambioEstado(null)
   }
 
   function abrirFormulario(mode, usuario = null) {
-    if (loading || submitting) return
+    if (loading || submitting || error) return
 
     setFormDialog({ mode, usuario })
   }
@@ -142,6 +118,7 @@ export default function UsuariosPage() {
         overflowX: 'hidden',
       }}
     >
+      <Typography component="h1" variant="h5" sx={{ mb: 1 }}>Gestión de usuarios</Typography>
       <UsuariosKpis kpis={kpis} />
 
       <Paper
@@ -149,8 +126,6 @@ export default function UsuariosPage() {
         sx={{
           borderColor: 'divider',
           borderRadius: 3,
-          borderTop: '4px solid',
-          borderTopColor: 'primary.main',
           overflow: 'hidden',
           width: '100%',
           minWidth: 0,
@@ -160,6 +135,7 @@ export default function UsuariosPage() {
           search={search}
           onSearchChange={setSearch}
           onNuevoUsuario={() => abrirFormulario('create')}
+          creacionBloqueada={loading || submitting || Boolean(error)}
           filtersOpen={filtersOpen}
           onToggleFilters={() =>
             setFiltersOpen((prev) => !prev)
@@ -168,36 +144,50 @@ export default function UsuariosPage() {
           onRolFiltroChange={setRolFiltro}
           estadoFiltro={estadoFiltro}
           onEstadoFiltroChange={setEstadoFiltro}
+          perfilFiltro={perfilFiltro}
+          onPerfilFiltroChange={setPerfilFiltro}
           hayFiltrosActivos={hayFiltrosActivos}
           onLimpiarFiltros={limpiarFiltros}
         />
 
-        <UsuariosTable
-          usuarios={usuarios}
-          loading={loading}
-          submitting={submitting}
-          onVer={setUsuarioDetalle}
-          onEditar={(usuario) =>
-            abrirFormulario('edit', usuario)
-          }
-          onInhabilitar={abrirCambioEstado}
-          esUnicoGerente={esUnicoGerente}
-        />
+        {error ? (
+          <UsuariosAlert
+            severity="error"
+            sx={{ m: 1.5 }}
+            action={<Button size="sm" variant="secondary" onClick={reintentarCarga}>Reintentar</Button>}
+          >
+            {error}
+          </UsuariosAlert>
+        ) : (
+          <>
+            <UsuariosTable
+              usuarios={usuarios}
+              loading={loading}
+              submitting={submitting}
+              onVer={setUsuarioDetalle}
+              onEditar={(usuario) =>
+                abrirFormulario('edit', usuario)
+              }
+              onCambiarEstado={abrirCambioEstado}
+              hayBusquedaOFiltros={Boolean(search.trim()) || hayFiltrosActivos}
+            />
 
-        <Box
-          sx={{
-            px: 2.5,
-            borderTop: '1px solid',
-            borderColor: 'divider',
-          }}
-        >
-          <Pagination
-            page={page}
-            total={totalFiltrados}
-            pageSize={pageSize}
-            onPageChange={setPage}
-          />
-        </Box>
+            <Box
+              sx={{
+                px: 1.5,
+                borderTop: '1px solid',
+                borderColor: 'divider',
+              }}
+            >
+              <Pagination
+                page={page}
+                total={totalFiltrados}
+                pageSize={pageSize}
+                onPageChange={setPage}
+              />
+            </Box>
+          </>
+        )}
       </Paper>
 
       <UsuarioFormDialog
@@ -206,9 +196,9 @@ export default function UsuariosPage() {
         initialData={formDialog?.usuario}
         onClose={cerrarFormulario}
         onSubmit={handleSubmitForm}
-        onError={(mensaje) =>
-          mostrarNotificacion('error', mensaje)
-        }
+        onError={mensaje => mensaje
+          ? mostrarNotificacion('error', 'Operación no permitida', mensaje)
+          : mostrarNotificacion(MENSAJE_VALIDACION)}
         submitting={submitting}
       />
 
@@ -218,16 +208,17 @@ export default function UsuariosPage() {
         onClose={() => setUsuarioDetalle(null)}
       />
 
-      <DeleteUserDialog
+      <CambiarEstadoUsuarioDialog
+        key={usuarioCambioEstado?.id}
         open={Boolean(usuarioCambioEstado)}
         usuario={usuarioCambioEstado}
-        esUnicoGerente={esUnicoGerente}
         onClose={cerrarCambioEstado}
-        onInhabilitar={handleCambiarEstado}
+        onCambiarEstado={handleCambiarEstado}
       />
 
       <NotificacionesContainer
         notificaciones={notificaciones}
+        onClose={cerrarNotificacion}
       />
     </Box>
   )
