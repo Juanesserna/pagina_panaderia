@@ -20,6 +20,7 @@ const PATH_TO_PAGE = {
   [ROUTES.CLIENTES]: "clientes",
   [ROUTES.EMPLEADOS]: "empleados",
   [ROUTES.ROLES]: "roles",
+  [ROUTES.NOTIFICACIONES]: "notificaciones",
 };
 
 const PAGE_TO_PATH = Object.fromEntries(

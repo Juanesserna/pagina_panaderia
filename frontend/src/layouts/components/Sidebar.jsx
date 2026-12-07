@@ -7,7 +7,7 @@ import { useTheme } from "@mui/material/styles";
 import {
   LayoutDashboard, TrendingUp, Factory, ShoppingCart, Truck,
   Package, Users, UserRound, UserCog, Shield,
-  Settings, ClipboardList, ChevronLeft, ChevronRight, ChevronDown,
+  Settings, ClipboardList, Bell, ChevronLeft, ChevronRight, ChevronDown,
 } from "lucide-react";
 import { useColorMode } from "@app/providers/ThemeProvider";
 import { getModuleIcon } from "@shared/utils/moduleIcons";
@@ -58,10 +58,14 @@ const NAV_GROUPS = [
     ]
   },
   {
-    key: "catalogo", label: "Catálogo", icon: iconoModulo("Catálogo"),
+    key: "categorias", label: "Categorias", icon: iconoModulo("Catálogo"),
     items: [
       { id: "categorias", label: "Categorías", icon: iconoModulo("Categorías") },
     ]
+  },
+  {
+    key: "notificaciones", label: "Notificaciones", icon: <Bell size={18} />,
+    items: [{ id: "notificaciones", label: "Notificaciones", icon: <Bell size={18} /> }]
   },
   {
     key: "general", label: "Dashboard", icon: <LayoutDashboard size={18} />,

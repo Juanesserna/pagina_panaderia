@@ -126,6 +126,14 @@ export const productosApi = {
     return { ...data, datos: productos };
   },
 
+  async obtenerProducto(id) {
+    const response = await fetchAuth(`${API_BASE_URL}/${id}`);
+    if (!response.ok) {
+      throw await extraerErrorBackend(response)
+    }
+    return mapearProductoLeido(await response.json());
+  },
+
   async crearProducto(datosProducto) {
     const body = soloCamposSchema(datosProducto)
     const response = await fetchAuth(API_BASE_URL, {

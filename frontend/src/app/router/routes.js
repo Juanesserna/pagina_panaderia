@@ -17,6 +17,7 @@ export const ROUTES = {
   USUARIOS: '/usuarios',
   VENTAS: '/ventas',
   PEDIDOS: '/pedidos',
+  NOTIFICACIONES: '/notificaciones',
   CATALOGO: '/catalogo',
   CHECKOUT: '/checkout',
   MIS_PEDIDOS: '/mis-pedidos',
