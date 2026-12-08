@@ -7,7 +7,7 @@ import { useTheme } from "@mui/material/styles";
 import {
   LayoutDashboard, TrendingUp, Factory, ShoppingCart, Truck,
   Package, Users, UserRound, UserCog, Shield,
-  Settings, ClipboardList, ChevronLeft, ChevronRight, ChevronDown,
+  Settings, ClipboardList, Bell, ChevronLeft, ChevronRight, ChevronDown,
 } from "lucide-react";
 import { useColorMode } from "@app/providers/ThemeProvider";
 import { getModuleIcon } from "@shared/utils/moduleIcons";
@@ -22,38 +22,9 @@ const iconoModulo = (nombre) => {
 
 const NAV_GROUPS = [
   {
-    key: "general", label: "Dashboard", icon: <LayoutDashboard size={18} />,
-    items: [{ id: "dashboard", label: "Dashboard", icon: <LayoutDashboard size={18} /> }]
-  },
-  {
-    key: "ventas", label: "Ventas", icon: <TrendingUp size={18} />,
+    key: "configuracion", label: "Configuración", icon: <Settings size={18} />,
     items: [
-      { id: "ventas", label: "Ventas", icon: <TrendingUp size={18} /> },
-      { id: "pedidos", label: "Pedidos", icon: <ClipboardList size={18} /> },
-      { id: "clientes", label: "Clientes", icon: <Users size={18} /> },
-    ]
-  },
-  {
-    key: "produccion", label: "Producción", icon: <Factory size={18} />,
-    items: [
-      { id: "produccion", label: "Producción", icon: <Factory size={18} /> },
-      { id: "productos", label: "Productos", icon: <Package size={18} /> },
-      { id: "empleados", label: "Empleados", icon: <UserCog size={18} /> },
-    ]
-  },
-  {
-    key: "compras", label: "Compras", icon: <ShoppingCart size={18} />,
-    items: [
-      { id: "compras", label: "Compras", icon: <ShoppingCart size={18} /> },
-      { id: "insumos", label: "Insumos", icon: <Package size={18} /> },
-      { id: "proveedores", label: "Proveedores", icon: <Truck size={18} /> },
-    ]
-  },
-  {
-    key: "catalogo", label: "Catálogo", icon: iconoModulo("Catálogo"),
-    items: [
-      { id: "productos", label: "Productos", icon: iconoModulo("Productos") },
-      { id: "categorias", label: "Categorías", icon: iconoModulo("Categorías") },
+      { id: "roles", label: "Roles", icon: <Shield size={18} /> },
     ]
   },
   {
@@ -63,11 +34,43 @@ const NAV_GROUPS = [
     ]
   },
   {
-    key: "configuracion", label: "Configuración", icon: <Settings size={18} />,
+    key: "compras", label: "Compras", icon: <ShoppingCart size={18} />,
     items: [
-      { id: "roles", label: "Roles", icon: <Shield size={18} /> },
+      { id: "insumos", label: "Insumos", icon: <Package size={18} /> },
+      { id: "proveedores", label: "Proveedores", icon: <Truck size={18} /> },
+      { id: "compras", label: "Compras", icon: <ShoppingCart size={18} /> },
     ]
   },
+  {
+    key: "produccion", label: "Producción", icon: <Factory size={18} />,
+    items: [
+      { id: "empleados", label: "Empleados", icon: <UserCog size={18} /> },
+      { id: "productos", label: "Productos", icon: <Package size={18} /> },
+      { id: "produccion", label: "Producción", icon: <Factory size={18} /> },
+    ]
+  },
+  {
+    key: "ventas", label: "Ventas", icon: <TrendingUp size={18} />,
+    items: [
+      { id: "clientes", label: "Clientes", icon: <Users size={18} /> },
+      { id: "pedidos", label: "Pedidos", icon: <ClipboardList size={18} /> },
+      { id: "ventas", label: "Ventas", icon: <TrendingUp size={18} /> },      
+    ]
+  },
+  {
+    key: "categorias", label: "Categorias", icon: iconoModulo("Catálogo"),
+    items: [
+      { id: "categorias", label: "Categorías", icon: iconoModulo("Categorías") },
+    ]
+  },
+  {
+    key: "notificaciones", label: "Notificaciones", icon: <Bell size={18} />,
+    items: [{ id: "notificaciones", label: "Notificaciones", icon: <Bell size={18} /> }]
+  },
+  {
+    key: "general", label: "Dashboard", icon: <LayoutDashboard size={18} />,
+    items: [{ id: "dashboard", label: "Dashboard", icon: <LayoutDashboard size={18} /> }]
+  }
 ];
 
 function findGroupKeyByPage(page) {

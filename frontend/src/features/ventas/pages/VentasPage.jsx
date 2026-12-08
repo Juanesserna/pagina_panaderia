@@ -14,6 +14,7 @@ import VentasFiltros from '../components/VentasFiltros'
 import VentasKPIs from '../components/VentasKPIs'
 import VentasTable from '../components/VentasTable'
 import VentasToolbar from '../components/VentasToolbar'
+import { useRegistroSolicitado } from '@shared/hooks/useRegistroSolicitado'
 
 // La página solo compone: hooks (estado y lógica) + componentes (UI).
 export default function VentasPage() {
@@ -25,6 +26,9 @@ export default function VentasPage() {
   const comprobante = useComprobante(ventas)
   const pagos = useAbonos({ onPagoParcial: marcarPagoParcial })
   const nuevaVenta = useNuevaVenta({ ventas, onVentaCreada: agregarVenta, mostrarNotificacion })
+
+  // Desde una notificación (compra en la página o comprobante): abre los pagos de esa venta
+  useRegistroSolicitado({ registros: ventas, abrir: pagos.abrir })
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>

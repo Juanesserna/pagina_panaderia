@@ -15,6 +15,7 @@ import ProduccionToolbar from '@features/produccion/components/ProduccionToolbar
 import ProduccionFiltros from '@features/produccion/components/ProduccionFiltros'
 import OrdenesTable from '@features/produccion/components/OrdenesTable'
 import OrdenDetalleModal from '@features/produccion/components/modals/OrdenDetalleModal'
+import { useRegistroSolicitado } from '@shared/hooks/useRegistroSolicitado'
 import OrdenFormModal from '@features/produccion/components/modals/OrdenFormModal'
 import CambiarEstadoModal from '@features/produccion/components/modals/CambiarEstadoModal'
 import EliminarOrdenModal from '@features/produccion/components/modals/EliminarOrdenModal'
@@ -39,6 +40,9 @@ export default function ProduccionPage() {
     setSelectedId(orden.id)
     setShowDetalle(true)
   }
+
+  // Desde una notificación (orden nueva o terminada): abre el detalle de esa orden
+  useRegistroSolicitado({ registros: ordenes, abrir: handleVerDetalle })
 
   const handleConfirmarOrden = () => {
     if (form.items.length === 0) return

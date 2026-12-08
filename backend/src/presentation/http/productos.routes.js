@@ -6,7 +6,7 @@ import { UNIDADES, HORARIOS } from '../../domain/productos/Producto.js'
 
 const opt = (s) => z.preprocess((v) => (v === '' ? undefined : v), s.optional())
 
-const ESTADOS_FILTRO = ['ACTIVO', 'INACTIVO', 'AGOTADO'] // AGOTADO solo existe como filtro (se calcula)
+const ESTADOS_FILTRO = ['ACTIVO', 'INACTIVO', 'AGOTADO', 'STOCK_BAJO'] // AGOTADO y STOCK_BAJO solo existen como filtro (se calculan)
 const ESTADOS_GUARDADOS = ['ACTIVO', 'INACTIVO']
 const TIPOS = ['TERMINADO', 'INTERMEDIO']
 
@@ -79,12 +79,16 @@ const cambiarEstadoBody = z.object({
   estado: z.enum(ESTADOS_GUARDADOS),
 }).strict()
 
-export function productosRouter({ crearProducto, listarProductos, actualizarProducto, cambiarEstadoProducto, eliminarProducto }) {
+export function productosRouter({ crearProducto, listarProductos, obtenerProducto, actualizarProducto, cambiarEstadoProducto, eliminarProducto }) {
   const r = Router()
   const wrap = (fn) => (req, res, next) => fn(req, res).catch(next)
 
   r.get('/', validar(listarQuery, 'query'), wrap(async (req, res) => {
     res.json(await listarProductos.execute(req.query))
+  }))
+
+  r.get('/:id', validar(idParam, 'params'), wrap(async (req, res) => {
+    res.json(await obtenerProducto.execute(req.params.id))
   }))
 
   r.post('/', requireRol('admin'), validar(crearBody), wrap(async (req, res) => {

@@ -5,6 +5,7 @@ import { IconPlus, IconFilter } from '@tabler/icons-react'
 import { Button, Pagination, SearchInput } from '@shared/ui'
 import { NotificacionesContainer, useNotificaciones } from '@shared/notifications'
 import { useInsumos } from '../hooks/useInsumos'
+import { useRegistroSolicitado } from '@shared/hooks/useRegistroSolicitado'
 import { InsumosKpis } from '../components/InsumosKpis'
 import { InsumosTable } from '../components/InsumosTable'
 import { FiltrosInsumosPanel } from '../components/FiltrosInsumosPanel'
@@ -48,6 +49,15 @@ export function InsumosPage() {
   } = useInsumos({ mostrarNotificacion })
 
   const [showFiltros, setShowFiltros] = useState(false)
+
+  // Desde una notificación (stock bajo, lote vencido…): abre el detalle de ese insumo
+  useRegistroSolicitado({
+    registros: filtered,
+    abrir: (insumo) => {
+      setSeleccionado(insumo)
+      setVista('detalle')
+    },
+  })
   const hayFiltros = filtrosActivosCount > 0
 
   return (

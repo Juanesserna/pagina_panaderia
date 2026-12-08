@@ -1,5 +1,5 @@
 const API_BASE_URL = 'http://localhost:3000/api/productos';
-import { estadoDesdeApi, estadoHaciaApi } from './estadoProducto'
+import { ESTADOS_CALCULADOS, estadoDesdeApi, estadoHaciaApi } from './estadoProducto'
 
 const token = () => localStorage.getItem('token') || sessionStorage.getItem('token')
 
@@ -60,10 +60,10 @@ const soloCamposSchema = (d) => {
   if (d.stockMinimo !== undefined) body.stockMinimo = Number(d.stockMinimo) || 0
   if (d.cantMinimaProduccion !== undefined) body.cantMinimaProduccion = Number(d.cantMinimaProduccion) || 1
   if (d.cantMaximaProduccion !== undefined) body.cantMaximaProduccion = Number(d.cantMaximaProduccion) || 1
-  // El toggle del formulario es "activo" (boolean); "Agotado" no se guarda, se calcula en el backend
+  // El toggle del formulario es "activo" (boolean); "Agotado" y "Stock bajo" no se guardan, se calculan en el backend
   if (d.activo !== undefined) {
     body.estado = d.activo ? 'ACTIVO' : 'INACTIVO'
-  } else if (d.estado !== undefined && d.estado !== 'Agotado') {
+  } else if (d.estado !== undefined && !ESTADOS_CALCULADOS.includes(d.estado)) {
     body.estado = estadoHaciaApi(d.estado)
   }
   if (d.receta !== undefined) body.receta = d.receta
@@ -81,7 +81,6 @@ const mapearProductoLeido = (p) => ({
   ...p,
   precioVenta: p.precio,
   imagenUrl: p.imagen,
-  codigo: p.codigo ?? `PR-${p.id}`,
   estado: estadoDesdeApi(p.estado),
 })
 
@@ -124,6 +123,14 @@ export const productosApi = {
     const lista = data.items || data.datos || (Array.isArray(data) ? data : []);
     const productos = lista.map(mapearProductoLeido);
     return { ...data, datos: productos };
+  },
+
+  async obtenerProducto(id) {
+    const response = await fetchAuth(`${API_BASE_URL}/${id}`);
+    if (!response.ok) {
+      throw await extraerErrorBackend(response)
+    }
+    return mapearProductoLeido(await response.json());
   },
 
   async crearProducto(datosProducto) {

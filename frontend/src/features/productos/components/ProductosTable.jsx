@@ -94,7 +94,7 @@ export default function ProductosTable({ productos, onEdit, onVer, onEliminar, o
         <TableHead>
           <TableRow>
             <TableCell sx={HEADER_SX} style={{ width: 90 }}>
-              <SortableHeader nombre="CÓDIGO" columna="codigo" sortConfig={sortConfig} onSort={handleSort} />
+              <SortableHeader nombre="ID" columna="id" sortConfig={sortConfig} onSort={handleSort} />
             </TableCell>
             <TableCell sx={HEADER_SX} style={{ width: 240 }}>
               <SortableHeader nombre="PRODUCTO" columna="nombre" sortConfig={sortConfig} onSort={handleSort} />

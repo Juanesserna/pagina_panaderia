@@ -9,7 +9,7 @@ import { ESTADOS_EDITABLES, varianteEstadoProducto } from './comunes/opcionesPro
 const OPCIONES_ESTADO = ESTADOS_EDITABLES.map((estado) => ({ value: estado, label: estado }))
 
 // Modal para cambiar el estado de un producto desde el listado.
-// Solo se asigna Activo o Inactivo; "Agotado" se calcula por stock y no se elige.
+// Solo se asigna Activo o Inactivo; "Agotado" y "Stock bajo" se calculan por stock y no se eligen.
 // Se monta solo cuando hay un producto seleccionado; la key reinicia el valor por producto.
 export default function CambiarEstadoModal({ producto, onClose, onConfirmar }) {
   const theme = useTheme()
@@ -22,7 +22,7 @@ export default function CambiarEstadoModal({ producto, onClose, onConfirmar }) {
   const inactivando = estado === 'Inactivo' && estadoGuardado === 'Activo'
 
   return (
-    <Modal open onClose={onClose} title={`Cambiar estado ${producto.codigo}`} size="sm">
+    <Modal open onClose={onClose} title={`Cambiar estado · ${producto.nombre}`} size="sm">
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
           <Typography variant="body1" sx={{ color: 'text.secondary' }}>

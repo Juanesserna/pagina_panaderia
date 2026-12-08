@@ -3,7 +3,6 @@
 export const productos = [
   {
     id: 1,
-    codigo: 'P-0001',
     nombre: 'Baguette Francés',
     categoria: 'Pan Artesanal',
     precioVenta: 4500,
@@ -19,7 +18,6 @@ export const productos = [
   },
   {
     id: 2,
-    codigo: 'P-0002',
     nombre: 'Croissant de Mantequilla',
     categoria: 'Pastelería',
     precioVenta: 8900,
@@ -35,7 +33,6 @@ export const productos = [
   },
   {
     id: 3,
-    codigo: 'P-0003',
     nombre: 'Pan de Campo',
     categoria: 'Pan Artesanal',
     precioVenta: 6200,
@@ -51,7 +48,6 @@ export const productos = [
   },
   {
     id: 4,
-    codigo: 'P-0004',
     nombre: 'Torta de Chocolate',
     categoria: 'Tortas',
     precioVenta: 28500,
@@ -67,7 +63,6 @@ export const productos = [
   },
   {
     id: 5,
-    codigo: 'P-0005',
     nombre: 'Pan de Muerto',
     categoria: 'Pan Artesanal',
     precioVenta: 9500,
@@ -83,7 +78,6 @@ export const productos = [
   },
   {
     id: 6,
-    codigo: 'P-0006',
     nombre: 'Café de Origen',
     categoria: 'Bebidas',
     precioVenta: 7500,

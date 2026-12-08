@@ -24,8 +24,10 @@ export function formatoFecha(iso) {
 
 export function diasParaVencer(fechaVencimiento) {
   if (!fechaVencimiento) return null
+  // "yyyy-mm-dd" se lee como fecha local (new Date("yyyy-mm-dd") la toma en UTC y corre un día)
+  const [y, m, d] = fechaVencimiento.split('-').map(Number)
   const hoyMs = new Date().setHours(0, 0, 0, 0)
-  const venceMs = new Date(fechaVencimiento).setHours(0, 0, 0, 0)
+  const venceMs = new Date(y, m - 1, d).getTime()
   return Math.round((venceMs - hoyMs) / (1000 * 60 * 60 * 24))
 }
 

@@ -1,5 +1,5 @@
 import { Box, Typography } from '@mui/material'
-import { IconClipboardList, IconCheck, IconTruck } from '@tabler/icons-react'
+import { IconClipboardList, IconCheck, IconBuildingStore } from '@tabler/icons-react'
 import { fonts } from '@app/theme/colors'
 
 const steps = [
@@ -7,19 +7,19 @@ const steps = [
     num: '01',
     icon: <IconClipboardList size={22} stroke={1.5} />,
     title: 'Elige',
-    desc: 'Navega nuestra carta y selecciona tus productos favoritos con total facilidad.',
+    desc: 'Navega nuestro catálogo y selecciona tus productos favoritos con total facilidad.',
   },
   {
     num: '02',
     icon: <IconCheck size={22} stroke={1.5} />,
     title: 'Confirma',
-    desc: 'Revisa tu pedido, escoge la fecha de entrega y completa tu información.',
+    desc: 'Revisa tu pedido y completa tu información.',
   },
   {
     num: '03',
-    icon: <IconTruck size={22} stroke={1.5} />,
-    title: 'Recibe',
-    desc: 'Llevamos tu pedido recién horneado directamente a la puerta de tu casa.',
+    icon: <IconBuildingStore size={22} stroke={1.5} />,
+    title: 'Recoge',
+    desc: 'Pasa por nuestra panadería y recoge tu pedido recién horneado.',
   },
 ]
 
@@ -36,7 +36,7 @@ export function Proceso({ isDark }) {
             <Box sx={{ width: 28, height: '1px', bgcolor: '#C08552' }} />
           </Box>
           <Typography component="h2" sx={{ fontFamily: fonts.serif, fontSize: { xs: 34, md: 48 }, fontWeight: 300, lineHeight: 1.15, color: isDark ? '#F3E9DC' : '#2E1810' }}>
-            Proceso de pedido
+            Proceso de compra
           </Typography>
         </Box>
 

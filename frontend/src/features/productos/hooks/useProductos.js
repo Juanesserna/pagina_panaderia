@@ -4,7 +4,6 @@ import { productosApi } from '../api/productosApi';
 function mapearProductoFrontend(p) {
   return {
     id: p.id,
-    codigo: p.codigo ?? `PR-${p.id}`,
     nombre: p.nombre,
     categoria: p.categoria,
     tipo: p.tipo ?? 'TERMINADO',
@@ -14,7 +13,7 @@ function mapearProductoFrontend(p) {
     stockMinimo: p.stockMinimo == null ? undefined : Number(p.stockMinimo),
     cantMinimaProduccion: p.cantMinimaProduccion == null ? undefined : Number(p.cantMinimaProduccion),
     cantMaximaProduccion: p.cantMaximaProduccion == null ? undefined : Number(p.cantMaximaProduccion),
-    // estado calculado por el backend: 'Activo' | 'Inactivo' | 'Agotado'
+    // estado calculado por el backend: 'Activo' | 'Stock bajo' | 'Agotado' | 'Inactivo'
     estado: p.estado || 'Activo',
     // activo = estado guardado (el toggle del formulario); distinto de "Agotado", que se calcula por stock
     activo: p.activo ?? p.estado !== 'Inactivo',
@@ -29,7 +28,7 @@ function mapearProductoFrontend(p) {
   }
 }
 
-// Filtros que viajan al servidor. estado: '' | 'Activo' | 'Inactivo' | 'Agotado'; esVendible: '' | 'true' | 'false'
+// Filtros que viajan al servidor. estado: '' | 'Activo' | 'Stock bajo' | 'Agotado' | 'Inactivo'; esVendible: '' | 'true' | 'false'
 const FILTROS_INICIALES = {
   buscar: '',
   categoria: '',
@@ -89,11 +88,13 @@ export function useProductos() {
   // Conteos para las tarjetas del encabezado (no dependen de los filtros ni de la página)
   const cargarConteos = useCallback(async () => {
     try {
-      const [activos, agotados] = await Promise.all([
+      // Activos = activos con stock (los de stock bajo también están activos)
+      const [activos, stockBajo, agotados] = await Promise.all([
         productosApi.obtenerProductos({ estado: 'Activo', limite: 1 }),
+        productosApi.obtenerProductos({ estado: 'Stock bajo', limite: 1 }),
         productosApi.obtenerProductos({ estado: 'Agotado', limite: 1 }),
       ]);
-      setConteos({ activos: activos.total ?? 0, agotados: agotados.total ?? 0 });
+      setConteos({ activos: (activos.total ?? 0) + (stockBajo.total ?? 0), agotados: agotados.total ?? 0 });
     } catch {
       // los conteos son informativos: si fallan, no se interrumpe la pantalla
     }

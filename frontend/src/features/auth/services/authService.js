@@ -1,3 +1,5 @@
+import { clienteSesionMock } from '../mocks/sesionMockData'
+
 const SESSION_KEY = 'alhorno-session'
 
 export function iniciarSesionSimulada() {
@@ -22,4 +24,10 @@ export function suscribirAuth(callback) {
     window.removeEventListener('alhorno-auth-change', callback)
     window.removeEventListener('storage', callback)
   }
+}
+
+// Cliente con sesión iniciada en la página pública (null si no hay sesión).
+// TEMPORAL: devuelve un cliente de ejemplo; con el login real saldrá del token.
+export function obtenerClienteActual() {
+  return estaAutenticado() ? { ...clienteSesionMock } : null
 }

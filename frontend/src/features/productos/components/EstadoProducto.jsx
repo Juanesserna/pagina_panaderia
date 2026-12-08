@@ -1,4 +1,4 @@
-import { IconButton, Stack } from '@mui/material'
+import { Box, IconButton, Stack } from '@mui/material'
 import { IconToggleRight } from '@tabler/icons-react'
 import { StatusBadge } from '@shared/ui'
 import { varianteEstadoProducto } from './comunes/opcionesProducto'
@@ -7,10 +7,13 @@ import { varianteEstadoProducto } from './comunes/opcionesProducto'
 // Mismo botón que usa el listado de órdenes de producción.
 export default function EstadoProducto({ producto, onCambiarEstado }) {
   return (
-    <Stack direction="row" alignItems="center" spacing={0.75}>
-      <StatusBadge variant={varianteEstadoProducto(producto.estado)} dot size="md">
-        {producto.estado}
-      </StatusBadge>
+    <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
+      {/* nowrap: "Stock bajo" no se parte en dos líneas */}
+      <Box sx={{ whiteSpace: 'nowrap' }}>
+        <StatusBadge variant={varianteEstadoProducto(producto.estado)} dot size="md">
+          {producto.estado}
+        </StatusBadge>
+      </Box>
       <IconButton
         size="small"
         title="Cambiar estado"
