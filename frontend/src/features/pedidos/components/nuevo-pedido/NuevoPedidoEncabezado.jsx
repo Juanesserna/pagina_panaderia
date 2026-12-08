@@ -1,26 +1,15 @@
-import { Autocomplete, Box, Checkbox, FormControlLabel, InputAdornment, TextField, Typography } from '@mui/material'
-import { IconSearch } from '@tabler/icons-react'
+import { Box, Checkbox, FormControlLabel, Typography } from '@mui/material'
 import { Input, Select } from '@shared/ui'
+import BuscadorCliente from '@features/ventas/components/nueva-venta/BuscadorCliente'
 import { metodoOptions } from '../../constants/pedidos.constants'
 import FilterLabel from '../FilterLabel'
 
-const autocompleteSx = {
-  '& .MuiOutlinedInput-root': {
-    bgcolor: 'background.alt',
-    '& fieldset': { borderColor: 'divider' },
-    '&:hover fieldset': { borderColor: 'primary.main' },
-    '&.Mui-focused fieldset': { borderColor: 'primary.main' },
-  },
-}
-
+// Parte superior: ID, fecha, cliente (obligatorio, búsqueda en el backend), método de pago y entrega.
+// `buscador` es lo que devuelve useBuscadorCliente().
 export default function NuevoPedidoEncabezado({
-  id,
   fecha,
   hora,
-  clientes,
-  cliente,
-  onClienteChange,
-  onClienteInputChange,
+  buscador,
   metodo,
   onMetodoChange,
   pagoDividido,
@@ -35,14 +24,14 @@ export default function NuevoPedidoEncabezado({
     <Box
       sx={{
         display: 'grid',
-        gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', md: '0.8fr 1.2fr 1.5fr 1fr' },
+        gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', md: '0.8fr 1.2fr 1.8fr 1fr' },
         gap: 2,
         alignItems: 'start',
       }}
     >
       <Box sx={{ minWidth: 0 }}>
         <FilterLabel>ID de pedido</FilterLabel>
-        <Input value={id} onChange={() => {}} disabled />
+        <Input value="Automático" onChange={() => {}} disabled />
       </Box>
 
       <Box sx={{ minWidth: 0 }}>
@@ -52,29 +41,7 @@ export default function NuevoPedidoEncabezado({
 
       <Box sx={{ minWidth: 0 }}>
         <FilterLabel>NIT / Cédula</FilterLabel>
-        <Autocomplete
-          size="small"
-          options={clientes}
-          getOptionLabel={(c) => `${c.nit} — ${c.nombre}`}
-          value={cliente}
-          onChange={(_, value) => onClienteChange(value)}
-          onInputChange={(_, value) => onClienteInputChange(value)}
-          renderInput={(params) => (
-            <TextField
-              {...params}
-              placeholder="Buscar cliente…"
-              sx={autocompleteSx}
-              slotProps={{ input: {
-                ...(params.InputProps || {}),
-                startAdornment: (
-                  <InputAdornment position="start" sx={{ pl: 1, color: 'text.secondary' }}>
-                    <IconSearch size={18} />
-                  </InputAdornment>
-                ),
-              } }}
-            />
-          )}
-        />
+        <BuscadorCliente buscador={buscador} placeholder="Buscar cliente por cédula o nombre…" />
       </Box>
 
       <Box sx={{ minWidth: 0 }}>

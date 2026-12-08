@@ -1,7 +1,6 @@
 // Composition root: único lugar donde se conectan implementaciones concretas con casos de uso.
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { InMemoryCatalogoClientes, InMemoryCatalogoProductos } from '../infrastructure/catalogos/InMemoryCatalogos.js'
 import { InMemoryUsuarioRepository } from '../infrastructure/auth/InMemoryUsuarioRepository.js'
 import { JwtTokenService } from '../infrastructure/auth/JwtTokenService.js'
 
@@ -18,12 +17,7 @@ import { ActualizarProducto } from '../application/productos/ActualizarProducto.
 import { CambiarEstadoProducto } from '../application/productos/CambiarEstadoProducto.js'
 import { EliminarProducto } from '../application/productos/EliminarProducto.js'
 
-import { InMemoryPedidoRepository } from '../infrastructure/pedidos/InMemoryPedidoRepository.js'
-import { ListarPedidos } from '../application/pedidos/ListarPedidos.js'
-import { ObtenerPedido } from '../application/pedidos/ObtenerPedido.js'
-import { CrearPedido } from '../application/pedidos/CrearPedido.js'
-import { CambiarEstadoPedido } from '../application/pedidos/CambiarEstadoPedido.js'
-import { RegistrarAbonoPedido } from '../application/pedidos/RegistrarAbonoPedido.js'
+import { crearCasosPedidos } from '../application/pedidos/casosPedidos.js'
 
 import { Login } from '../application/auth/Login.js'
 import { config } from './config.js'
@@ -100,10 +94,6 @@ export async function buildContainer(overrides = {}) {
   const login = overrides.login ?? new Login({ usuarioRepository, tokenService })
   const auth = overrides.auth ?? { login }
 
-  // TEMPORAL (hasta 4.7b): catálogos de ejemplo que todavía usa Pedidos
-  const catalogoClientes = overrides.catalogoClientes ?? new InMemoryCatalogoClientes()
-  const catalogoProductos = overrides.catalogoProductos ?? new InMemoryCatalogoProductos()
-
   // Productos y fichas técnicas (fase 4.5)
   const productoRepository = overrides.productoRepository ??
     (db ? new ProductoRepositoryPostgres({ db }) : new ProductoRepositoryInMemory({ categoriaRepository }))
@@ -123,25 +113,21 @@ export async function buildContainer(overrides = {}) {
   const produccion = overrides.produccion ??
     crearCasosProduccion({ ordenRepository, productoRepository, usuarioRepository, catalogoRepository, reloj: overrides.reloj })
 
-  // Clientes y ventas (fase 4.7). En memoria, el stock vive en el repositorio de productos.
+  // Clientes, ventas y pedidos (fase 4.7). En memoria, el stock vive en el repositorio de productos.
+  // Un pedido es una venta con canal "encargo": comparten repositorio.
   const clienteRepository = overrides.clienteRepository ??
     (db ? new ClienteRepositoryPostgres({ db }) : new ClienteRepositoryInMemory())
   const clientes = overrides.clientes ?? crearCasosClientes({ clienteRepository })
   const almacenArchivos = overrides.almacenArchivos ?? almacenPorDefecto()
   const ventaRepository = overrides.ventaRepository ??
-    (db ? new VentaRepositoryPostgres({ db }) : new VentaRepositoryInMemory({ productoRepository, clienteRepository }))
+    (db ? new VentaRepositoryPostgres({ db }) : new VentaRepositoryInMemory({ productoRepository, clienteRepository, ordenRepository }))
   const ventas = overrides.ventas ?? crearCasosVentas({
     ventaRepository, productoRepository, clienteRepository, usuarioRepository, almacenArchivos, reloj: overrides.reloj,
   })
 
-  const pedidoRepository = overrides.pedidoRepository ?? new InMemoryPedidoRepository()
-  const pedidos = overrides.pedidos ?? {
-    listarPedidos: new ListarPedidos({ pedidoRepository }),
-    obtenerPedido: new ObtenerPedido({ pedidoRepository }),
-    crearPedido: new CrearPedido({ pedidoRepository, catalogoProductos, catalogoClientes }),
-    cambiarEstadoPedido: new CambiarEstadoPedido({ pedidoRepository }),
-    registrarAbonoPedido: new RegistrarAbonoPedido({ pedidoRepository }),
-  }
+  const pedidos = overrides.pedidos ?? crearCasosPedidos({
+    ventaRepository, productoRepository, clienteRepository, usuarioRepository, almacenArchivos, produccion, reloj: overrides.reloj,
+  })
 
   return {
     db,
@@ -161,8 +147,6 @@ export async function buildContainer(overrides = {}) {
     almacenArchivos,
     ventas,
     pedidos,
-    catalogoClientes,
-    catalogoProductos,
     productoRepository,
     ordenRepository,
     produccion,

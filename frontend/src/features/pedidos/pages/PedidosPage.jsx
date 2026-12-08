@@ -1,6 +1,6 @@
-import { Box, Divider } from '@mui/material'
+import { Box, Divider, Typography } from '@mui/material'
 import { NotificacionesContainer, useNotificaciones } from '@shared/notifications'
-import { usePedidos } from '../hooks/usePedidos'
+import { USUARIO, usePedidos } from '../hooks/usePedidos'
 import { usePedidosFiltros } from '../hooks/usePedidosFiltros'
 import { useCambiarEstadoPedido } from '../hooks/useCambiarEstadoPedido'
 import { useAbonosPedido } from '../hooks/useAbonosPedido'
@@ -8,7 +8,6 @@ import { useDetallePedido } from '../hooks/useDetallePedido'
 import { useNuevoPedido } from '../hooks/useNuevoPedido'
 import { useGenerarOrden } from '../hooks/useGenerarOrden'
 import { useOrdenesDePedidos } from '../hooks/useOrdenesDePedidos'
-import { pedidosService } from '../services/pedidosService'
 
 import PedidosKPIs from '../components/PedidosKPIs'
 import PedidosToolbar from '../components/PedidosToolbar'
@@ -22,19 +21,15 @@ import GenerarOrdenModal from '../components/orden/GenerarOrdenModal'
 
 export default function PedidosPage() {
   const { notificaciones, mostrarNotificacion } = useNotificaciones()
-  const { pedidos, cambiarEstado, registrarAbono, agregarPedido } = usePedidos({ mostrarNotificacion })
+  const { pedidos, cargando, errorCarga, cambiarEstado } = usePedidos({ mostrarNotificacion })
 
   const listado = usePedidosFiltros(pedidos)
   const estadoModal = useCambiarEstadoPedido(cambiarEstado)
   const comprobante = useDetallePedido()
   const ordenDePedido = useOrdenesDePedidos()
-  const generarOrden = useGenerarOrden({ ordenDePedido, cambiarEstado, mostrarNotificacion })
-  const pagos = useAbonosPedido({ onRegistrarAbono: registrarAbono })
-  const nuevoPedido = useNuevoPedido({
-    pedidos,
-    onPedidoCreado: agregarPedido,
-    mostrarNotificacion,
-  })
+  const generarOrden = useGenerarOrden({ ordenDePedido, mostrarNotificacion })
+  const pagos = useAbonosPedido({ mostrarNotificacion })
+  const nuevoPedido = useNuevoPedido({ mostrarNotificacion })
 
   const pedidoComprobanteActualizado = comprobante.pedido
     ? pedidos.find((p) => p.id === comprobante.pedido.id) || comprobante.pedido
@@ -74,6 +69,11 @@ export default function PedidosPage() {
           hayFiltrosActivos={listado.filtrosActivos}
         />
 
+        {(cargando || errorCarga) && (
+          <Typography variant="body2" sx={{ px: 2, py: 1.5, color: errorCarga ? 'error.main' : 'text.secondary' }}>
+            {errorCarga ?? 'Cargando pedidos…'}
+          </Typography>
+        )}
         <PedidosTable
           pedidos={listado.paginadas}
           total={listado.total}
@@ -93,7 +93,7 @@ export default function PedidosPage() {
       <CambiarEstadoPedidoModal
         abierto={estadoModal.abierto}
         pedido={estadoModal.pedido}
-        usuario={pedidosService.obtenerUsuarioActual()}
+        usuario={USUARIO}
         ordenActiva={estadoModal.pedido ? ordenDePedido(estadoModal.pedido.id) : undefined}
         estadoSeleccionado={estadoModal.estadoSeleccionado}
         onSeleccionar={estadoModal.setEstadoSeleccionado}

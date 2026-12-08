@@ -16,23 +16,7 @@ export const initialVentas = [
   { id: 2840, usuario: "Mateo Silva", origen: "pagina", canal: "pagina", pagoUnico: true, nit: "1099410741", productos: 1, total: 890.0, estado: "pendiente", fecha: "19/06/2026", hora: "13:20", metodo: "transferencia" },
 ];
 
-// TODO: este usuario debe venir de features/auth, no del mock de ventas.
-export const usuarioAutenticado = {
-  nombre: "Andrea Gómez",
-  nit: "1020304050",
-  rol: "admin",
-};
-
-export const catalogoClientes = [
-  { nit: "1085822412", nombre: "María López" },
-  { nit: "1014942603", nombre: "Carlos Ruiz" },
-  { nit: "1003356886", nombre: "Ana García" },
-  { nit: "1099529223", nombre: "José Martínez" },
-  { nit: "1036913810", nombre: "Laura Sánchez" },
-  { nit: "NN", nombre: "Cliente no identificado (NN)" },
-];
-
-export const catalogoPanaderia = [
+const catalogoPanaderia = [
   { nombre: "Pan francés", precio: 8.5 },
   { nombre: "Croissant", precio: 12.0 },
   { nombre: "Pan integral", precio: 15.0 },

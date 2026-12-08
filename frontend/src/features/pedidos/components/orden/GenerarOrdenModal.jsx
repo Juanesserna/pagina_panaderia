@@ -1,5 +1,6 @@
 import { Alert, Box, Stack, Typography } from '@mui/material'
 import { Button, Modal } from '@shared/ui'
+import { formatearMoneda } from '@shared/utils/moneda'
 import { formatDuracion, formatFecha } from '@features/produccion/utils/produccionHelpers'
 import { obtenerNombreCliente } from '../../utils/pedidosHelpers'
 import FilterLabel from '../FilterLabel'
@@ -55,7 +56,7 @@ function Planificacion({ plan, entrega, tiempos }) {
 
 // `generar` es el objeto que devuelve useGenerarOrden.
 export default function GenerarOrdenModal({ generar }) {
-  const { pedido, orden, motivos, entrega, plan, tiempos, resumen, procesando, error, cerrar, confirmar } = generar
+  const { pedido, orden, motivos, entrega, plan, omitidos, tiempos, resumen, procesando, error, cerrar, confirmar } = generar
   if (!pedido) return null
 
   const bloqueado = Boolean(orden) || motivos.length > 0
@@ -68,18 +69,23 @@ export default function GenerarOrdenModal({ generar }) {
           Pedido <b>{pedido.id}</b> · {obtenerNombreCliente(pedido)}
         </Typography>
         <Typography variant="body2">
-          Pagado: ${resumen.totalPagado.toFixed(2)} ({resumen.porcentajePagado}%) · Saldo pendiente: $
-          {resumen.diferenciaPorPagar.toFixed(2)}
+          Pagado: {formatearMoneda(resumen.totalPagado)} ({resumen.porcentajePagado}%) · Saldo pendiente:{' '}
+          {formatearMoneda(resumen.diferenciaPorPagar)}
         </Typography>
 
         {orden ? (
           <Alert severity="info">
             Este pedido ya tiene la orden {orden.id}, en estado "{orden.estado}", prevista para {orden.fechaPrevista}. Se
-            gestiona desde Producción.
+            gestiona desde Producción; si se cancela allí, puedes generar otra.
           </Alert>
         ) : (
           <>
             {plan && <Planificacion plan={plan} entrega={entrega} tiempos={tiempos} />}
+            {omitidos.length > 0 && (
+              <Alert severity="info">
+                No entran en la orden porque no se fabrican: {omitidos.map((i) => `${i.cantidad} × ${i.nombre}`).join(', ')}.
+              </Alert>
+            )}
             {motivos.map((motivo) => (
               <Alert key={motivo} severity="error">
                 {motivo}

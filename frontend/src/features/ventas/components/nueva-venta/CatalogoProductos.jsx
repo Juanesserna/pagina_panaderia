@@ -5,8 +5,9 @@ import { productoSinStock } from '../../utils/ventasHelpers'
 import FilterLabel from '../FilterLabel'
 import { formatearMoneda } from '@shared/utils/moneda'
 
-// Catálogo (grilla de productos) + buscador debajo.
-export default function CatalogoProductos({ productos, cargando, busqueda, onBusquedaChange, onAgregar, onAgregarPrimero }) {
+// Catálogo (grilla de productos) + buscador debajo. Lo usan Nueva venta y Nuevo pedido.
+// limitarAlStock: en la venta los agotados se ven apagados; en el pedido (se fabrica por encargo) el stock es solo informativo.
+export default function CatalogoProductos({ productos, cargando, limitarAlStock = true, busqueda, onBusquedaChange, onAgregar, onAgregarPrimero }) {
   const puedeAgregarPrimero = Boolean(busqueda.trim()) && productos.length > 0
 
   return (
@@ -28,6 +29,7 @@ export default function CatalogoProductos({ productos, cargando, busqueda, onBus
       >
         {productos.map((p) => {
           const sinStock = productoSinStock(p)
+          const apagado = limitarAlStock && sinStock
           return (
             <Box
               key={p.id}
@@ -43,8 +45,8 @@ export default function CatalogoProductos({ productos, cargando, busqueda, onBus
                 font: 'inherit',
                 color: 'text.primary',
                 textAlign: 'left',
-                cursor: sinStock ? 'not-allowed' : 'pointer',
-                opacity: sinStock ? 0.5 : 1,
+                cursor: apagado ? 'not-allowed' : 'pointer',
+                opacity: apagado ? 0.5 : 1,
                 borderRadius: 1.5,
                 border: '1px solid',
                 borderColor: 'divider',
@@ -63,8 +65,8 @@ export default function CatalogoProductos({ productos, cargando, busqueda, onBus
               )}
               <Typography variant="body1">{p.nombre}</Typography>
               <Typography variant="subtitle2">{formatearMoneda(p.precio)}</Typography>
-              <Typography variant="caption" sx={{ color: sinStock ? 'error.main' : 'text.secondary' }}>
-                {sinStock ? 'Agotado' : `Stock: ${p.stock}`}
+              <Typography variant="caption" sx={{ color: apagado ? 'error.main' : 'text.secondary' }}>
+                {apagado ? 'Agotado' : `Stock: ${p.stock}`}
               </Typography>
             </Box>
           )

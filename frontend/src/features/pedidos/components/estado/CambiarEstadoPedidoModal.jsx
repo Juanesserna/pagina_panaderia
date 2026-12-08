@@ -84,6 +84,18 @@ export default function CambiarEstadoPedidoModal({
               </Stack>
             </Box>
 
+            {estadoSeleccionado === 'anulado' && pedido.estado === 'completado' && (
+              <Alert severity="info" sx={{ borderRadius: 1.5 }}>
+                El pedido ya se entregó: al anularlo, sus productos vuelven al stock.
+              </Alert>
+            )}
+
+            {estadoSeleccionado === 'completado' && (
+              <Alert severity="info" sx={{ borderRadius: 1.5 }}>
+                Al completarlo se descuentan del stock los productos del pedido. Si falta stock, no se podrá completar.
+              </Alert>
+            )}
+
             {estadoSeleccionado === 'anulado' && (
               <Typography variant="caption" sx={{ color: 'error.main', fontStyle: 'italic' }}>
                 Atención: Al transicionar al estado "Anulado", el pedido quedará bloqueado y no podrá volver a modificarse.
@@ -92,8 +104,8 @@ export default function CambiarEstadoPedidoModal({
 
             {estadoSeleccionado === 'anulado' && ordenActiva && (
               <Alert severity="warning" sx={{ borderRadius: 1.5 }}>
-                El pedido tiene la orden de producción {ordenActiva.id} ({ordenActiva.estado}). Anularlo no la cancela: hazlo
-                desde Producción.
+                El pedido tiene la orden de producción {ordenActiva.id} ({ordenActiva.estado}). Al anularlo, la orden se
+                cancela y los insumos que aún no se usaron vuelven al inventario.
               </Alert>
             )}
 
@@ -112,7 +124,7 @@ export default function CambiarEstadoPedidoModal({
 
             {error && (
               <Alert severity="error" sx={{ borderRadius: 1.5 }}>
-                No se pudo cambiar el estado: {error}. El pedido conserva el estado "{pedido.estado}".
+                No se pudo cambiar el estado: {error.replace(/\.$/, '')}. El pedido conserva el estado "{pedido.estado}".
               </Alert>
             )}
 

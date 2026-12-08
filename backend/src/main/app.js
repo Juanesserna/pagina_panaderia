@@ -26,7 +26,7 @@ export async function createApp(container) {
 
   // Solo la ruta de comprobantes admite cuerpos grandes (imágenes base64); el resto, 100kb
   app.use('/api/ventas/:id/comprobantes', express.json({ limit: '3mb' }))
-  app.use('/api/pedidos/:id/pagos', express.json({ limit: '3mb' }))
+  app.use('/api/pedidos/:id/comprobantes', express.json({ limit: '3mb' }))
   app.use(express.json({ limit: '100kb' }))
 
   app.get('/health', (_q, res) => res.json({ status: 'ok' })) // sin detalles internos
@@ -45,8 +45,6 @@ export async function createApp(container) {
   app.use('/api', rateLimit({ windowMs: 60_000, limit: 300, standardHeaders: true, legacyHeaders: false }))
   app.use('/api', requireAuth(c.tokenService)) // todo lo de abajo exige JWT
 
-  app.get('/api/catalogos/clientes', async (_q, res) => res.json(await c.catalogoClientes.listar()))
-  app.get('/api/catalogos/productos', async (_q, res) => res.json(await c.catalogoProductos.listar()))
   app.get('/api/catalogos/unidades', async (_q, res, next) => c.catalogoRepository.unidades().then((d) => res.json(d), next))
   app.get('/api/catalogos/franjas', async (_q, res, next) => c.catalogoRepository.franjas().then((d) => res.json(d), next))
   app.use('/api/categorias', categoriasRouter(c.categorias))

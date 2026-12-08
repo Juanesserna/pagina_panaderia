@@ -1,6 +1,7 @@
 import { forwardRef } from 'react'
 import { Box, Typography } from '@mui/material'
 import { StatusBadge } from '@shared/ui'
+import { formatearMoneda } from '@shared/utils/moneda'
 import { estadoVariant } from '../../constants/pedidos.constants'
 import { cap, obtenerNombreCliente, textoEntrega } from '../../utils/pedidosHelpers'
 
@@ -98,7 +99,7 @@ const ComprobanteTicketPedido = forwardRef(function ComprobanteTicketPedido({ pe
           <Box key={idx} sx={{ display: 'flex', gap: 1 }}>
             <span>{p.cantidad}x</span>
             <span style={{ flex: 1 }}>{p.nombre}</span>
-            <span>${((p.precio || 0) * (p.cantidad || 1)).toFixed(2)}</span>
+            <span>{formatearMoneda((p.precio || 0) * (p.cantidad || 1))}</span>
           </Box>
         ))}
       </Box>
@@ -113,7 +114,7 @@ const ComprobanteTicketPedido = forwardRef(function ComprobanteTicketPedido({ pe
             <b>TOTAL</b>
           </Typography>
           <Typography variant="h6" component="div">
-            ${Number(pedido.total || 0).toFixed(2)}
+            {formatearMoneda(Number(pedido.total || 0))}
           </Typography>
         </Box>
       </Box>
