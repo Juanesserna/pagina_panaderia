@@ -15,6 +15,10 @@
 --   · Nuevo: producción automática ⇔ al menos una franja, y unidades de la
 --     receta compatibles con la del insumo o intermedio.
 --   · El borrado ya elimina la receta por ON DELETE CASCADE.
+--   · Unidades (validado 2026-12-08): el stock de insumos y productos se
+--     maneja en kg (sólidos), L (líquidos) o und; la ficha técnica es por
+--     unidad de producto, así que sus líneas van en g, ml o und. La orden de
+--     producción multiplica y muestra kg o L cuando la cantidad lo amerita.
 -- =====================================================================
 BEGIN;
 
@@ -26,6 +30,27 @@ CREATE OR REPLACE FUNCTION fn_familia_unidad(p_id_unidad integer) RETURNS text A
     FROM tb_unidad_medida WHERE id_unidad_medida = p_id_unidad;
 $$ LANGUAGE sql STABLE;
 
+CREATE OR REPLACE FUNCTION fn_abreviatura_unidad(p_id_unidad integer) RETURNS text AS $$
+    SELECT abreviatura FROM tb_unidad_medida WHERE id_unidad_medida = p_id_unidad;
+$$ LANGUAGE sql STABLE;
+
+-- ---------------------------------------------------------------------
+-- 0) Stock de insumos en kg, L o und
+-- ---------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION fn_insumo_unidad_validar() RETURNS trigger AS $$
+BEGIN
+    IF fn_abreviatura_unidad(NEW.id_unidad_medida) NOT IN ('kg', 'L', 'und') THEN
+        RAISE EXCEPTION 'El insumo se maneja en kg, L o und (g y ml son solo para la ficha técnica)';
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_insumo_unidad ON tb_insumo;
+CREATE TRIGGER trg_insumo_unidad
+    BEFORE INSERT OR UPDATE OF id_unidad_medida ON tb_insumo
+    FOR EACH ROW EXECUTE FUNCTION fn_insumo_unidad_validar();
+
 -- ---------------------------------------------------------------------
 -- 1) Validaciones de tb_producto
 -- ---------------------------------------------------------------------
@@ -36,6 +61,11 @@ BEGIN
     -- El tipo no se puede modificar
     IF TG_OP = 'UPDATE' AND NEW.tipo <> OLD.tipo THEN
         RAISE EXCEPTION 'El tipo del producto no puede modificarse';
+    END IF;
+
+    -- El stock del producto se maneja en kg, L o und
+    IF fn_abreviatura_unidad(NEW.id_unidad_medida) NOT IN ('kg', 'L', 'und') THEN
+        RAISE EXCEPTION 'El producto se maneja en kg, L o und (g y ml son solo para la ficha técnica)';
     END IF;
 
     -- Terminado = siempre vendible
@@ -157,6 +187,11 @@ BEGIN
         END IF;
     ELSE
         SELECT id_unidad_medida INTO v_unidad_comp FROM tb_insumo WHERE id_insumo = NEW.id_insumo;
+    END IF;
+
+    -- La ficha es por unidad de producto: sus cantidades van en g, ml o und
+    IF fn_abreviatura_unidad(NEW.id_unidad_medida) NOT IN ('g', 'ml', 'und') THEN
+        RAISE EXCEPTION 'La ficha técnica se escribe en g, ml o und (es por unidad de producto)';
     END IF;
 
     -- La unidad de la línea debe ser de la misma familia que la del componente
