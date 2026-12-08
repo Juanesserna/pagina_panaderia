@@ -1,7 +1,7 @@
 import { errorEntradaDocumento, errorEntradaNombre, maximoDocumento, MAX_NOMBRE_COMPLETO, restringirPegado } from '../../auth/utils/authValidations'
 import { AVISO_EDICION } from '@shared/components/textosConfirmacion'
 import { validarNavegacion } from '../../../shared/utils/validarNavegacion.js'
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 
 import {
   Box,
@@ -113,7 +113,7 @@ function Campo({ label, id, children }) {
   )
 }
 
-export default function EmpleadoFormDialog({
+function FormularioEmpleado({
   open,
   empleado = null,
   submitting = false,
@@ -121,39 +121,26 @@ export default function EmpleadoFormDialog({
   onCancel,
   onError,
 }) {
-  const [form, setForm] = useState(EMPTY_FORM)
+  const [inicial] = useState(() => obtenerDatosEmpleado(empleado))
+  const [form, setForm] = useState(inicial)
   const [touched, setTouched] = useState({})
   const [erroresEntrada, setErroresEntrada] = useState({})
   const [errorGuardado, setErrorGuardado] = useState(null)
   const [confirmacion, setConfirmacion] = useState(null)
   const [guardando, setGuardando] = useState(false)
 
-  const inicial = useRef(EMPTY_FORM)
   const formulario = useRef(null)
   const enviando = useRef(false)
 
   const esEdicion = Boolean(empleado)
   const ocupado = submitting || guardando
 
-  useEffect(() => {
-    if (!open) return
-
-    const datos = obtenerDatosEmpleado(empleado)
-
-    setErrorGuardado(null)
-    setErroresEntrada({})
-    inicial.current = datos
-    setForm(datos)
-    setTouched({})
-    setConfirmacion(null)
-  }, [open, empleado])
-
   const dirty =
-    JSON.stringify(form) !== JSON.stringify(inicial.current)
+    JSON.stringify(form) !== JSON.stringify(inicial)
 
   const cambiosValidos =
     JSON.stringify(normalizarDatos(form)) !==
-    JSON.stringify(normalizarDatos(inicial.current))
+    JSON.stringify(normalizarDatos(inicial))
 
   const errores = erroresEmpleado(normalizarDatos(form), empleado)
 
@@ -298,7 +285,7 @@ export default function EmpleadoFormDialog({
   }
 
   function restaurar() {
-    setForm({ ...inicial.current })
+    setForm({ ...inicial })
     setErrorGuardado(null)
     setErroresEntrada({})
     setTouched({})
@@ -536,4 +523,16 @@ export default function EmpleadoFormDialog({
       </Box>
     </>
   )
+}
+
+// Cada vez que se abre, el formulario se monta de nuevo y arranca con los datos recibidos
+// (así no hace falta un efecto que reinicie el estado).
+export default function EmpleadoFormDialog(props) {
+  const [abiertoAntes, setAbiertoAntes] = useState(props.open)
+  const [apertura, setApertura] = useState(0)
+  if (props.open !== abiertoAntes) {
+    setAbiertoAntes(props.open)
+    if (props.open) setApertura((n) => n + 1)
+  }
+  return <FormularioEmpleado key={apertura} {...props} />
 }

@@ -28,7 +28,8 @@ const comprobanteBody = z.object({ imagen: z.string().max(3_000_000) }).strict()
 export function pedidosRouter(casos) {
   const r = Router()
   const wrap = (fn) => (req, res, next) => fn(req, res).catch(next)
-  const vende = requireRol('admin', 'vendedor')
+  // El Vendedor solo consulta pedidos: crearlos, cambiarles el estado y subir comprobantes es del Gerente
+  const gestiona = requireRol('admin')
 
   r.get('/', wrap(async (_req, res) => res.json(await casos.listar())))
 
@@ -36,22 +37,22 @@ export function pedidosRouter(casos) {
 
   r.get('/:id', validar(idParam, 'params'), wrap(async (req, res) => res.json(await casos.obtener(req.params.id))))
 
-  r.post('/', vende, validar(crearBody), wrap(async (req, res) => {
+  r.post('/', gestiona, validar(crearBody), wrap(async (req, res) => {
     res.status(201).json(await casos.crear(req.body, req.usuario))
   }))
 
   // Anular exige rol admin y su contraseña (lo revisa el caso de uso)
-  r.patch('/:id/estado', vende, validar(idParam, 'params'), validar(estadoBody), wrap(async (req, res) => {
+  r.patch('/:id/estado', gestiona, validar(idParam, 'params'), validar(estadoBody), wrap(async (req, res) => {
     res.json(await casos.cambiarEstado(req.params.id, req.body, req.usuario))
   }))
 
   // Imagen como data URL (PNG, JPG o WEBP, máximo 2 MB)
-  r.put('/:id/comprobantes/:slot', vende, validar(comprobanteParams, 'params'), validar(comprobanteBody), wrap(async (req, res) => {
+  r.put('/:id/comprobantes/:slot', gestiona, validar(comprobanteParams, 'params'), validar(comprobanteBody), wrap(async (req, res) => {
     res.json(await casos.subirComprobante(req.params.id, req.params.slot, req.body, req.usuario))
   }))
 
   // Orden de producción del pedido → { orden, omitidos: [{ idProducto, nombre, motivo }], pedido }
-  r.post('/:id/orden', requireRol('admin'), validar(idParam, 'params'), wrap(async (req, res) => {
+  r.post('/:id/orden', gestiona, validar(idParam, 'params'), wrap(async (req, res) => {
     res.status(201).json(await casos.generarOrden(req.params.id))
   }))
 

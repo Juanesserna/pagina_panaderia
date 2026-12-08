@@ -14,8 +14,10 @@ import { crearDb, crearPool } from '../src/infrastructure/database/db.js'
 import { leerConfig } from '../src/main/config.js'
 import { hoyColombia } from '../src/domain/compras/Compra.js'
 import { AlmacenArchivosMemoria } from '../src/infrastructure/archivos/AlmacenArchivos.js'
+import { sufijoDePersona } from './nombres.js'
 
 const sufijo = String(Date.now()).slice(-7)
+const persona = sufijoDePersona(sufijo)
 const IMG = 'https://placehold.co/600x400?text=Pan'
 const PASSWORD = process.env.SEED_ADMIN_PASSWORD
 const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
@@ -87,13 +89,23 @@ function pruebas(nombre, overrides, ponerStock, { skip } = {}) {
       await ponerStock(container, pan.id, 0)
       await ponerStock(container, gaseosa.id, 1)
 
-      cliente = (await api.post('/api/clientes', { nombre: n('Cliente pedido'), tipoDocumento: 'CC', numeroDocumento: `7${sufijo}` })).body
+      cliente = (await api.post('/api/clientes', { nombre: `Cliente Pedido ${persona}`, tipoDocumento: 'CC', numeroDocumento: `7${sufijo}` })).body
       generico = (await api.get('/api/clientes?limite=1')).body[0]
       assert.equal(generico.generico, true)
     })
 
     test('Sin token → 401', async () => {
       assert.equal((await request(app).get('/api/pedidos')).status, 401)
+    })
+
+    test('El Vendedor solo consulta: ve la lista, pero crear → 403', async () => {
+      const vendedor = { Authorization: `Bearer ${tokenDe('vendedor')}` }
+      assert.equal((await request(app).get('/api/pedidos').set(vendedor)).status, 200)
+      const r = await request(app).post('/api/pedidos').set(vendedor).send({
+        idCliente: cliente.id, metodo: 'transferencia', pagoUnico: true, fechaEntrega: enHoras(48),
+        items: [{ idProducto: gaseosa.id, cantidad: 1 }],
+      })
+      assert.equal(r.status, 403)
     })
 
     test('Crear: cliente genérico, entrega pasada o muy lejana → 400', async () => {
@@ -227,6 +239,6 @@ test.after(async () => {
   await db.consulta('DELETE FROM tb_compras WHERE numero_factura = $1', [`PD-${sufijo}`])
   await db.consulta('DELETE FROM tb_insumo WHERE nombre LIKE $1', [patron])
   await db.consulta('DELETE FROM tb_proveedor WHERE nombre_empresa LIKE $1', [patron])
-  await db.consulta('DELETE FROM tb_clientes WHERE nombre LIKE $1', [patron])
+  await db.consulta('DELETE FROM tb_clientes WHERE nombre LIKE $1', [`% ${persona}`])
   await db.cerrar()
 })

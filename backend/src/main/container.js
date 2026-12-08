@@ -6,6 +6,8 @@ import { JwtTokenService } from '../infrastructure/auth/JwtTokenService.js'
 
 import { ClienteRepositoryInMemory, ClienteRepositoryPostgres } from '../infrastructure/clientes/ClienteRepositories.js'
 import { crearCasosClientes } from '../application/clientes/casosClientes.js'
+import { EmpleadoRepositoryInMemory, EmpleadoRepositoryPostgres } from '../infrastructure/empleados/EmpleadoRepositories.js'
+import { crearCasosEmpleados } from '../application/empleados/casosEmpleados.js'
 import { VentaRepositoryInMemory, VentaRepositoryPostgres } from '../infrastructure/ventas/VentaRepositories.js'
 import { crearCasosVentas } from '../application/ventas/casosVentas.js'
 import { AlmacenArchivosDisco, AlmacenArchivosMemoria, AlmacenArchivosSupabase } from '../infrastructure/archivos/AlmacenArchivos.js'
@@ -118,6 +120,11 @@ export async function buildContainer(overrides = {}) {
   const clienteRepository = overrides.clienteRepository ??
     (db ? new ClienteRepositoryPostgres({ db }) : new ClienteRepositoryInMemory())
   const clientes = overrides.clientes ?? crearCasosClientes({ clienteRepository })
+
+  // Empleados (fase 4.8)
+  const empleadoRepository = overrides.empleadoRepository ??
+    (db ? new EmpleadoRepositoryPostgres({ db }) : new EmpleadoRepositoryInMemory())
+  const empleados = overrides.empleados ?? crearCasosEmpleados({ empleadoRepository })
   const almacenArchivos = overrides.almacenArchivos ?? almacenPorDefecto()
   const ventaRepository = overrides.ventaRepository ??
     (db ? new VentaRepositoryPostgres({ db }) : new VentaRepositoryInMemory({ productoRepository, clienteRepository, ordenRepository }))
@@ -143,6 +150,8 @@ export async function buildContainer(overrides = {}) {
     productos,
     clientes,
     clienteRepository,
+    empleados,
+    empleadoRepository,
     ventaRepository,
     almacenArchivos,
     ventas,
