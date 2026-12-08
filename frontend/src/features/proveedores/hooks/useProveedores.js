@@ -12,6 +12,7 @@ import { esEmailValido, coincideBusqueda } from '../utils/proveedoresHelpers'
 export function useProveedores({ mostrarNotificacion = () => {} } = {}) {
   const [proveedores, setProveedores] = useState([])
   const [loading, setLoading] = useState(true)
+  const [errorCarga, setErrorCarga] = useState(null)
 
   const [vista, setVista] = useState('lista') // lista | crear | editar | detalle
   const [seleccionado, setSeleccionado] = useState(null)
@@ -27,13 +28,21 @@ export function useProveedores({ mostrarNotificacion = () => {} } = {}) {
   const [modalEstado, setModalEstado] = useState(false)
   const [proveedorAccion, setProveedorAccion] = useState(null)
 
-  const cargar = useCallback(() => {
-    setLoading(true)
-    fetchProveedores().then((data) => {
-      setProveedores(data)
-      setLoading(false)
-    })
-  }, [])
+  // Trae la lista del backend. Los setState van en los .then (no se llaman directo dentro del effect).
+  const cargar = useCallback(
+    () =>
+      fetchProveedores()
+        .then((data) => {
+          setProveedores(data)
+          setErrorCarga(null)
+        })
+        .catch((err) => {
+          setErrorCarga(err.message)
+          mostrarNotificacion('error', 'No se pudieron cargar los proveedores', err.message)
+        })
+        .finally(() => setLoading(false)),
+    [mostrarNotificacion]
+  )
 
   useEffect(() => {
     cargar()
@@ -73,8 +82,8 @@ export function useProveedores({ mostrarNotificacion = () => {} } = {}) {
         await updateProveedor(seleccionado.id, form)
         mostrarNotificacion('exito', 'Proveedor actualizado', `El proveedor ${seleccionado.nombre} (ID ${seleccionado.id}) se actualizó correctamente`)
       }
-    } catch {
-      mostrarNotificacion('error', 'No se pudo guardar', 'Ocurrió un error al guardar el proveedor. Intenta de nuevo')
+    } catch (err) {
+      mostrarNotificacion('error', 'No se pudo guardar', err.message)
       return
     }
     await cargar()
@@ -85,8 +94,10 @@ export function useProveedores({ mostrarNotificacion = () => {} } = {}) {
     if (!proveedorAccion) return
     try {
       await deleteProveedor(proveedorAccion.id)
-    } catch {
-      mostrarNotificacion('error', 'No se pudo eliminar', `No fue posible eliminar el proveedor ${proveedorAccion.nombre}. Intenta de nuevo`)
+    } catch (err) {
+      mostrarNotificacion('error', 'No se pudo eliminar', err.message)
+      // Si tiene compras el aviso explica que se debe desactivar; el modal se cierra igual
+      setModalEliminar(false)
       return
     }
     mostrarNotificacion('exito', 'Proveedor eliminado', `El proveedor ${proveedorAccion.nombre} (ID ${proveedorAccion.id}) se eliminó correctamente`)
@@ -99,8 +110,8 @@ export function useProveedores({ mostrarNotificacion = () => {} } = {}) {
     if (!proveedorAccion) return
     try {
       await changeEstadoProveedor(proveedorAccion.id, nuevoEstado)
-    } catch {
-      mostrarNotificacion('error', 'No se pudo cambiar el estado', `No fue posible actualizar el estado del proveedor ${proveedorAccion.nombre}. Intenta de nuevo`)
+    } catch (err) {
+      mostrarNotificacion('error', 'No se pudo cambiar el estado', err.message)
       return
     }
     mostrarNotificacion('exito', 'Estado actualizado', `El proveedor ${proveedorAccion.nombre} ahora está ${nuevoEstado ? 'Activo' : 'Inactivo'}`)
@@ -156,6 +167,8 @@ export function useProveedores({ mostrarNotificacion = () => {} } = {}) {
   return {
     // datos
     loading,
+    errorCarga,
+    recargar: cargar,
     kpis,
     filtered,
     paginated,

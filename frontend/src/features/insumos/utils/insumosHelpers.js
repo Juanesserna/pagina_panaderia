@@ -1,15 +1,9 @@
-import { getCategorias, getUnidadesMedida } from '../services/insumosService'
+// La categoría y la unidad llegan con su nombre desde el backend (insumo.categoria, insumo.unidad).
 
-export function unidadAbrev(id) {
-  return getUnidadesMedida().find((u) => u.id === id)?.abreviatura ?? '—'
-}
-
-export function nombreCategoria(id) {
-  return getCategorias().find((c) => c.id === id)?.nombre ?? '—'
-}
-
+// Sin valor (ej: costo máximo de un insumo que aún no tiene compras) → "—"
 export function formatoMoneda(valor) {
-  return valor.toLocaleString('es-CO', {
+  if (valor === null || valor === undefined) return '—'
+  return Number(valor).toLocaleString('es-CO', {
     style: 'currency',
     currency: 'COP',
     maximumFractionDigits: 2,

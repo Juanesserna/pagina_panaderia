@@ -1,7 +1,7 @@
 // Importa los hooks de estado y efecto de React
 import { useState, useEffect } from 'react'
 // Importa las funciones que traen el catálogo de insumos y las unidades de medida
-import { fetchInsumos, getUnidadesMedida } from '@features/insumos'
+import { fetchInsumos, getUnidadesMedida } from '@features/insumos/mocks/insumosMockService'
 // Importa la API de productos para cargar el catálogo de productos intermedios
 import { productosApi } from '../../api/productosApi'
 // Importa la clave única de un componente (origen + id) para detectar duplicados

@@ -1,81 +1,37 @@
-// Llamadas a "API" del feature Proveedores.
-// Por ahora son mocks en memoria con delay simulado; cuando exista el
-// backend real, solo hay que cambiar el cuerpo de cada función (misma firma).
-//
-// Refleja tb_proveedor real:
-//   id_proveedor, nombre, email, estado (BOOLEAN), nit, direccion,
-//   telefono, nombre_contacto
-// "descripcion" requiere columna nueva (ver MIGRACIÓN_SQL abajo), igual
-// decisión que se tomó para tb_insumo. El "ID" que se muestra en pantalla es
-// id_proveedor tal cual (igual que el ID de Ventas), sin código derivado.
-import { initialProveedores } from '../mocks/proveedoresMockData'
+// Proveedores en el backend (/api/proveedores). Traduce entre la API y lo que usan las pantallas:
+//   API:      { id, nombre, nit, nombreContacto, telefono, email, direccion, activo, compras }
+//   Pantalla: { id, nombre, nit, nombreContacto, telefono, email, direccion, estado (true/false), compras }
+// Si algo falla lanza un ApiError con el mensaje del servidor (ej: "El NIT ... ya está registrado").
+import { http } from '@shared/api/http'
 
-const DELAY_MS = 300
+const aPantalla = ({ activo, ...p }) => ({ ...p, estado: activo })
 
-// "Base de datos" en memoria (se pierde al recargar; es solo para maquetar).
-let proveedores = [...initialProveedores]
+const aApi = (data) => ({
+  nombre: data.nombre,
+  nit: data.nit,
+  nombreContacto: data.nombreContacto,
+  telefono: data.telefono,
+  email: data.email,
+  direccion: data.direccion,
+  activo: Boolean(data.estado),
+})
 
-function delay(value) {
-  return new Promise((resolve) => setTimeout(() => resolve(value), DELAY_MS))
+export async function fetchProveedores() {
+  return (await http.get('/proveedores')).map(aPantalla)
 }
 
-export function fetchProveedores() {
-  return delay([...proveedores])
+export async function createProveedor(data) {
+  return aPantalla(await http.post('/proveedores', aApi(data)))
 }
 
-export function createProveedor(data) {
-  const nuevo = {
-    // Proveedores usan IDs desde 2001; Insumos desde 1001 (no se cruzan).
-    id: proveedores.length ? Math.max(...proveedores.map((p) => p.id)) + 1 : 2001,
-    nombre: data.nombre,
-    nit: data.nit,
-    descripcion: data.descripcion,
-    nombreContacto: data.nombreContacto,
-    telefono: data.telefono,
-    email: data.email,
-    direccion: data.direccion,
-    estado: data.estado,
-  }
-  proveedores = [...proveedores, nuevo]
-  return delay(nuevo)
-}
-
-export function updateProveedor(id, data) {
-  proveedores = proveedores.map((p) =>
-    p.id === id
-      ? {
-          ...p,
-          nombre: data.nombre,
-          nit: data.nit,
-          descripcion: data.descripcion,
-          nombreContacto: data.nombreContacto,
-          telefono: data.telefono,
-          email: data.email,
-          direccion: data.direccion,
-          estado: data.estado,
-        }
-      : p
-  )
-  return delay(proveedores.find((p) => p.id === id))
+export async function updateProveedor(id, data) {
+  return aPantalla(await http.put(`/proveedores/${id}`, aApi(data)))
 }
 
 export function deleteProveedor(id) {
-  proveedores = proveedores.filter((p) => p.id !== id)
-  return delay(true)
+  return http.delete(`/proveedores/${id}`)
 }
 
-export function changeEstadoProveedor(id, nuevoEstado) {
-  proveedores = proveedores.map((p) => (p.id === id ? { ...p, estado: nuevoEstado } : p))
-  return delay(proveedores.find((p) => p.id === id))
+export async function changeEstadoProveedor(id, nuevoEstado) {
+  return aPantalla(await http.patch(`/proveedores/${id}/estado`, { activo: Boolean(nuevoEstado) }))
 }
-
-/* ─── MIGRACIÓN_SQL ────────────────────────────────────────────────────────
-   Necesaria para que "descripción" tenga dónde guardarse en tb_proveedor
-   (misma decisión que se tomó para tb_insumo). Ejecútala una sola vez:
-
-   ALTER TABLE tb_proveedor ADD COLUMN descripcion TEXT;
-
-   El "ID" que se muestra es id_proveedor y no requiere columna nueva.
-   No se agregó historial ni fechas de creación/actualización porque
-   tb_proveedor tampoco las tiene, igual que tb_insumo.
-──────────────────────────────────────────────────────────────────────────── */

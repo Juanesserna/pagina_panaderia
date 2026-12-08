@@ -32,6 +32,10 @@ import { CategoriaRepositoryInMemory } from '../infrastructure/categorias/Catego
 import { CategoriaRepositoryPostgres } from '../infrastructure/categorias/CategoriaRepositoryPostgres.js'
 import { CatalogoRepositoryInMemory, CatalogoRepositoryPostgres } from '../infrastructure/catalogos/CatalogoRepositories.js'
 import { crearCasosCategorias } from '../application/categorias/casosCategorias.js'
+import { ProveedorRepositoryInMemory, ProveedorRepositoryPostgres } from '../infrastructure/proveedores/ProveedorRepositories.js'
+import { crearCasosProveedores } from '../application/proveedores/casosProveedores.js'
+import { InsumoRepositoryInMemory, InsumoRepositoryPostgres } from '../infrastructure/insumos/InsumoRepositories.js'
+import { crearCasosInsumos } from '../application/insumos/casosInsumos.js'
 
 // Un solo pool por proceso, aunque el contenedor se arme varias veces
 let dbCompartida
@@ -52,6 +56,14 @@ export async function buildContainer(overrides = {}) {
   const categoriaRepository = overrides.categoriaRepository ??
     (db ? new CategoriaRepositoryPostgres({ db }) : new CategoriaRepositoryInMemory())
   const categorias = overrides.categorias ?? crearCasosCategorias({ categoriaRepository })
+
+  // Proveedores e insumos (fase 4.3)
+  const proveedorRepository = overrides.proveedorRepository ??
+    (db ? new ProveedorRepositoryPostgres({ db }) : new ProveedorRepositoryInMemory())
+  const proveedores = overrides.proveedores ?? crearCasosProveedores({ proveedorRepository })
+  const insumoRepository = overrides.insumoRepository ??
+    (db ? new InsumoRepositoryPostgres({ db }) : new InsumoRepositoryInMemory({ categoriaRepository, catalogoRepository }))
+  const insumos = overrides.insumos ?? crearCasosInsumos({ insumoRepository, categoriaRepository, catalogoRepository })
 
   const tokenService = overrides.tokenService ?? new JwtTokenService({
     secret: config.JWT_SECRET,
@@ -103,6 +115,8 @@ export async function buildContainer(overrides = {}) {
     persistencia,
     catalogoRepository,
     categorias,
+    proveedores,
+    insumos,
     auth,
     tokenService,
     usuarioRepository,
