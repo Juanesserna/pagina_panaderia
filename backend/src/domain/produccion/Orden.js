@@ -136,3 +136,27 @@ export function repartirEnLotes(lotes, necesario) {
   }
   return usos
 }
+
+// ---- Órdenes automáticas -------------------------------------------------------------------
+// Las franjas (tb_horario) están en hora de Colombia, que no cambia de horario en el año (UTC−5).
+const ZONA = 'America/Bogota'
+const OFFSET_COLOMBIA = '-05:00'
+
+// Fecha "yyyy-mm-dd" y hora "HH:MM" de un instante, en Colombia
+export function fechaHoraColombia(instante) {
+  const partes = Object.fromEntries(
+    new Intl.DateTimeFormat('en-CA', {
+      timeZone: ZONA, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+    }).formatToParts(instante).map((p) => [p.type, p.value])
+  )
+  return { fecha: `${partes.year}-${partes.month}-${partes.day}`, hora: `${partes.hour}:${partes.minute}` }
+}
+
+// Franja que está corriendo: la última que ya empezó hoy. Antes de la primera del día no hay ninguna.
+// `franjas` = [{ id, nombre, hora: "HH:MM" }]. Devuelve { franja, fecha, inicio (Date) } o null.
+export function franjaEnCurso(franjas, ahora) {
+  const { fecha, hora } = fechaHoraColombia(ahora)
+  const franja = [...franjas].sort((a, b) => a.hora.localeCompare(b.hora)).filter((f) => f.hora <= hora).at(-1)
+  if (!franja) return null
+  return { franja, fecha, inicio: new Date(`${fecha}T${franja.hora}:00${OFFSET_COLOMBIA}`) }
+}

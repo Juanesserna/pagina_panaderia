@@ -18,6 +18,7 @@ const fecha = (iso) => (iso ? formatFecha(new Date(iso)) : '')
 const aOrdenUI = (o) => ({
   id: o.id,
   producto: o.automatica ? 'Automatica' : 'Manual',
+  franja: o.franja ?? null, // franja de la orden automática (Mañana, Tarde...)
   items: o.items.map((i) => ({
     idProducto: i.idProducto,
     nombre: i.nombre,

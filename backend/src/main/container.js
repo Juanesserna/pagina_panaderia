@@ -109,7 +109,7 @@ export async function buildContainer(overrides = {}) {
   const ordenRepository = overrides.ordenRepository ??
     (db ? new OrdenRepositoryPostgres({ db }) : new OrdenRepositoryInMemory({ insumoRepository, productoRepository }))
   const produccion = overrides.produccion ??
-    crearCasosProduccion({ ordenRepository, productoRepository, usuarioRepository, reloj: overrides.reloj })
+    crearCasosProduccion({ ordenRepository, productoRepository, usuarioRepository, catalogoRepository, reloj: overrides.reloj })
 
   const ventas = overrides.ventas ?? {
     listarVentas: new ListarVentas({ ventaRepository }),

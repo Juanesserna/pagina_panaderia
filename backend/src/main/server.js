@@ -1,6 +1,7 @@
 import { config } from './config.js'
 import { buildContainer } from './container.js'
 import { createApp } from './app.js'
+import { iniciarProgramadorProduccion } from './programadorProduccion.js'
 
 const container = await buildContainer()
 
@@ -19,9 +20,15 @@ const servidor = app.listen(config.PORT, () => {
   )
 })
 
+// Órdenes automáticas al iniciar cada franja de producción
+const programador = config.PRODUCCION_AUTOMATICA === 'on'
+  ? iniciarProgramadorProduccion({ produccion: container.produccion })
+  : null
+
 // Al detener el servidor (Ctrl+C) cierra las conexiones a la base
 for (const senal of ['SIGINT', 'SIGTERM']) {
   process.once(senal, () => {
+    programador?.detener()
     servidor.close(async () => {
       await container.db?.cerrar()
       process.exit(0)

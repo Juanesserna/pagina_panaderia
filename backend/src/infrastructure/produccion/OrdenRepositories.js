@@ -1,8 +1,9 @@
-import { repartirEnLotes, sumarNecesidades, validarDisponibilidad } from '../../domain/produccion/Orden.js'
+import { ConflictError } from '../../domain/shared/errors.js'
+import { calcularFechaPrevista, repartirEnLotes, sumarNecesidades, validarDisponibilidad } from '../../domain/produccion/Orden.js'
 
 // Órdenes de producción en memoria (tests o desarrollo sin DATABASE_URL) y en PostgreSQL
 // (tb_ordenes_prod + tb_ordenes_detalle + tb_historial + tb_consumo_lote).
-// Ambos devuelven { id, automatica, idEmpleado, idEncargado, idPedido, fechaSolicitud, fechaPrevista,
+// Ambos devuelven { id, automatica, franja, fechaFranja, idEmpleado, idEncargado, idPedido, fechaSolicitud, fechaPrevista,
 // fechaFabricacion, fechaEstado, historial: [{ estado, fecha }], items: [{ idProducto, nombre, unidad,
 // cantidadSolicitada, cantidadProducida, estado, fechaEstado }] } con las fechas en ISO.
 //
@@ -10,9 +11,14 @@ import { repartirEnLotes, sumarNecesidades, validarDisponibilidad } from '../../
 // vencen primero, guardando qué lote y cuánto gastó cada producto. Al cancelar, eliminar o editar
 // se devuelve exactamente a esos lotes. Las cantidades se manejan en milésimas (ver Orden.js).
 // Cada item de crear/actualizar trae `necesidades`: Map idInsumo → { milesimas, nombre, unidad }.
+//
+// Orden automática (crearAutomatica): una por franja y día. Cada producto se agrega solo si sus insumos
+// alcanzan; los que no, se omiten. Si no queda ninguno, la orden no se crea.
 
 const iso = (fecha) => (fecha ? new Date(fecha).toISOString() : null)
 const aMilesimas = (cantidad) => Math.round(Number(cantidad) * 1000)
+const YA_EXISTE = 'La franja ya tiene su orden automática.'
+const SIN_INSUMOS = 'No alcanzan los insumos para ningún producto automático de la franja.'
 
 export class OrdenRepositoryInMemory {
   // Los lotes viven en el repositorio de insumos y el stock en el de productos (como en Compras)
@@ -82,6 +88,7 @@ export class OrdenRepositoryInMemory {
     if (!orden) return null
     const datos = structuredClone(orden)
     delete datos.consumos
+    delete datos.idHorario
     const items = await Promise.all(datos.items.map(async (i) => {
       const p = await this.productos.buscarPorId(i.idProducto)
       return { ...i, nombre: p?.nombre ?? '' }
@@ -97,9 +104,9 @@ export class OrdenRepositoryInMemory {
     return this.completar(this.ordenes.find((o) => o.id === Number(id)))
   }
 
-  async crear({ fechaSolicitud, fechaPrevista, items }) {
-    const orden = {
-      id: this.siguienteId, automatica: false, idEmpleado: null, idEncargado: null, idPedido: null,
+  async nuevaOrden({ fechaSolicitud, fechaPrevista, items, automatica = false, idHorario = null, franja = null, fechaFranja = null }) {
+    return {
+      id: this.siguienteId, automatica, idHorario, franja, fechaFranja, idEmpleado: null, idEncargado: null, idPedido: null,
       fechaSolicitud: iso(fechaSolicitud), fechaPrevista: iso(fechaPrevista), fechaFabricacion: null,
       fechaEstado: iso(fechaSolicitud), historial: [{ estado: 'pendiente', fecha: iso(fechaSolicitud) }],
       items: await Promise.all(items.map(async (i) => ({
@@ -108,10 +115,42 @@ export class OrdenRepositoryInMemory {
       }))),
       consumos: [],
     }
+  }
+
+  async crear({ fechaSolicitud, fechaPrevista, items }) {
+    const orden = await this.nuevaOrden({ fechaSolicitud, fechaPrevista, items })
     this.consumir(orden, items) // si no alcanza, lanza antes de guardar la orden
     this.siguienteId++
     this.ordenes.push(orden)
     return orden.id
+  }
+
+  async existeAutomatica(idHorario, fechaFranja) {
+    return this.ordenes.some((o) => o.idHorario === idHorario && o.fechaFranja === fechaFranja)
+  }
+
+  async crearAutomatica({ idHorario, franja, fechaFranja, fechaSolicitud, items }) {
+    if (await this.existeAutomatica(idHorario, fechaFranja)) {
+      return { id: null, motivo: YA_EXISTE, omitidos: [] }
+    }
+    const orden = await this.nuevaOrden({ fechaSolicitud, fechaPrevista: fechaSolicitud, items: [], automatica: true, idHorario, franja, fechaFranja })
+    const incluidos = []
+    const omitidos = []
+    for (const item of items) {
+      try {
+        this.consumir(orden, [item])
+        incluidos.push(item)
+      } catch (err) {
+        if (!(err instanceof ConflictError)) throw err
+        omitidos.push({ idProducto: item.idProducto, nombre: item.nombre, motivo: err.message })
+      }
+    }
+    if (incluidos.length === 0) return { id: null, motivo: SIN_INSUMOS, omitidos }
+    const conItems = await this.nuevaOrden({ fechaSolicitud, fechaPrevista: calcularFechaPrevista(fechaSolicitud, incluidos), items: incluidos })
+    Object.assign(orden, { items: conItems.items, fechaPrevista: conItems.fechaPrevista })
+    this.siguienteId++
+    this.ordenes.push(orden)
+    return { id: orden.id, omitidos }
   }
 
   async actualizar(id, { items, fechaPrevista, nuevoEstado, ahora }) {
@@ -164,7 +203,9 @@ export class OrdenRepositoryInMemory {
 // ---------------------------------------------------------------------------------------------
 
 const SELECT_ORDEN = `
-  SELECT o.id_orden AS id, o.automatica, o.id_empleado AS "idEmpleado", o.id_empleado_encargado AS "idEncargado",
+  SELECT o.id_orden AS id, o.automatica,
+         (SELECT h.descripcion FROM tb_horario h WHERE h.id_horario = o.id_horario) AS franja,
+         to_char(o.fecha_franja, 'YYYY-MM-DD') AS "fechaFranja", o.id_empleado AS "idEmpleado", o.id_empleado_encargado AS "idEncargado",
          (SELECT po.id_venta FROM tb_pedidos_ordenes po WHERE po.id_orden = o.id_orden) AS "idPedido",
          o.fecha_solicitud AS "fechaSolicitud", o.fecha_prevista AS "fechaPrevista",
          o.fecha_fabricacion AS "fechaFabricacion", o.fecha_estado AS "fechaEstado",
@@ -227,6 +268,52 @@ export class OrdenRepositoryPostgres {
     })
   }
 
+  async existeAutomatica(idHorario, fechaFranja) {
+    const { rows } = await this.db.consulta(
+      'SELECT 1 FROM tb_ordenes_prod WHERE id_horario = $1 AND fecha_franja = $2', [idHorario, fechaFranja]
+    )
+    return rows.length > 0
+  }
+
+  // El índice único (id_horario, fecha_franja) evita duplicados aunque dos procesos la generen a la vez
+  async crearAutomatica({ idHorario, fechaFranja, fechaSolicitud, items }) {
+    try {
+      return await this.db.conTransaccion(async (tx) => {
+        const { rows } = await tx.query(
+          `INSERT INTO tb_ordenes_prod (automatica, id_horario, fecha_franja, fecha_solicitud, fecha_prevista, fecha_estado)
+           VALUES (true, $1, $2, $3, $3, $3)
+           ON CONFLICT (id_horario, fecha_franja) WHERE id_horario IS NOT NULL DO NOTHING
+           RETURNING id_orden`,
+          [idHorario, fechaFranja, fechaSolicitud]
+        )
+        if (rows.length === 0) return { id: null, motivo: YA_EXISTE, omitidos: [] }
+        const id = rows[0].id_orden
+
+        const incluidos = []
+        const omitidos = []
+        for (const item of items) {
+          await insertarItems(tx, id, [{ ...item, estado: 'pendiente', fechaEstado: fechaSolicitud }])
+          try {
+            await consumir(tx, id, [item]) // revisa antes de descontar: si no alcanza, no toca ningún lote
+            incluidos.push(item)
+          } catch (err) {
+            if (!(err instanceof ConflictError)) throw err
+            await tx.query('DELETE FROM tb_ordenes_detalle WHERE id_orden = $1 AND id_producto = $2', [id, item.idProducto])
+            omitidos.push({ idProducto: item.idProducto, nombre: item.nombre, motivo: err.message })
+          }
+        }
+        if (incluidos.length === 0) throw new SinProductos(omitidos) // deshace la orden vacía
+
+        await tx.query(`INSERT INTO tb_historial (id_orden, estado, fecha_estado) VALUES ($1, 'pendiente', $2)`, [id, fechaSolicitud])
+        await tx.query('UPDATE tb_ordenes_prod SET fecha_prevista = $2 WHERE id_orden = $1', [id, calcularFechaPrevista(fechaSolicitud, incluidos)])
+        return { id, omitidos }
+      })
+    } catch (err) {
+      if (err instanceof SinProductos) return { id: null, motivo: SIN_INSUMOS, omitidos: err.omitidos }
+      throw err
+    }
+  }
+
   async actualizar(id, { items, fechaPrevista, nuevoEstado, ahora }) {
     await this.db.conTransaccion(async (tx) => {
       await tx.query('SELECT 1 FROM tb_ordenes_prod WHERE id_orden = $1 FOR UPDATE', [id])
@@ -271,6 +358,13 @@ export class OrdenRepositoryPostgres {
       await devolver(tx, id, null)
       await tx.query('DELETE FROM tb_ordenes_prod WHERE id_orden = $1', [id])
     })
+  }
+}
+
+class SinProductos extends Error {
+  constructor(omitidos) {
+    super(SIN_INSUMOS)
+    this.omitidos = omitidos
   }
 }
 
