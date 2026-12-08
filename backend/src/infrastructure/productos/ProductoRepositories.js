@@ -77,6 +77,8 @@ export class ProductoRepositoryInMemory {
     if (buscar) {
       const termino = clave(buscar)
       resultado = resultado.filter((p) => clave(p.nombre).includes(termino) || String(p.id) === termino)
+      // El producto con ese id va primero (si no, otros con esos dígitos en el nombre lo pasan a otra página)
+      resultado.sort((a, b) => Number(String(b.id) === termino) - Number(String(a.id) === termino))
     }
     if (idCategoria) resultado = resultado.filter((p) => p.idCategoria === Number(idCategoria))
     if (estado) resultado = resultado.filter((p) => cumpleEstado(p, estado))
@@ -200,10 +202,15 @@ export class ProductoRepositoryPostgres {
     const params = []
     const param = (valor) => { params.push(valor); return `$${params.length}` }
 
+    let primeroElId = ''
+
     if (buscar) {
       const termino = String(buscar).trim()
-      const porId = /^\d{1,9}$/.test(termino) ? ` OR p.id_producto = ${param(Number(termino))}` : ''
+      const idBuscado = /^\d{1,9}$/.test(termino) ? param(Number(termino)) : null
+      const porId = idBuscado ? ` OR p.id_producto = ${idBuscado}` : ''
       condiciones.push(`(p.nombre ILIKE ${param(`%${termino.replace(/[\\%_]/g, '\\$&')}%`)}${porId})`)
+      // El producto con ese id va primero (si no, otros con esos dígitos en el nombre lo pasan a otra página)
+      if (idBuscado) primeroElId = `(p.id_producto = ${idBuscado}) DESC, `
     }
     if (idCategoria) condiciones.push(`p.id_categoria = ${param(Number(idCategoria))}`)
     if (estado && FILTRO_ESTADO[estado]) condiciones.push(`(${FILTRO_ESTADO[estado]})`)
@@ -217,7 +224,7 @@ export class ProductoRepositoryPostgres {
       `SELECT count(*) AS total FROM tb_producto p ${where}`, params
     )
     const { rows } = await this.db.consulta(
-      `${SELECT_PRODUCTO} ${where} ORDER BY p.id_producto LIMIT ${param(lim)} OFFSET ${param((pag - 1) * lim)}`,
+      `${SELECT_PRODUCTO} ${where} ORDER BY ${primeroElId}p.id_producto LIMIT ${param(lim)} OFFSET ${param((pag - 1) * lim)}`,
       params
     )
     return { datos: rows.map(desdeFila), total, pagina: pag, totalPaginas: Math.ceil(total / lim) }
