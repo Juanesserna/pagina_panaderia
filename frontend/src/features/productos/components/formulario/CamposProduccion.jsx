@@ -1,6 +1,6 @@
 import { Box, Checkbox, FormControlLabel, Stack, Switch, Typography } from '@mui/material'
 import { Input, Select } from '@shared/ui'
-import { FRANJAS_PRODUCCION, UNIDADES_PRODUCTO } from '../comunes/opcionesProducto'
+import { FRANJAS_PRODUCCION, HORA_FRANJA, UNIDADES_PRODUCTO } from '../comunes/opcionesProducto'
 import FieldLabel from './FieldLabel'
 
 // Datos de producción del producto: unidad, si se fabrica, su tiempo por unidad y,
@@ -84,7 +84,14 @@ export default function CamposProduccion({ formulario, cambiarCampo, tocar, mens
               <FormControlLabel
                 key={franja}
                 control={<Checkbox size="small" checked={franjas.includes(franja)} onChange={() => alternarFranja(franja)} />}
-                label={<Typography variant="body1">{franja}</Typography>}
+                label={
+                  <Typography variant="body1">
+                    {franja}{' '}
+                    <Typography component="span" variant="caption" sx={{ color: 'text.secondary' }}>
+                      {HORA_FRANJA[franja]}
+                    </Typography>
+                  </Typography>
+                }
               />
             ))}
           </Box>

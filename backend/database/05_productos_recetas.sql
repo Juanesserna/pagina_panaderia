@@ -14,17 +14,26 @@
 --   · Intermedios con precio 0 (precio es obligatorio en la BD).
 --   · Campos nuevos por producto: unidad, tiempo de producción, producción
 --     automática y franjas (tb_producto_horario).
---   · RECETAS POR UNIDAD: el encargado las escribió por tanda. Cada producto
---     tiene su "rendimiento" (cuántas unidades salen de la tanda) y al cargar
---     cada cantidad se divide entre él. El rendimiento NO se guarda en la BD.
+--   · RECETAS POR UNIDAD: el encargado las escribió por tanda y la panadería
+--     no tiene el dato de cuántas unidades salen. Cada producto tiene un
+--     "rendimiento" ESTIMADO (unidades por tanda) y al cargar cada cantidad se
+--     divide entre él. El rendimiento NO se guarda en la BD.
+--     Validación (2026-12-08): el rendimiento se fijó para que el peso de masa
+--     por unidad sea el de una unidad promedio (croissant ≈ 60 g, pan de bono
+--     ≈ 47 g, baguette ≈ 280 g, torta ≈ 1 kg...).
+--   · Unidades: el producto y el insumo se manejan en kg, L o und; la ficha
+--     (por unidad) se guarda en g, ml o und. Las líneas escritas en kg o L
+--     pasan a g o ml (× 1000).
 --   · Los nombres de las recetas se homologan con los de tb_insumo
 --     (tabla tmp_equivalencia) y se corrigieron unidades que no cuadraban.
 --
--- PENDIENTE DE VALIDAR CON ANDRÉS (son estimaciones):
---   rendimiento, tiempo de producción, unidad, productos automáticos,
---   sus franjas y su cantidad mínima de producción (= tamaño de la orden
---   automática). Se cambian en tmp_producto y se vuelve a correr sobre
---   una base sin estos productos.
+-- Estimaciones de Claude (la panadería no tiene estos datos):
+--   rendimiento y tiempo de producción. Tiempo = minutos por unidad, sacado
+--   del tiempo total de una tanda (amasado, reposo/fermentación, horneado)
+--   dividido entre su rendimiento. Productos automáticos, franjas y cantidad
+--   mínima (= tamaño de la orden automática) también son propuesta.
+--   Se cambian en tmp_producto y se vuelve a correr sobre una base sin estos
+--   productos.
 --
 -- Todo corre en una sola transacción: si algo falla, no se guarda nada.
 -- =====================================================================
@@ -43,11 +52,11 @@ WHERE NOT EXISTS (SELECT 1 FROM tb_categorias c WHERE lower(c.nombre) = lower(v.
 
 -- ---------------------------------------------------------------------
 -- 3) Productos
---    unidad:      und, g, kg, ml o L (intermedios en kg o L)
+--    unidad:      und, kg o L (intermedios en kg o L)
 --    rendimiento: unidades que salen de la receta escrita (una tanda)
 --    tiempo:      minutos por unidad (fecha prevista = tiempo × cantidad)
 --    automatica:  genera orden sola al inicio de cada franja
---    franjas:     'Mañana|Media mañana|Tarde|Media tarde|Noche'
+--    franjas:     'Mañana|Media mañana|Tarde|Atardecer|Noche'
 --    min_prod:    cantidad mínima de producción (la de la orden automática)
 -- ---------------------------------------------------------------------
 CREATE TEMP TABLE tmp_producto (
@@ -86,57 +95,56 @@ INSERT INTO tmp_producto (nombre, categoria, tipo, unidad, rendimiento, tiempo, 
 ('Cubierta de pastillaje',             'Repostería y pastelería','intermedio','kg',0.65, 46,false,NULL,1),
 -- ===== TERMINADOS: Repostería y pastelería =====
 ('Torta de banano',            'Repostería y pastelería','terminado','und', 2, 45,false,NULL,1),
-('María Luisa',                'Repostería y pastelería','terminado','und', 2, 45,false,NULL,1),
+('María Luisa',                'Repostería y pastelería','terminado','und', 4, 23,false,NULL,1),
 ('Ponqué especial',            'Repostería y pastelería','terminado','und', 2, 60,false,NULL,1),
 ('Red velvet',                 'Repostería y pastelería','terminado','und', 1,120,false,NULL,1),
 ('Torta Sacher',               'Repostería y pastelería','terminado','und', 1,120,false,NULL,1),
 ('Brownie',                    'Repostería y pastelería','terminado','und',24,  3,false,NULL,1),
 ('Plancha para bizcochuelo',   'Repostería y pastelería','terminado','und', 1, 40,false,NULL,1),
 ('Bizcochuelo',                'Repostería y pastelería','terminado','und', 1, 60,false,NULL,1),
-('Pera y liberale',            'Repostería y pastelería','terminado','und',20,  3,false,NULL,1),
+('Pera y liberale',            'Repostería y pastelería','terminado','und',14,  4,false,NULL,1),
 ('Mantecada',                  'Repostería y pastelería','terminado','und',24,  3,false,NULL,1),
 ('Muffins',                    'Repostería y pastelería','terminado','und',24,  3,false,NULL,1),
 ('Muffins de calabaza',        'Repostería y pastelería','terminado','und',24,  3,false,NULL,1),
 ('Cupcakes de chocolate',      'Repostería y pastelería','terminado','und',12,  5,false,NULL,1),
-('Cupcakes Oreo',              'Repostería y pastelería','terminado','und',12,  5,false,NULL,1),
+('Cupcakes Oreo',              'Repostería y pastelería','terminado','und',16,  4,false,NULL,1),
 ('Cupcakes de zanahoria',      'Repostería y pastelería','terminado','und',12,  5,false,NULL,1),
 ('Cheesecake de fresa',        'Repostería y pastelería','terminado','und', 1, 60,false,NULL,1),
 ('Cheesecake de chocolate',    'Repostería y pastelería','terminado','und', 1, 60,false,NULL,1),
 ('Merengues',                  'Repostería y pastelería','terminado','und',40,  3,false,NULL,1),
-('Macarrones clásicos',        'Repostería y pastelería','terminado','und',40,  3,false,NULL,1),
-('Helado artesanal',           'Repostería y pastelería','terminado','L',  1.3,46,false,NULL,1),
+('Macarrones clásicos',        'Repostería y pastelería','terminado','und',50,  2,false,NULL,1),
+('Helado artesanal',           'Repostería y pastelería','terminado','L',  1.5,40,false,NULL,1),
 ('Galletas panderos',          'Repostería y pastelería','terminado','und',60,  1,false,NULL,1),
 ('Cocadas',                    'Repostería y pastelería','terminado','und',20,  2,false,NULL,1),
 ('Alfajores',                  'Repostería y pastelería','terminado','und',30,  2,false,NULL,1),
 ('Galleta de chocolate',       'Repostería y pastelería','terminado','und',40,  2,false,NULL,1),
 ('Polvorosas',                 'Repostería y pastelería','terminado','und',40,  2,false,NULL,1),
 ('Galleta refrigerada',        'Repostería y pastelería','terminado','und',40,  2,false,NULL,1),
-('Donas',                      'Repostería y pastelería','terminado','und',15,  6,false,NULL,1),
+('Donas',                      'Repostería y pastelería','terminado','und',18,  5,false,NULL,1),
 ('Churros',                    'Repostería y pastelería','terminado','und',30,  2,false,NULL,1),
 ('Panetone',                   'Repostería y pastelería','terminado','und', 1,240,false,NULL,1),
 -- ===== TERMINADOS: Panadería =====
 ('Croissant',                  'Panadería','terminado','und',16, 11,true, 'Mañana',             20),
 ('Pasta danesa',               'Panadería','terminado','und',15, 12,false,NULL,1),
-('Mogolla dulce',              'Panadería','terminado','und',12, 10,false,NULL,1),
+('Mogolla dulce',              'Panadería','terminado','und',14,  9,false,NULL,1),
 ('Mogollitas de canela',       'Panadería','terminado','und',20,  6,false,NULL,1),
 ('Cucas',                      'Panadería','terminado','und',20,  3,false,NULL,1),
 ('Caracoles',                  'Panadería','terminado','und',40,  4,false,NULL,1),
 ('Pan dulce - roscones',       'Panadería','terminado','und',25,  6,true, 'Mañana',             20),
-('Pan con queso',              'Panadería','terminado','und',15,  8,true, 'Mañana|Media tarde', 30),
+('Pan con queso',              'Panadería','terminado','und',15,  8,true, 'Mañana|Atardecer'  , 30),
 ('Pan granada',                'Panadería','terminado','und',12, 10,false,NULL,1),
 ('Pan huevito o yema',         'Panadería','terminado','und',15,  8,false,NULL,1),
 ('Pan de mija o mariquiteño',  'Panadería','terminado','und',16,  8,false,NULL,1),
-('Pan rey',                    'Panadería','terminado','und',15,  8,false,NULL,1),   -- SIN RECETA en el script original
 ('Pan chicharrona',            'Panadería','terminado','und',20,  6,false,NULL,1),
 ('Pan hamburgo',               'Panadería','terminado','und',10, 12,false,NULL,1),
 ('Pan venezolano',             'Panadería','terminado','und', 2, 75,false,NULL,1),
-('Pan de banano',              'Panadería','terminado','und', 2, 45,false,NULL,1),
+('Pan de banano',              'Panadería','terminado','und', 3, 30,false,NULL,1),
 ('Pan de centeno',             'Panadería','terminado','und', 2, 75,false,NULL,1),
 ('Pan de avena',               'Panadería','terminado','und', 2, 75,false,NULL,1),
 ('Pan integral con miel',      'Panadería','terminado','und', 2, 75,false,NULL,1),
 ('Pan integral con salvado',   'Panadería','terminado','und', 2, 75,false,NULL,1),
-('Pan campesino',              'Panadería','terminado','und',12, 10,true, 'Mañana|Media tarde', 30),
-('Pan cáscara o leche',        'Panadería','terminado','und',15,  8,true, 'Mañana|Media tarde', 30),
+('Pan campesino',              'Panadería','terminado','und',12, 10,true, 'Mañana|Atardecer'  , 30),
+('Pan cáscara o leche',        'Panadería','terminado','und',15,  8,true, 'Mañana|Atardecer'  , 30),
 ('Pan coco',                   'Panadería','terminado','und',12, 10,true, 'Mañana',             30),
 ('Masa para tostadas',         'Panadería','terminado','und', 2, 90,false,NULL,1),
 ('Pan molde',                  'Panadería','terminado','und', 1,150,false,NULL,1),
@@ -145,7 +153,7 @@ INSERT INTO tmp_producto (nombre, categoria, tipo, unidad, rendimiento, tiempo, 
 ('Masa pan perro / hamburguesa','Panadería','terminado','und',12, 10,false,NULL,1),
 ('Pan de Aranda',              'Panadería','terminado','und', 2, 90,false,NULL,1),
 ('Pan ciabatta',               'Panadería','terminado','und', 6, 30,false,NULL,1),
-('Pan francés baguette',       'Panadería','terminado','und', 3, 60,true, 'Mañana|Media tarde', 15),
+('Pan francés baguette',       'Panadería','terminado','und', 3, 60,true, 'Mañana|Atardecer'  , 15),
 ('Focaccia',                   'Panadería','terminado','und', 1,150,false,NULL,1),
 -- ===== TERMINADOS: Snacks =====
 ('Quiche Lorraine',            'Snacks','terminado','und', 1, 60,false,NULL,1),
@@ -155,7 +163,7 @@ INSERT INTO tmp_producto (nombre, categoria, tipo, unidad, rendimiento, tiempo, 
 ('Empanadas de Cambray',       'Snacks','terminado','und',25,  4,false,NULL,1),
 ('Buñuelos',                   'Snacks','terminado','und',25,  3,true, 'Mañana',             30),
 ('Caliéntanos',                'Snacks','terminado','und',20,  6,false,NULL,1),
-('Pan de bono',                'Snacks','terminado','und',25,  3,true, 'Mañana|Media tarde', 30),
+('Pan de bono',                'Snacks','terminado','und',25,  3,true, 'Mañana|Atardecer'  , 30),
 ('Pan de yuca bogotano',       'Snacks','terminado','und',25,  3,true, 'Mañana',             30),
 ('Palitroques',                'Snacks','terminado','und',40,  2,false,NULL,1),
 ('Torcidos de sal',            'Snacks','terminado','und',20,  6,false,NULL,1),
@@ -206,7 +214,9 @@ INSERT INTO tmp_equivalencia (receta, insumo) VALUES
 --    'Componente:cantidad:unidad|...'. Si el componente es un intermedio
 --    con unidad 'und', significa "una tanda" de ese intermedio.
 --    Líneas corregidas para que la unidad cuadre con la del insumo:
---      Cubierta de pastillaje  Glicerina 45 g          → 36 ml (insumo en ml)
+--      Cubierta de pastillaje  Glicerina 45 g          → 36 ml (insumo en L)
+--      Helado artesanal        Sal 1 kg                → se quita (validado)
+--      Donas                   Aceite vegetal 1000 ml  → 150 ml (lo que absorbe la fritura)
 --      Torta de banano         Banano 500 g            → 4 und
 --      María Luisa             Naranja 2 und           → 400 g
 --                              Jugo de naranja 500 ml  → 1200 g de naranja (≈ 6 naranjas)
@@ -270,14 +280,14 @@ FROM (VALUES
 ('Cheesecake de chocolate','Galletas sultán:1:und|Mantequilla:160:g|Gelatina sin sabor:30:g|Crema de leche:250:ml|Cobertura de chocolate:500:g|Azúcar:250:g|Queso crema:500:g'),
 ('Merengues','Claras de huevo:7:und|Azúcar:500:g|Limón:150:g'),
 ('Macarrones clásicos','Almendra en polvo:300:g|Azúcar pulverizada:300:g|Claras de huevo:7:und|Azúcar:330:g|Agua:100:ml|Cremor tártaro:1:g'),
-('Helado artesanal','Pulpa de frutas:500:g|Azúcar:100:g|Crema de leche:200:ml|Leche condensada:200:g|Whip topping:200:g|Leche:125:ml|Sal:1:kg'),
+('Helado artesanal','Pulpa de frutas:500:g|Azúcar:100:g|Crema de leche:200:ml|Leche condensada:200:g|Whip topping:200:g|Leche:125:ml'),
 ('Galletas panderos','Azúcar pulverizada:200:g|Margarina:200:g|Huevos:2:und|Fécula:500:g|Harina de trigo:200:g'),
 ('Cocadas','Coco rallado:500:g|Azúcar:375:g|Claras de huevo:6:und|Harina de trigo:125:g'),
 ('Alfajores','Harina de trigo:375:g|Fécula:250:g|Margarina:375:g|Azúcar pulverizada:165:g|Esencia de coco:5:ml'),
 ('Galleta de chocolate','Margarina:250:g|Azúcar pulverizada:300:g|Cocoa:30:g|Yemas de huevo:3:und|Harina de trigo:500:g|Chips de chocolate:125:g'),
 ('Polvorosas','Margarina:250:g|Azúcar:400:g|Huevos:2:und|Esencia de banano:5:ml|Harina de trigo:250:g|Fécula:250:g|Bocadillo:100:g|Polvo de hornear:5:g'),
 ('Galleta refrigerada','Harina de trigo:500:g|Margarina dura:340:g|Azúcar pulverizada:200:g'),
-('Donas','Harina de trigo:500:g|Azúcar:90:g|Sal:5:g|Margarina:120:g|Huevos:2:und|Levadura:20:g|Azúcar pulverizada:100:g|Mermelada:250:g|Aceite vegetal:1000:ml'),
+('Donas','Harina de trigo:500:g|Azúcar:90:g|Sal:5:g|Margarina:120:g|Huevos:2:und|Levadura:20:g|Azúcar pulverizada:100:g|Mermelada:250:g|Aceite vegetal:150:ml'),
 ('Churros','Agua:750:ml|Azúcar:80:g|Margarina:250:g|Harina de trigo:500:g|Sal:10:g|Huevos:5:und'),
 ('Panetone','Harina de trigo:500:g|Levadura:30:g|Azúcar:100:g|Margarina:80:g|Huevos:1:und'),
 -- ===== PANADERÍA =====
@@ -342,9 +352,14 @@ FROM (
            COALESCE(ti.nombre, e.insumo, r.componente)                  AS componente,
            ti.nombre IS NOT NULL                                         AS es_intermedio,
            CASE WHEN ti.nombre IS NOT NULL AND r.unidad = 'und'
-                THEN r.cantidad * ti.rendimiento ELSE r.cantidad END     AS cantidad_tanda,
+                THEN r.cantidad * ti.rendimiento * 1000                  -- una tanda del intermedio, en g o ml
+                WHEN r.unidad IN ('kg', 'L') THEN r.cantidad * 1000
+                ELSE r.cantidad END                                      AS cantidad_tanda,
            CASE WHEN ti.nombre IS NOT NULL AND r.unidad = 'und'
-                THEN ti.unidad ELSE r.unidad END                         AS unidad
+                THEN CASE ti.unidad WHEN 'kg' THEN 'g' WHEN 'L' THEN 'ml' END
+                WHEN r.unidad = 'kg' THEN 'g'
+                WHEN r.unidad = 'L'  THEN 'ml'
+                ELSE r.unidad END                                        AS unidad
     FROM tmp_receta r
     LEFT JOIN tmp_producto     ti ON lower(ti.nombre) = lower(r.componente) AND ti.tipo = 'intermedio'
     LEFT JOIN tmp_equivalencia e  ON lower(e.receta)  = lower(r.componente)

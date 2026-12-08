@@ -148,8 +148,18 @@ const crearProd = (app, token, extra) =>
     .set('Authorization', `Bearer ${token}`)
     .send({ categoria: 'Panadería', stock: 10, tiempoProduccion: 5, imagen: IMG, ...extra })
 
-const INSUMO = { origen: 'INSUMO', idComponente: 1, nombre: 'Harina', cantidad: 1, unidad: 'kg' }
-const compProducto = (p, cantidad = 0.1) => ({ origen: 'PRODUCTO', idComponente: p.id, nombre: p.nombre, cantidad, unidad: 'kg' })
+const INSUMO = { origen: 'INSUMO', idComponente: 1, nombre: 'Harina', cantidad: 1000, unidad: 'g' }
+const compProducto = (p, cantidad = 100) => ({ origen: 'PRODUCTO', idComponente: p.id, nombre: p.nombre, cantidad, unidad: 'g' })
+
+test('La ficha técnica es por unidad: líneas en g, ml o und; en kg → 400', async () => {
+  const app = await crearApp()
+  const { body } = await loginAdmin(app)
+  const malo = await crearProd(app, body.token, { nombre: 'Masa kg', tipo: 'INTERMEDIO', esVendible: false, receta: [{ ...INSUMO, cantidad: 1, unidad: 'kg' }] })
+  assert.equal(malo.status, 400)
+  const ok = await crearProd(app, body.token, { nombre: 'Masa g', tipo: 'INTERMEDIO', esVendible: false, receta: [INSUMO] })
+  assert.equal(ok.status, 201)
+  assert.equal(ok.body.receta[0].unidad, 'g')
+})
 
 test('Intermedio no vendible se crea sin precio ni código (solo id) → 201', async () => {
   const app = await crearApp()

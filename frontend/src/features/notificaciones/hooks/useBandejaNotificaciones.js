@@ -1,11 +1,15 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react'
+import { obtenerPrivilegiosPanel } from '@features/auth/services/authService'
 import { notificacionesService } from '../services/notificacionesService'
-import { ordenarPorFecha } from '../utils/notificacionesHelpers'
+import { notificacionesVisibles, ordenarPorFecha } from '../utils/notificacionesHelpers'
 
 // Notificaciones del panel (campana y página de historial). Mientras haya un componente usándolo,
 // se revisan periódicamente el stock, los vencimientos y las órdenes de producción.
 export function useBandejaNotificaciones() {
-  const lista = useSyncExternalStore(notificacionesService.suscribir, notificacionesService.listar)
+  const todas = useSyncExternalStore(notificacionesService.suscribir, notificacionesService.listar)
+  // Cada rol ve solo las de sus módulos (sin privilegios conocidos = Gerente, ve todas)
+  const privilegios = obtenerPrivilegiosPanel()
+  const lista = useMemo(() => (privilegios ? notificacionesVisibles(todas, privilegios) : todas), [todas, privilegios])
 
   useEffect(() => notificacionesService.iniciarMonitoreo(), [])
 

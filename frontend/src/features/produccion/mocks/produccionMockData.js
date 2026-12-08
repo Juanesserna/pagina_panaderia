@@ -2,57 +2,58 @@ import { formatFecha } from '@features/produccion/utils/produccionHelpers'
 
 // TEMPORAL: datos de ejemplo. En el paso de hooks/services esto deja de importarse desde la página.
 
-// Receta de insumos por producto: cuánto de cada insumo se necesita por unidad producida.
+// Receta de insumos por producto: cuánto de cada insumo se necesita por unidad producida
+// (ficha técnica: por unidad, en g, ml o und).
 // En una integración real esto vendría de la base de datos de formulaciones.
 export const recetasProductos = {
   Jugo: [
-    { nombre: 'Fruta (naranja)', cantidad: 0.3, unidad: 'kg' },
-    { nombre: 'Azúcar', cantidad: 0.02, unidad: 'kg' },
-    { nombre: 'Agua', cantidad: 0.15, unidad: 'l' },
+    { nombre: 'Fruta (naranja)', cantidad: 300, unidad: 'g' },
+    { nombre: 'Azúcar', cantidad: 20, unidad: 'g' },
+    { nombre: 'Agua', cantidad: 150, unidad: 'ml' },
   ],
   Pan: [
-    { nombre: 'Harina de trigo', cantidad: 0.1, unidad: 'kg' },
-    { nombre: 'Levadura', cantidad: 0.005, unidad: 'kg' },
-    { nombre: 'Sal', cantidad: 0.002, unidad: 'kg' },
-    { nombre: 'Mantequilla', cantidad: 0.01, unidad: 'kg' },
+    { nombre: 'Harina de trigo', cantidad: 100, unidad: 'g' },
+    { nombre: 'Levadura', cantidad: 5, unidad: 'g' },
+    { nombre: 'Sal', cantidad: 2, unidad: 'g' },
+    { nombre: 'Mantequilla', cantidad: 10, unidad: 'g' },
   ],
   'Palito Q': [
-    { nombre: 'Harina de maíz', cantidad: 0.08, unidad: 'kg' },
-    { nombre: 'Queso en polvo', cantidad: 0.03, unidad: 'kg' },
-    { nombre: 'Aceite vegetal', cantidad: 0.005, unidad: 'l' },
-    { nombre: 'Sal', cantidad: 0.002, unidad: 'kg' },
+    { nombre: 'Harina de maíz', cantidad: 80, unidad: 'g' },
+    { nombre: 'Queso en polvo', cantidad: 30, unidad: 'g' },
+    { nombre: 'Aceite vegetal', cantidad: 5, unidad: 'ml' },
+    { nombre: 'Sal', cantidad: 2, unidad: 'g' },
   ],
   'Palito G': [
-    { nombre: 'Harina de maíz', cantidad: 0.12, unidad: 'kg' },
-    { nombre: 'Queso en polvo', cantidad: 0.04, unidad: 'kg' },
-    { nombre: 'Aceite vegetal', cantidad: 0.008, unidad: 'l' },
-    { nombre: 'Sal', cantidad: 0.003, unidad: 'kg' },
+    { nombre: 'Harina de maíz', cantidad: 120, unidad: 'g' },
+    { nombre: 'Queso en polvo', cantidad: 40, unidad: 'g' },
+    { nombre: 'Aceite vegetal', cantidad: 8, unidad: 'ml' },
+    { nombre: 'Sal', cantidad: 3, unidad: 'g' },
   ],
   'Pastel P': [
-    { nombre: 'Harina de trigo', cantidad: 0.15, unidad: 'kg' },
-    { nombre: 'Huevo', cantidad: 0.05, unidad: 'kg' },
-    { nombre: 'Azúcar', cantidad: 0.08, unidad: 'kg' },
-    { nombre: 'Mantequilla', cantidad: 0.06, unidad: 'kg' },
+    { nombre: 'Harina de trigo', cantidad: 150, unidad: 'g' },
+    { nombre: 'Huevo', cantidad: 50, unidad: 'g' },
+    { nombre: 'Azúcar', cantidad: 80, unidad: 'g' },
+    { nombre: 'Mantequilla', cantidad: 60, unidad: 'g' },
   ],
   'Pastel H': [
-    { nombre: 'Harina de trigo', cantidad: 0.15, unidad: 'kg' },
-    { nombre: 'Huevo', cantidad: 0.05, unidad: 'kg' },
-    { nombre: 'Azúcar', cantidad: 0.08, unidad: 'kg' },
-    { nombre: 'Chocolate', cantidad: 0.07, unidad: 'kg' },
-    { nombre: 'Mantequilla', cantidad: 0.04, unidad: 'kg' },
+    { nombre: 'Harina de trigo', cantidad: 150, unidad: 'g' },
+    { nombre: 'Huevo', cantidad: 50, unidad: 'g' },
+    { nombre: 'Azúcar', cantidad: 80, unidad: 'g' },
+    { nombre: 'Chocolate', cantidad: 70, unidad: 'g' },
+    { nombre: 'Mantequilla', cantidad: 40, unidad: 'g' },
   ],
   'Pastel A': [
-    { nombre: 'Harina de trigo', cantidad: 0.15, unidad: 'kg' },
-    { nombre: 'Huevo', cantidad: 0.05, unidad: 'kg' },
-    { nombre: 'Arequipe', cantidad: 0.09, unidad: 'kg' },
-    { nombre: 'Mantequilla', cantidad: 0.04, unidad: 'kg' },
+    { nombre: 'Harina de trigo', cantidad: 150, unidad: 'g' },
+    { nombre: 'Huevo', cantidad: 50, unidad: 'g' },
+    { nombre: 'Arequipe', cantidad: 90, unidad: 'g' },
+    { nombre: 'Mantequilla', cantidad: 40, unidad: 'g' },
   ],
   'Palito GQ': [
-    { nombre: 'Harina de maíz', cantidad: 0.1, unidad: 'kg' },
-    { nombre: 'Queso en polvo', cantidad: 0.05, unidad: 'kg' },
-    { nombre: 'Aceite vegetal', cantidad: 0.006, unidad: 'l' },
-    { nombre: 'Sal', cantidad: 0.002, unidad: 'kg' },
-    { nombre: 'Ajo en polvo', cantidad: 0.001, unidad: 'kg' },
+    { nombre: 'Harina de maíz', cantidad: 100, unidad: 'g' },
+    { nombre: 'Queso en polvo', cantidad: 50, unidad: 'g' },
+    { nombre: 'Aceite vegetal', cantidad: 6, unidad: 'ml' },
+    { nombre: 'Sal', cantidad: 2, unidad: 'g' },
+    { nombre: 'Ajo en polvo', cantidad: 1, unidad: 'g' },
   ],
 }
 

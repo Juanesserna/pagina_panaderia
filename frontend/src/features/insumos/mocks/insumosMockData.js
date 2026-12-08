@@ -10,6 +10,7 @@ export const initialCategorias = [
 ]
 
 export const initialUnidadesMedida = [
+  // Stock en kg, L o und; g y ml solo se usan en la ficha técnica (por unidad de producto)
   { id: 1, nombre: 'Kilogramo', abreviatura: 'kg' },
   { id: 2, nombre: 'Gramo', abreviatura: 'g' },
   { id: 3, nombre: 'Litro', abreviatura: 'L' },
@@ -100,10 +101,10 @@ export const initialInsumos = [
     nombre: 'Esencia de Vainilla Negra',
     descripcion: 'Extracto puro de vainilla',
     idCategoria: 5,
-    idUnidadMedida: 4,
-    stockActual: 890,
-    stockMinimo: 200,
-    costoMaximo: 350,
+    idUnidadMedida: 3,
+    stockActual: 0.89,
+    stockMinimo: 0.2,
+    costoMaximo: 350000,
     estado: true,
     lotes: [],
   },

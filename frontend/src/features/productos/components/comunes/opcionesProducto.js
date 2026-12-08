@@ -5,17 +5,23 @@ export const ESTADOS_PRODUCTO = ['Activo', 'Stock bajo', 'Agotado', 'Inactivo']
 // Estados que el gerente puede asignar manualmente
 export const ESTADOS_EDITABLES = ['Activo', 'Inactivo']
 
-// Unidades de medida (mismas abreviaturas que tb_unidad_medida)
+// Unidades de medida (mismas abreviaturas que tb_unidad_medida).
+// La panadería solo usa: L para líquidos, kg para sólidos y und para cantidades de producto.
 export const UNIDADES_PRODUCTO = [
   { value: 'und', label: 'Unidad (und)' },
   { value: 'kg', label: 'Kilogramo (kg)' },
-  { value: 'g', label: 'Gramo (g)' },
   { value: 'L', label: 'Litro (L)' },
-  { value: 'ml', label: 'Mililitro (ml)' },
 ]
 
-// Franjas de producción automática (mismos valores que tb_horario)
-export const FRANJAS_PRODUCCION = ['Mañana', 'Media mañana', 'Tarde', 'Media tarde', 'Noche']
+// Franjas de producción automática (mismos valores y horas que tb_horario)
+export const FRANJAS_PRODUCCION = ['Mañana', 'Media mañana', 'Tarde', 'Atardecer', 'Noche']
+export const HORA_FRANJA = {
+  Mañana: '6:00 a. m.',
+  'Media mañana': '10:00 a. m.',
+  Tarde: '1:00 p. m.',
+  Atardecer: '4:00 p. m.',
+  Noche: '6:00 p. m.',
+}
 
 // Tipos de producto (valor que viaja al backend y texto que se muestra)
 export const TIPOS_PRODUCTO = [

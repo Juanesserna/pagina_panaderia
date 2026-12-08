@@ -4,8 +4,12 @@ export const TIPOS = ['TERMINADO', 'INTERMEDIO']
 const ESTADOS_GUARDADOS = ['ACTIVO', 'INACTIVO']
 const ORIGENES = ['INSUMO', 'PRODUCTO']
 // Mismos valores que tb_unidad_medida (abreviatura) y tb_horario (descripcion)
-export const UNIDADES = ['kg', 'g', 'L', 'ml', 'und']
-export const HORARIOS = ['Mañana', 'Media mañana', 'Tarde', 'Media tarde', 'Noche']
+// La panadería solo usa: L para líquidos, kg para sólidos y und para cantidades de producto
+export const UNIDADES = ['kg', 'L', 'und']
+// La ficha técnica es por unidad de producto: sus cantidades van en g, ml o und
+export const UNIDADES_FICHA = ['g', 'ml', 'und']
+// Franjas de producción automática (tb_horario): 6:00, 10:00, 13:00, 16:00 y 18:00
+export const HORARIOS = ['Mañana', 'Media mañana', 'Tarde', 'Atardecer', 'Noche']
 
 // El producto se identifica solo por su id numérico (sin código PT/PI)
 export class Producto {
@@ -141,6 +145,9 @@ export class Producto {
       }
       if (!linea.unidad) {
         throw new ValidationError('Cada componente de la receta debe tener unidad de medida.')
+      }
+      if (!UNIDADES_FICHA.includes(linea.unidad)) {
+        throw new ValidationError(`La ficha técnica es por unidad: usa ${UNIDADES_FICHA.join(', ')} (no ${linea.unidad}).`)
       }
       const clave = `${linea.origen}:${linea.idComponente}`
       if (vistos.has(clave)) {

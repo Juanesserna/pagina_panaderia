@@ -287,3 +287,6 @@ export const calcularFichaProducto = (item, recetas) =>
 
 export const formatCantidadInsumo = (cantidad) =>
   cantidad % 1 === 0 ? cantidad : cantidad.toFixed(3).replace(/\.?0+$/, '')
+
+// Cantidad de la ficha con su unidad, legible: 2500 g → "2.5 kg", 300 ml → "300 ml"
+export { textoCantidad as cantidadConUnidad } from '@shared/utils/unidades'

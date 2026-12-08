@@ -2,6 +2,7 @@
 // Por ahora son mocks en memoria con delay simulado; cuando exista el
 // backend real, solo hay que cambiar el cuerpo de cada función (misma firma).
 import { initialCategorias, initialUnidadesMedida, initialInsumos } from '../mocks/insumosMockData'
+import { UNIDADES_STOCK } from '@shared/utils/unidades'
 
 const DELAY_MS = 300
 
@@ -21,6 +22,11 @@ export function getCategorias() {
 
 export function getUnidadesMedida() {
   return unidadesMedida
+}
+
+// Unidades en las que se maneja el stock de un insumo (kg, L, und). g y ml son solo para la ficha.
+export function getUnidadesStock() {
+  return unidadesMedida.filter((u) => UNIDADES_STOCK.includes(u.abreviatura))
 }
 
 export function fetchInsumos() {
