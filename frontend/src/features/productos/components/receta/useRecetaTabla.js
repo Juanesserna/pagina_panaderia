@@ -1,14 +1,15 @@
 // Importa los hooks de estado y efecto de React
 import { useState, useEffect } from 'react'
-// Importa las funciones que traen el catálogo de insumos y las unidades de medida
-import { fetchInsumos, getUnidadesMedida } from '@features/insumos/mocks/insumosMockService'
+// Cliente del backend (unidades de medida) y catálogo real de insumos
+import { http } from '@shared/api/http'
+import { fetchInsumos } from '@features/insumos/services/insumosService'
 // Importa la API de productos para cargar el catálogo de productos intermedios
 import { productosApi } from '../../api/productosApi'
 // Importa la clave única de un componente (origen + id) para detectar duplicados
 import { claveComponente } from './recetaUtils'
 
-// Un insumo está activo si su estado es true (datos de ejemplo) o 'Activo' (formularios)
-const estaActivo = (insumo) => insumo.estado === true || insumo.estado === 'Activo'
+// Un insumo está activo si su estado es true (así lo entrega insumosService)
+const estaActivo = (insumo) => insumo.estado === true
 
 // Fila vacía para agregar un insumo nuevo
 const filaVacia = () => ({
@@ -43,25 +44,27 @@ export default function useRecetaTabla({ insumos = [], onAgregarInsumo, onEditIn
 
   // Al montar, carga los catálogos de insumos, productos intermedios y unidades
   useEffect(() => {
-    const cargarCatalogos = async () => {
-      try {
-        const [insumosData, productosData, unidadesData] = await Promise.all([
-          fetchInsumos(),
-          productosApi.obtenerProductos({ tipo: 'INTERMEDIO', limite: 50 }),
-          Promise.resolve(getUnidadesMedida()),
-        ])
+    let vigente = true
+    Promise.all([
+      fetchInsumos(),
+      productosApi.obtenerProductos({ tipo: 'INTERMEDIO', limite: 50 }),
+      http.get('/catalogos/unidades'),
+    ])
+      .then(([insumosData, productosData, unidadesData]) => {
+        if (!vigente) return
         // Solo se pueden agregar insumos activos
         setInsumosCatalogo(insumosData.filter(estaActivo))
         // Solo productos de tipo INTERMEDIO
         setProductosCatalogo((productosData.datos || []).filter((p) => p.tipo === 'INTERMEDIO'))
         setUnidadesMedida(unidadesData)
-      } catch (error) {
-        console.error('Error cargando catálogos:', error)
-      } finally {
-        setLoading(false)
-      }
+      })
+      .catch((error) => console.error('Error cargando catálogos:', error))
+      .finally(() => {
+        if (vigente) setLoading(false)
+      })
+    return () => {
+      vigente = false
     }
-    cargarCatalogos()
   }, [])
 
   // Claves (origen + id) de los componentes que ya están en la receta

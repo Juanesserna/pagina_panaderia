@@ -5,11 +5,12 @@ function mapearProductoFrontend(p) {
   return {
     id: p.id,
     nombre: p.nombre,
+    idCategoria: p.idCategoria,
     categoria: p.categoria,
     tipo: p.tipo ?? 'TERMINADO',
     esVendible: p.esVendible ?? true,
     precioVenta: Number(p.precioVenta ?? p.precio ?? 0),
-    stock: Number(p.stockActual ?? p.stock ?? 0),
+    stock: Number(p.stock ?? 0),
     stockMinimo: p.stockMinimo == null ? undefined : Number(p.stockMinimo),
     cantMinimaProduccion: p.cantMinimaProduccion == null ? undefined : Number(p.cantMinimaProduccion),
     cantMaximaProduccion: p.cantMaximaProduccion == null ? undefined : Number(p.cantMaximaProduccion),

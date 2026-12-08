@@ -1,7 +1,6 @@
 // Composition root: único lugar donde se conectan implementaciones concretas con casos de uso.
 import { InMemoryVentaRepository } from '../infrastructure/ventas/InMemoryVentaRepository.js'
 import { InMemoryCatalogoClientes, InMemoryCatalogoProductos } from '../infrastructure/catalogos/InMemoryCatalogos.js'
-import { ProductoRepositoryInMemory } from '../infrastructure/catalogos/productoRepositoryInMemory.js'
 import { InMemoryUsuarioRepository } from '../infrastructure/auth/InMemoryUsuarioRepository.js'
 import { JwtTokenService } from '../infrastructure/auth/JwtTokenService.js'
 
@@ -38,6 +37,7 @@ import { InsumoRepositoryInMemory, InsumoRepositoryPostgres } from '../infrastru
 import { crearCasosInsumos } from '../application/insumos/casosInsumos.js'
 import { CompraRepositoryInMemory, CompraRepositoryPostgres } from '../infrastructure/compras/CompraRepositories.js'
 import { crearCasosCompras } from '../application/compras/casosCompras.js'
+import { ProductoRepositoryInMemory, ProductoRepositoryPostgres } from '../infrastructure/productos/ProductoRepositories.js'
 
 // Un solo pool por proceso, aunque el contenedor se arme varias veces
 let dbCompartida
@@ -89,13 +89,16 @@ export async function buildContainer(overrides = {}) {
   const ventaRepository = overrides.ventaRepository ?? new InMemoryVentaRepository()
   const catalogoClientes = overrides.catalogoClientes ?? new InMemoryCatalogoClientes()
   const catalogoProductos = overrides.catalogoProductos ?? new InMemoryCatalogoProductos()
-  const productoRepository = overrides.productoRepository ?? new ProductoRepositoryInMemory()
 
+  // Productos y fichas técnicas (fase 4.5)
+  const productoRepository = overrides.productoRepository ??
+    (db ? new ProductoRepositoryPostgres({ db }) : new ProductoRepositoryInMemory({ categoriaRepository }))
+  const depsProducto = { productoRepository, categoriaRepository, insumoRepository }
   const productos = overrides.productos ?? {
-    crearProducto: new CrearProducto({ productoRepository }),
+    crearProducto: new CrearProducto(depsProducto),
     listarProductos: new ListarProductos({ productoRepository }),
     obtenerProducto: new ObtenerProducto({ productoRepository }),
-    actualizarProducto: new ActualizarProducto({ productoRepository }),
+    actualizarProducto: new ActualizarProducto(depsProducto),
     cambiarEstadoProducto: new CambiarEstadoProducto({ productoRepository }),
     eliminarProducto: new EliminarProducto({ productoRepository }),
   }
@@ -134,5 +137,6 @@ export async function buildContainer(overrides = {}) {
     pedidos,
     catalogoClientes,
     catalogoProductos,
+    productoRepository,
   }
 }

@@ -20,6 +20,8 @@ import { useValidacionProducto } from '../hooks/useValidacionProducto'
 // Construye el estado inicial del formulario a partir del producto recibido
 const construirFormulario = (producto) => ({
   nombre: producto?.nombre ?? '',
+  // El selector trabaja con el id (texto); el nombre solo se usa si la categoría ya no está entre las opciones
+  idCategoria: producto?.idCategoria != null ? String(producto.idCategoria) : '',
   categoria: producto?.categoria ?? '',
   // El tipo no se puede cambiar: se muestra bloqueado
   tipo: producto?.tipo ?? 'TERMINADO',
@@ -98,7 +100,6 @@ export default function EditarProductoModal({
         ...formulario,
         esVendible,
         precioVenta: esVendible ? Number(formulario.precioVenta) || 0 : 0,
-        stockActual: Number(formulario.stockActual) || 0,
         stockMinimo: Number(formulario.stockMinimo) || 0,
         cantMinimaProduccion: Number(formulario.cantMinimaProduccion) || 1,
         cantMaximaProduccion: Number(formulario.cantMaximaProduccion) || 1,

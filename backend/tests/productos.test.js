@@ -1,381 +1,406 @@
+// Productos y fichas técnicas por HTTP. Las mismas pruebas corren:
+//   · en memoria (siempre)
+//   · contra PostgreSQL si hay TEST_DATABASE_URL (ver tests/db.test.js)
 import './setupEnv.js'
-import test from 'node:test'
+import test, { describe } from 'node:test'
 import assert from 'node:assert/strict'
 import request from 'supertest'
 import { createApp } from '../src/main/app.js'
 import { buildContainer } from '../src/main/container.js'
+import { crearDb, crearPool } from '../src/infrastructure/database/db.js'
+import { leerConfig } from '../src/main/config.js'
+import { ProductoRepositoryPostgres } from '../src/infrastructure/productos/ProductoRepositories.js'
+import { Producto } from '../src/domain/productos/Producto.js'
 
-const crearApp = async () => createApp(await buildContainer())
-
+const sufijo = String(Date.now()).slice(-7)
 // Todo producto vendible necesita imagen
 const IMG = 'https://placehold.co/600x400?text=Producto'
 
-const loginAdmin = async (app) =>
-  request(app).post('/api/auth/login').send({
-    email: process.env.SEED_ADMIN_EMAIL, password: process.env.SEED_ADMIN_PASSWORD,
-  })
+// El stock no se edita por la API (lo mueven Producción y Ventas): en las pruebas se pone directo
+function contenedorMemoria() {
+  let contenedor
+  const ponerStock = async (id, stock) => {
+    const p = contenedor.productoRepository.productos.find((x) => x.id === id)
+    p.stock = stock
+  }
+  return {
+    armar: async () => (contenedor = await buildContainer({ db: null })),
+    ponerStock,
+  }
+}
 
-test('GET /api/productos sin token → 401', async () => {
-  const r = await request(await crearApp()).get('/api/productos')
-  assert.equal(r.status, 401)
-})
+function contenedorPostgres(db) {
+  return {
+    armar: () => buildContainer({ db }),
+    ponerStock: (id, stock) => db.consulta('UPDATE tb_producto SET stock_actual = $2 WHERE id_producto = $1', [id, stock]),
+  }
+}
 
-test('POST /api/productos con imagen válida → 201', async () => {
-  const app = await crearApp()
-  const { body } = await loginAdmin(app)
-  const r = await request(app).post('/api/productos')
-    .set('Authorization', `Bearer ${body.token}`)
-    .send({
-      nombre: 'Pan Integral',
-      categoria: 'Panadería',
-      precio: 4000,
-      stock: 20,
-      tiempoProduccion: 5,
-      estado: 'ACTIVO',
-      imagen: 'https://images.unsplash.com/photo-1509440159596-0249088772ff?w=800',
+function pruebas(nombre, crear, { skip } = {}) {
+  describe(nombre, { skip }, () => {
+    let app
+    let api
+    let ponerStock
+    let categoria
+    let categoriaInsumo
+    let harina
+    let huevos
+    let leche
+    const n = (texto) => `${texto} ${sufijo}`
+
+    test.before(async () => {
+      const armado = crear()
+      ponerStock = armado.ponerStock
+      app = await createApp(await armado.armar())
+      const login = await request(app).post('/api/auth/login')
+        .send({ email: process.env.SEED_ADMIN_EMAIL, password: process.env.SEED_ADMIN_PASSWORD })
+      const auth = { Authorization: `Bearer ${login.body.token}` }
+      api = {
+        get: (url) => request(app).get(url).set(auth),
+        post: (url, body) => request(app).post(url).set(auth).send(body),
+        put: (url, body) => request(app).put(url).set(auth).send(body),
+        patch: (url, body) => request(app).patch(url).set(auth).send(body),
+        delete: (url) => request(app).delete(url).set(auth),
+      }
+
+      const [categorias, unidades] = await Promise.all([api.get('/api/categorias'), api.get('/api/catalogos/unidades')])
+      categoria = categorias.body.find((c) => c.tipo === 'producto' && c.activa)
+      categoriaInsumo = categorias.body.find((c) => c.tipo === 'insumo' && c.activa)
+      const unidad = (abrev) => unidades.body.find((u) => u.abreviatura === abrev).id
+      const insumo = async (nombre, abrev) => (await api.post('/api/insumos', {
+        nombre: n(nombre), idCategoria: categoriaInsumo.id, idUnidadMedida: unidad(abrev),
+      })).body
+      harina = await insumo('Harina productos', 'kg')
+      huevos = await insumo('Huevos productos', 'und')
+      leche = await insumo('Leche productos', 'L')
     })
-  assert.equal(r.status, 201)
-  assert.equal(r.body.nombre, 'Pan Integral')
-})
 
-test('POST /api/productos con imagen javascript: → 400', async () => {
-  const app = await crearApp()
-  const { body } = await loginAdmin(app)
-  const r = await request(app).post('/api/productos')
-    .set('Authorization', `Bearer ${body.token}`)
-    .send({
-      nombre: 'Producto Malo',
-      categoria: 'Panadería',
-      precio: 1000,
-      stock: 5,
-      tiempoProduccion: 5,
-      estado: 'ACTIVO',
-      imagen: 'javascript:alert(1)',
+    const crearProd = (extra) =>
+      api.post('/api/productos', { idCategoria: categoria.id, tiempoProduccion: 5, imagen: IMG, ...extra })
+    const lineaHarina = (cantidad = 1000) => ({ origen: 'INSUMO', idComponente: harina.id, cantidad, unidad: 'g' })
+    const compProducto = (p, cantidad = 100) => ({ origen: 'PRODUCTO', idComponente: p.id, cantidad, unidad: 'g' })
+    const masa = async (nombre, extra = {}) => (await crearProd({
+      nombre: n(nombre), tipo: 'INTERMEDIO', esVendible: false, unidadMedida: 'kg', receta: [lineaHarina()], ...extra,
+    })).body
+
+    test('Sin token → 401', async () => {
+      assert.equal((await request(app).get('/api/productos')).status, 401)
     })
-  assert.equal(r.status, 400)
-  assert.equal(r.body.code, 'VALIDATION_ERROR')
-})
 
-test('PUT /api/productos/:id → 200', async () => {
-  const app = await crearApp()
-  const { body } = await loginAdmin(app)
-  const creado = await request(app).post('/api/productos')
-    .set('Authorization', `Bearer ${body.token}`)
-    .send({
-      nombre: 'Para Actualizar',
-      categoria: 'Panadería',
-      precio: 3000,
-      stock: 10,
-      tiempoProduccion: 5,
-      estado: 'ACTIVO',
-      imagen: IMG,
+    test('Crear: nace con stock 0 (Agotado), con categoría por id y su nombre', async () => {
+      const r = await crearProd({ nombre: n('Pan Integral'), precio: 4000 })
+      assert.equal(r.status, 201)
+      assert.equal(r.body.nombre, n('Pan Integral'))
+      assert.equal(r.body.stock, 0)
+      assert.equal(r.body.estado, 'AGOTADO')
+      assert.equal(r.body.activo, true)
+      assert.equal(r.body.idCategoria, categoria.id)
+      assert.equal(r.body.categoria, categoria.nombre)
     })
-  const r = await request(app).put(`/api/productos/${creado.body.id}`)
-    .set('Authorization', `Bearer ${body.token}`)
-    .send({ nombre: 'Actualizado', precio: 3500 })
-  assert.equal(r.status, 200)
-  assert.equal(r.body.nombre, 'Actualizado')
-  assert.equal(r.body.precio, 3500)
-})
 
-test('PATCH /api/productos/:id/estado → 200', async () => {
-  const app = await crearApp()
-  const { body } = await loginAdmin(app)
-  const creado = await request(app).post('/api/productos')
-    .set('Authorization', `Bearer ${body.token}`)
-    .send({
-      nombre: 'Para Cambiar Estado',
-      categoria: 'Panadería',
-      precio: 2000,
-      stock: 5,
-      tiempoProduccion: 5,
-      estado: 'ACTIVO',
-      imagen: IMG,
+    test('El stock no se envía al crear ni al editar → 400', async () => {
+      const crear = await crearProd({ nombre: n('Con stock'), precio: 1000, stock: 20 })
+      assert.equal(crear.status, 400)
+      const p = (await crearProd({ nombre: n('Sin stock enviado'), precio: 1000 })).body
+      const editar = await api.put(`/api/productos/${p.id}`, { stock: 5 })
+      assert.equal(editar.status, 400)
     })
-  const r = await request(app).patch(`/api/productos/${creado.body.id}/estado`)
-    .set('Authorization', `Bearer ${body.token}`)
-    .send({ estado: 'INACTIVO' })
-  assert.equal(r.status, 200)
-  assert.equal(r.body.estado, 'INACTIVO')
-})
 
-test('DELETE /api/productos/:id → 204', async () => {
-  const app = await crearApp()
-  const { body } = await loginAdmin(app)
-  const creado = await request(app).post('/api/productos')
-    .set('Authorization', `Bearer ${body.token}`)
-    .send({
-      nombre: 'Para Eliminar',
-      categoria: 'Panadería',
-      precio: 1000,
-      stock: 1,
-      tiempoProduccion: 5,
-      estado: 'ACTIVO',
-      imagen: IMG,
+    test('Categoría: debe existir, ser de productos y estar activa', async () => {
+      const inexistente = await crearProd({ nombre: n('Cat inexistente'), precio: 1000, idCategoria: 999999 })
+      assert.equal(inexistente.status, 400)
+      const deInsumo = await crearProd({ nombre: n('Cat de insumo'), precio: 1000, idCategoria: categoriaInsumo.id })
+      assert.equal(deInsumo.status, 400)
+      const inactiva = (await api.post('/api/categorias', {
+        nombre: n('Cat inactiva'), tipo: 'producto', urlImagen: IMG,
+      })).body
+      await api.patch(`/api/categorias/${inactiva.id}/estado`, { activa: false })
+      const r = await crearProd({ nombre: n('Cat apagada'), precio: 1000, idCategoria: inactiva.id })
+      assert.equal(r.status, 400)
+      await api.delete(`/api/categorias/${inactiva.id}`)
     })
-  const r = await request(app).delete(`/api/productos/${creado.body.id}`)
-    .set('Authorization', `Bearer ${body.token}`)
-  assert.equal(r.status, 204)
-})
 
-test('GET /api/productos/:id inexistente → 404', async () => {
-  const app = await crearApp()
-  const { body } = await loginAdmin(app)
-  const r = await request(app).get('/api/productos/999999')
-    .set('Authorization', `Bearer ${body.token}`)
-  assert.equal(r.status, 404)
-  assert.equal(r.body.code, 'NOT_FOUND')
-})
+    test('Imagen javascript: → 400', async () => {
+      const r = await crearProd({ nombre: n('Producto Malo'), precio: 1000, imagen: 'javascript:alert(1)' })
+      assert.equal(r.status, 400)
+      assert.equal(r.body.code, 'VALIDATION_ERROR')
+    })
 
-test('GET /api/productos/:id existente → 200 con sus datos', async () => {
-  const app = await crearApp()
-  const { body } = await loginAdmin(app)
-  const r = await request(app).get('/api/productos/1')
-    .set('Authorization', `Bearer ${body.token}`)
-  assert.equal(r.status, 200)
-  assert.equal(r.body.id, 1)
-  assert.equal(r.body.nombre, 'Pan Baguette')
-})
+    test('PUT actualiza nombre y precio y conserva el stock', async () => {
+      const creado = (await crearProd({ nombre: n('Para Actualizar'), precio: 3000 })).body
+      await ponerStock(creado.id, 7)
+      const r = await api.put(`/api/productos/${creado.id}`, { nombre: n('Actualizado'), precio: 3500 })
+      assert.equal(r.status, 200)
+      assert.equal(r.body.nombre, n('Actualizado'))
+      assert.equal(r.body.precio, 3500)
+      assert.equal(r.body.stock, 7)
+    })
 
-const crearProd = (app, token, extra) =>
-  request(app).post('/api/productos')
-    .set('Authorization', `Bearer ${token}`)
-    .send({ categoria: 'Panadería', stock: 10, tiempoProduccion: 5, imagen: IMG, ...extra })
+    test('PATCH estado → 200; AGOTADO no se acepta al crear ni al cambiar estado', async () => {
+      const p = (await crearProd({ nombre: n('Para Cambiar Estado'), precio: 2000 })).body
+      const r = await api.patch(`/api/productos/${p.id}/estado`, { estado: 'INACTIVO' })
+      assert.equal(r.status, 200)
+      assert.equal(r.body.estado, 'INACTIVO')
+      assert.equal(r.body.activo, false)
+      assert.equal((await api.patch(`/api/productos/${p.id}/estado`, { estado: 'AGOTADO' })).status, 400)
+      assert.equal((await crearProd({ nombre: n('Estado malo'), precio: 1000, estado: 'AGOTADO' })).status, 400)
+    })
 
-const INSUMO = { origen: 'INSUMO', idComponente: 1, nombre: 'Harina', cantidad: 1000, unidad: 'g' }
-const compProducto = (p, cantidad = 100) => ({ origen: 'PRODUCTO', idComponente: p.id, nombre: p.nombre, cantidad, unidad: 'g' })
+    test('DELETE → 204 y luego 404', async () => {
+      const p = (await crearProd({ nombre: n('Para Eliminar'), precio: 1000 })).body
+      assert.equal((await api.delete(`/api/productos/${p.id}`)).status, 204)
+      const r = await api.get(`/api/productos/${p.id}`)
+      assert.equal(r.status, 404)
+      assert.equal(r.body.code, 'NOT_FOUND')
+    })
 
-test('La ficha técnica es por unidad: líneas en g, ml o und; en kg → 400', async () => {
-  const app = await crearApp()
-  const { body } = await loginAdmin(app)
-  const malo = await crearProd(app, body.token, { nombre: 'Masa kg', tipo: 'INTERMEDIO', esVendible: false, receta: [{ ...INSUMO, cantidad: 1, unidad: 'kg' }] })
-  assert.equal(malo.status, 400)
-  const ok = await crearProd(app, body.token, { nombre: 'Masa g', tipo: 'INTERMEDIO', esVendible: false, receta: [INSUMO] })
-  assert.equal(ok.status, 201)
-  assert.equal(ok.body.receta[0].unidad, 'g')
-})
+    test('Ficha técnica: líneas en g, ml o und de la misma familia del componente', async () => {
+      const enKg = await crearProd({ nombre: n('Masa kg'), tipo: 'INTERMEDIO', esVendible: false, receta: [{ ...lineaHarina(1), unidad: 'kg' }] })
+      assert.equal(enKg.status, 400)
+      const familiaMala = await crearProd({
+        nombre: n('Masa ml'), tipo: 'INTERMEDIO', esVendible: false, receta: [{ ...lineaHarina(), unidad: 'ml' }],
+      })
+      assert.equal(familiaMala.status, 400)
+      const ok = await crearProd({
+        nombre: n('Masa g'), tipo: 'INTERMEDIO', esVendible: false,
+        receta: [lineaHarina(), { origen: 'INSUMO', idComponente: huevos.id, cantidad: 2, unidad: 'und' },
+          { origen: 'INSUMO', idComponente: leche.id, cantidad: 250, unidad: 'ml', nombre: 'cualquier cosa' }],
+      })
+      assert.equal(ok.status, 201)
+      assert.deepEqual(ok.body.receta.map((l) => [l.unidad, l.cantidad]), [['g', 1000], ['und', 2], ['ml', 250]])
+      // El nombre de cada línea lo pone el servidor
+      assert.equal(ok.body.receta[2].nombre, leche.nombre)
+    })
 
-test('Intermedio no vendible se crea sin precio ni código (solo id) → 201', async () => {
-  const app = await crearApp()
-  const { body } = await loginAdmin(app)
-  const r = await crearProd(app, body.token, { nombre: 'Masa X', tipo: 'INTERMEDIO', esVendible: false })
-  assert.equal(r.status, 201)
-  assert.equal(r.body.esVendible, false)
-  assert.equal(typeof r.body.id, 'number')
-  assert.equal(r.body.codigo, undefined)
-  // Aunque se envíe imagen, un no vendible la guarda en null
-  assert.equal(r.body.imagen, null)
-})
+    test('Ficha técnica: un insumo inexistente o inactivo no se agrega', async () => {
+      const noExiste = await crearProd({
+        nombre: n('Masa fantasma'), tipo: 'INTERMEDIO', esVendible: false, receta: [{ ...lineaHarina(), idComponente: 999999 }],
+      })
+      assert.equal(noExiste.status, 400)
+      const apagado = (await api.post('/api/insumos', {
+        nombre: n('Insumo apagado'), idCategoria: categoriaInsumo.id, idUnidadMedida: harina.idUnidadMedida, activo: false,
+      })).body
+      const r = await crearProd({
+        nombre: n('Masa con apagado'), tipo: 'INTERMEDIO', esVendible: false, receta: [{ ...lineaHarina(), idComponente: apagado.id }],
+      })
+      assert.equal(r.status, 400)
+    })
 
-test('Un Intermedio que deja de ser vendible pierde la imagen', async () => {
-  const app = await crearApp()
-  const { body } = await loginAdmin(app)
-  const masa = await crearProd(app, body.token, { nombre: 'Masa venta', tipo: 'INTERMEDIO', esVendible: true, precio: 8000 })
-  assert.equal(masa.body.imagen, IMG)
-  const r = await request(app).put(`/api/productos/${masa.body.id}`)
-    .set('Authorization', `Bearer ${body.token}`)
-    .send({ esVendible: false, precio: 0 })
-  assert.equal(r.status, 200)
-  assert.equal(r.body.imagen, null)
-})
+    test('Intermedio no vendible: sin precio ni imagen, aunque se envíen', async () => {
+      const r = await crearProd({ nombre: n('Masa X'), tipo: 'INTERMEDIO', esVendible: false, precio: 500 })
+      assert.equal(r.status, 201)
+      assert.equal(r.body.esVendible, false)
+      assert.equal(typeof r.body.id, 'number')
+      assert.equal(r.body.codigo, undefined)
+      assert.equal(r.body.imagen, null)
+      assert.equal(r.body.precio, 0)
+    })
 
-test('Terminado no vendible → 400', async () => {
-  const app = await crearApp()
-  const { body } = await loginAdmin(app)
-  const r = await crearProd(app, body.token, { nombre: 'Pastel malo', tipo: 'TERMINADO', esVendible: false, precio: 1000 })
-  assert.equal(r.status, 400)
-})
+    test('Un Intermedio que deja de ser vendible pierde la imagen', async () => {
+      const m = (await crearProd({ nombre: n('Masa venta'), tipo: 'INTERMEDIO', esVendible: true, precio: 8000 })).body
+      assert.equal(m.imagen, IMG)
+      const r = await api.put(`/api/productos/${m.id}`, { esVendible: false, precio: 0 })
+      assert.equal(r.status, 200)
+      assert.equal(r.body.imagen, null)
+    })
 
-test('Producto vendible sin precio → 400', async () => {
-  const app = await crearApp()
-  const { body } = await loginAdmin(app)
-  const r = await crearProd(app, body.token, { nombre: 'Sin precio', precio: 0 })
-  assert.equal(r.status, 400)
-})
+    test('Terminado no vendible, vendible sin precio o sin imagen → 400', async () => {
+      assert.equal((await crearProd({ nombre: n('Pastel malo'), tipo: 'TERMINADO', esVendible: false, precio: 1000 })).status, 400)
+      assert.equal((await crearProd({ nombre: n('Sin precio'), precio: 0 })).status, 400)
+      assert.equal((await crearProd({ nombre: n('Pan sin foto'), precio: 1000, imagen: undefined })).status, 400)
+      const sinFoto = await crearProd({ nombre: n('Masa sin foto'), tipo: 'INTERMEDIO', esVendible: false, imagen: undefined })
+      assert.equal(sinFoto.status, 201)
+    })
 
-test('Nombre duplicado (sin distinguir mayúsculas) → 400', async () => {
-  const app = await crearApp()
-  const { body } = await loginAdmin(app)
-  await crearProd(app, body.token, { nombre: 'Masa Dup', tipo: 'INTERMEDIO', esVendible: false })
-  const r = await crearProd(app, body.token, { nombre: 'masa dup', tipo: 'INTERMEDIO', esVendible: false })
-  assert.equal(r.status, 400)
-})
+    test('Nombre duplicado (sin distinguir mayúsculas ni espacios) → 409', async () => {
+      await masa('Masa Dup')
+      const r = await crearProd({ nombre: `  masa   dup ${sufijo}`, tipo: 'INTERMEDIO', esVendible: false })
+      assert.equal(r.status, 409)
+      const otro = await masa('Masa Dup 2')
+      const renombrar = await api.put(`/api/productos/${otro.id}`, { nombre: n('MASA DUP') })
+      assert.equal(renombrar.status, 409)
+    })
 
-test('El tipo no se puede modificar → 400', async () => {
-  const app = await crearApp()
-  const { body } = await loginAdmin(app)
-  const masa = await crearProd(app, body.token, { nombre: 'Masa Tipo', tipo: 'INTERMEDIO', esVendible: false })
-  const r = await request(app).put(`/api/productos/${masa.body.id}`)
-    .set('Authorization', `Bearer ${body.token}`)
-    .send({ tipo: 'TERMINADO' })
-  assert.equal(r.status, 400)
-})
+    test('El tipo no se puede modificar → 400', async () => {
+      const m = await masa('Masa Tipo')
+      assert.equal((await api.put(`/api/productos/${m.id}`, { tipo: 'TERMINADO' })).status, 400)
+    })
 
-test('Un Terminado no puede ser componente de otra receta → 400', async () => {
-  const app = await crearApp()
-  const { body } = await loginAdmin(app)
-  const a = await crearProd(app, body.token, { nombre: 'Pastel A', precio: 5000 })
-  const r = await crearProd(app, body.token, { nombre: 'Pastel B', precio: 5000, receta: [compProducto(a.body)] })
-  assert.equal(r.status, 400)
-})
+    test('Componentes: un Terminado o un Intermedio sin receta no sirven; un Intermedio solo lleva insumos', async () => {
+      const terminado = (await crearProd({ nombre: n('Pastel A'), precio: 5000 })).body
+      assert.equal((await crearProd({ nombre: n('Pastel B'), precio: 5000, receta: [compProducto(terminado)] })).status, 400)
+      const sinReceta = await masa('Masa vacía', { receta: [] })
+      assert.equal((await crearProd({ nombre: n('Pastel C'), precio: 5000, receta: [compProducto(sinReceta)] })).status, 400)
+      const conReceta = await masa('Masa A')
+      const r = await crearProd({ nombre: n('Masa B'), tipo: 'INTERMEDIO', esVendible: false, receta: [compProducto(conReceta)] })
+      assert.equal(r.status, 400)
+    })
 
-test('Un Intermedio no puede contener otros productos en su receta → 400', async () => {
-  const app = await crearApp()
-  const { body } = await loginAdmin(app)
-  const a = await crearProd(app, body.token, { nombre: 'Masa A', tipo: 'INTERMEDIO', esVendible: false, receta: [INSUMO] })
-  const r = await crearProd(app, body.token, {
-    nombre: 'Masa B', tipo: 'INTERMEDIO', esVendible: false, receta: [compProducto(a.body)],
+    test('Un Intermedio usado en una receta no se elimina ni se inactiva (409)', async () => {
+      const m = await masa('Masa Uso')
+      const pastel = await crearProd({ nombre: n('Pastel Uso'), precio: 5000, receta: [compProducto(m, 80)] })
+      assert.equal(pastel.status, 201)
+      assert.equal(pastel.body.receta[0].nombre, m.nombre)
+
+      assert.equal((await api.delete(`/api/productos/${m.id}`)).status, 409)
+      assert.equal((await api.patch(`/api/productos/${m.id}/estado`, { estado: 'INACTIVO' })).status, 409)
+      assert.equal((await api.put(`/api/productos/${m.id}`, { estado: 'INACTIVO' })).status, 409)
+
+      // Si el producto que lo usa se inactiva, el intermedio ya se puede inactivar
+      await api.patch(`/api/productos/${pastel.body.id}/estado`, { estado: 'INACTIVO' })
+      assert.equal((await api.patch(`/api/productos/${m.id}/estado`, { estado: 'INACTIVO' })).status, 200)
+      // Pero sigue sin poder eliminarse mientras sea componente
+      assert.equal((await api.delete(`/api/productos/${m.id}`)).status, 409)
+      await api.delete(`/api/productos/${pastel.body.id}`)
+      assert.equal((await api.delete(`/api/productos/${m.id}`)).status, 204)
+    })
+
+    test('Editar sin enviar la receta la conserva; enviarla la reemplaza', async () => {
+      const m = await masa('Masa editable')
+      const sinReceta = await api.put(`/api/productos/${m.id}`, { stockMinimo: 3 })
+      assert.equal(sinReceta.status, 200)
+      assert.equal(sinReceta.body.receta.length, 1)
+      const nueva = await api.put(`/api/productos/${m.id}`, {
+        receta: [{ origen: 'INSUMO', idComponente: huevos.id, cantidad: 3, unidad: 'und' }],
+      })
+      assert.equal(nueva.status, 200)
+      assert.deepEqual(nueva.body.receta.map((l) => [l.idComponente, l.cantidad]), [[huevos.id, 3]])
+    })
+
+    test('Estado calculado: Agotado, Stock bajo y Activo; se puede filtrar', async () => {
+      const bajo = (await crearProd({ nombre: n('Pocas tortas'), precio: 1000, stockMinimo: 5 })).body
+      const justo = (await crearProd({ nombre: n('Justo el mínimo'), precio: 1000, stockMinimo: 5 })).body
+      const bien = (await crearProd({ nombre: n('Suficiente'), precio: 1000, stockMinimo: 5 })).body
+      await ponerStock(bajo.id, 3)
+      await ponerStock(justo.id, 5)
+      await ponerStock(bien.id, 6)
+      assert.equal((await api.get(`/api/productos/${bajo.id}`)).body.estado, 'STOCK_BAJO')
+      assert.equal((await api.get(`/api/productos/${justo.id}`)).body.estado, 'STOCK_BAJO')
+      assert.equal((await api.get(`/api/productos/${bien.id}`)).body.estado, 'ACTIVO')
+
+      const filtro = await api.get(`/api/productos?estado=STOCK_BAJO&limite=50&buscar=${sufijo}`)
+      assert.equal(filtro.status, 200)
+      const nombres = filtro.body.items.map((p) => p.nombre)
+      assert.ok(nombres.includes(bajo.nombre) && nombres.includes(justo.nombre) && !nombres.includes(bien.nombre))
+      assert.ok(filtro.body.items.every((p) => p.estado === 'STOCK_BAJO'))
+    })
+
+    test('GET /api/productos filtra por tipo, vendible y categoría, y pagina', async () => {
+      await masa('Masa filtro')
+      const inter = await api.get('/api/productos?tipo=INTERMEDIO&limite=50')
+      assert.equal(inter.status, 200)
+      assert.ok(inter.body.items.length >= 1)
+      assert.ok(inter.body.items.every((p) => p.tipo === 'INTERMEDIO'))
+      const noVend = await api.get('/api/productos?esVendible=false&limite=50')
+      assert.ok(noVend.body.items.length >= 1)
+      assert.ok(noVend.body.items.every((p) => p.esVendible === false))
+      const porCategoria = await api.get(`/api/productos?idCategoria=${categoria.id}&limite=50`)
+      assert.ok(porCategoria.body.items.every((p) => p.idCategoria === categoria.id))
+
+      const pagina = await api.get('/api/productos?limite=2&pagina=1')
+      assert.equal(pagina.body.items.length, 2)
+      assert.equal(pagina.body.pagina, 1)
+      assert.equal(pagina.body.totalPaginas, Math.ceil(pagina.body.total / 2))
+    })
+
+    test('La búsqueda encuentra por nombre (sin mayúsculas) y por id', async () => {
+      const p = (await crearProd({ nombre: n('Galleta Buscable'), precio: 1000 })).body
+      const porNombre = await api.get(`/api/productos?buscar=${encodeURIComponent(`galleta buscable ${sufijo}`)}`)
+      assert.ok(porNombre.body.items.some((x) => x.id === p.id))
+      const porId = await api.get(`/api/productos?buscar=${p.id}`)
+      assert.ok(porId.body.items.some((x) => x.id === p.id))
+      const comodin = await api.get('/api/productos?buscar=%25')
+      assert.equal(comodin.status, 200)
+    })
+
+    test('Producción: tiempo obligatorio si se fabrica; reventa sin tiempo', async () => {
+      assert.equal((await crearProd({ nombre: n('Sin tiempo'), precio: 1000, tiempoProduccion: undefined })).status, 400)
+      const reventa = await crearProd({ nombre: n('Gaseosa'), precio: 3000, requiereProduccion: false, tiempoProduccion: 10 })
+      assert.equal(reventa.status, 201)
+      assert.equal(reventa.body.requiereProduccion, false)
+      assert.equal(reventa.body.tiempoProduccion, null)
+    })
+
+    test('Producción automática: exige franjas válidas y que el producto se fabrique', async () => {
+      assert.equal((await crearProd({ nombre: n('Auto sin franja'), precio: 1000, produccionAutomatica: true })).status, 400)
+      assert.equal((await crearProd({
+        nombre: n('Auto franja mala'), precio: 1000, produccionAutomatica: true, horariosProduccion: ['Madrugada'],
+      })).status, 400)
+      assert.equal((await crearProd({
+        nombre: n('Auto reventa'), precio: 1000, requiereProduccion: false, produccionAutomatica: true, horariosProduccion: ['Tarde'],
+      })).status, 400)
+      const ok = await crearProd({
+        nombre: n('Buñuelo de la tarde'), precio: 1000, produccionAutomatica: true, horariosProduccion: ['Noche', 'Mañana'],
+      })
+      assert.equal(ok.status, 201)
+      // Ordenadas por hora
+      assert.deepEqual(ok.body.horariosProduccion, ['Mañana', 'Noche'])
+    })
+
+    test('Unidad de medida: solo kg, L o und', async () => {
+      assert.equal((await crearProd({ nombre: n('Unidad mala'), precio: 1000, unidadMedida: 'g' })).status, 400)
+      const ok = await crearProd({ nombre: n('Jugo natural'), precio: 1000, unidadMedida: 'L' })
+      assert.equal(ok.status, 201)
+      assert.equal(ok.body.unidadMedida, 'L')
+    })
+
+    test('PUT actualiza los datos de producción y las franjas', async () => {
+      const p = (await crearProd({ nombre: n('Pan editable'), precio: 1000 })).body
+      const auto = await api.put(`/api/productos/${p.id}`, {
+        unidadMedida: 'kg', tiempoProduccion: 12, produccionAutomatica: true, horariosProduccion: ['Tarde', 'Noche'],
+      })
+      assert.equal(auto.status, 200)
+      assert.equal(auto.body.unidadMedida, 'kg')
+      assert.equal(auto.body.tiempoProduccion, 12)
+      assert.deepEqual(auto.body.horariosProduccion, ['Tarde', 'Noche'])
+      const reventa = await api.put(`/api/productos/${p.id}`, { requiereProduccion: false, produccionAutomatica: false })
+      assert.equal(reventa.status, 200)
+      assert.equal(reventa.body.tiempoProduccion, null)
+      assert.deepEqual(reventa.body.horariosProduccion, [])
+    })
   })
-  assert.equal(r.status, 400)
-})
+}
 
-test('Un Intermedio usado en una receta no se elimina ni se inactiva', async () => {
-  const app = await crearApp()
-  const { body } = await loginAdmin(app)
-  const auth = { Authorization: `Bearer ${body.token}` }
-  const masa = await crearProd(app, body.token, { nombre: 'Masa Uso', tipo: 'INTERMEDIO', esVendible: false, receta: [INSUMO] })
-  const pastel = await crearProd(app, body.token, { nombre: 'Pastel Uso', precio: 5000, receta: [compProducto(masa.body)] })
-  assert.equal(pastel.status, 201)
+pruebas('Productos en memoria', contenedorMemoria)
 
-  const del = await request(app).delete(`/api/productos/${masa.body.id}`).set(auth)
-  assert.equal(del.status, 400)
-  const inact = await request(app).patch(`/api/productos/${masa.body.id}/estado`).set(auth).send({ estado: 'INACTIVO' })
-  assert.equal(inact.status, 400)
+const URL_PRUEBAS = process.env.TEST_DATABASE_URL
+let db
+const conDb = () => {
+  db ??= crearDb(crearPool(leerConfig({ DATABASE_URL: URL_PRUEBAS })))
+  return db
+}
+const sinBase = URL_PRUEBAS ? false : 'sin TEST_DATABASE_URL'
+pruebas('Productos en PostgreSQL', () => contenedorPostgres(conDb()), { skip: sinBase })
 
-  await request(app).delete(`/api/productos/${pastel.body.id}`).set(auth)
-  const inact2 = await request(app).patch(`/api/productos/${masa.body.id}/estado`).set(auth).send({ estado: 'INACTIVO' })
-  assert.equal(inact2.status, 200)
-})
-
-test('Agotado se calcula por stock cero', async () => {
-  const app = await crearApp()
-  const { body } = await loginAdmin(app)
-  const r = await crearProd(app, body.token, { nombre: 'Sin stock', precio: 1000, stock: 0 })
-  assert.equal(r.status, 201)
-  assert.equal(r.body.estado, 'AGOTADO')
-  assert.equal(r.body.activo, true)
-})
-
-test('GET /api/productos filtra por tipo y por vendible', async () => {
-  const app = await crearApp()
-  const { body } = await loginAdmin(app)
-  const auth = { Authorization: `Bearer ${body.token}` }
-  const inter = await request(app).get('/api/productos?tipo=INTERMEDIO').set(auth)
-  assert.equal(inter.status, 200)
-  assert.ok(inter.body.items.length >= 2)
-  assert.ok(inter.body.items.every((p) => p.tipo === 'INTERMEDIO'))
-  const noVend = await request(app).get('/api/productos?esVendible=false').set(auth)
-  assert.equal(noVend.status, 200)
-  assert.ok(noVend.body.items.length >= 1)
-  assert.ok(noVend.body.items.every((p) => p.esVendible === false))
-})
-
-test('El estado AGOTADO no se acepta al crear ni al cambiar estado → 400', async () => {
-  const app = await crearApp()
-  const { body } = await loginAdmin(app)
-  const malo = await crearProd(app, body.token, { nombre: 'Estado malo', precio: 1000, estado: 'AGOTADO' })
-  assert.equal(malo.status, 400)
-  const ok = await crearProd(app, body.token, { nombre: 'Estado ok', precio: 1000 })
-  const r = await request(app).patch(`/api/productos/${ok.body.id}/estado`)
-    .set('Authorization', `Bearer ${body.token}`)
-    .send({ estado: 'AGOTADO' })
-  assert.equal(r.status, 400)
-})
-
-test('Producción: un producto que se fabrica exige su tiempo; uno que no, no lo guarda', async () => {
-  const app = await crearApp()
-  const { body } = await loginAdmin(app)
-  const sinTiempo = await crearProd(app, body.token, { nombre: 'Sin tiempo', precio: 1000, tiempoProduccion: undefined })
-  assert.equal(sinTiempo.status, 400)
-  const reventa = await crearProd(app, body.token, {
-    nombre: 'Gaseosa', precio: 3000, requiereProduccion: false, tiempoProduccion: 10,
+describe('Productos en PostgreSQL: todo o nada', { skip: sinBase }, () => {
+  test('Si una línea de la ficha falla no queda el producto', async () => {
+    const repo = new ProductoRepositoryPostgres({ db: conDb() })
+    const { rows: [cat] } = await db.consulta(`SELECT id_categoria FROM tb_categorias WHERE tipo = 'producto' LIMIT 1`)
+    const nombre = `Rollback ${sufijo}`
+    const producto = new Producto({
+      nombre, idCategoria: cat.id_categoria, tipo: 'INTERMEDIO', esVendible: false, tiempoProduccion: 5,
+      receta: [{ origen: 'INSUMO', idComponente: 999999, cantidad: 10, unidad: 'g' }],
+    })
+    await assert.rejects(repo.guardar(producto))
+    const { rows } = await db.consulta('SELECT count(*) AS n FROM tb_producto WHERE nombre = $1', [nombre])
+    assert.equal(rows[0].n, 0)
   })
-  assert.equal(reventa.status, 201)
-  assert.equal(reventa.body.requiereProduccion, false)
-  assert.equal(reventa.body.tiempoProduccion, null)
-})
 
-test('Producción automática: exige franjas válidas y que el producto se fabrique', async () => {
-  const app = await crearApp()
-  const { body } = await loginAdmin(app)
-  const sinFranja = await crearProd(app, body.token, { nombre: 'Auto sin franja', precio: 1000, produccionAutomatica: true })
-  assert.equal(sinFranja.status, 400)
-  const franjaMala = await crearProd(app, body.token, {
-    nombre: 'Auto franja mala', precio: 1000, produccionAutomatica: true, horariosProduccion: ['Madrugada'],
+  test('Los productos de la semilla se leen con su ficha y su categoría', async () => {
+    const repo = new ProductoRepositoryPostgres({ db: conDb() })
+    const { datos, total } = await repo.buscarConFiltros({ tipo: 'TERMINADO', pagina: 1, limite: 5 })
+    assert.ok(total > 0)
+    assert.ok(datos.every((p) => p.categoria && p.tipo === 'TERMINADO'))
   })
-  assert.equal(franjaMala.status, 400)
-  const sinFabricar = await crearProd(app, body.token, {
-    nombre: 'Auto reventa', precio: 1000, requiereProduccion: false, produccionAutomatica: true, horariosProduccion: ['Tarde'],
-  })
-  assert.equal(sinFabricar.status, 400)
-  const ok = await crearProd(app, body.token, {
-    nombre: 'Buñuelo de la tarde', precio: 1000, unidadMedida: 'und', produccionAutomatica: true, horariosProduccion: ['Mañana', 'Noche'],
-  })
-  assert.equal(ok.status, 201)
-  assert.deepEqual(ok.body.horariosProduccion, ['Mañana', 'Noche'])
 })
 
-test('Unidad de medida: solo las de la base de datos', async () => {
-  const app = await crearApp()
-  const { body } = await loginAdmin(app)
-  const mala = await crearProd(app, body.token, { nombre: 'Unidad mala', precio: 1000, unidadMedida: 'lt' })
-  assert.equal(mala.status, 400)
-  const ok = await crearProd(app, body.token, { nombre: 'Jugo natural', precio: 1000, unidadMedida: 'L' })
-  assert.equal(ok.status, 201)
-  assert.equal(ok.body.unidadMedida, 'L')
-})
-
-test('PUT actualiza los datos de producción', async () => {
-  const app = await crearApp()
-  const { body } = await loginAdmin(app)
-  const auth = { Authorization: `Bearer ${body.token}` }
-  const p = await crearProd(app, body.token, { nombre: 'Pan editable', precio: 1000 })
-  const auto = await request(app).put(`/api/productos/${p.body.id}`).set(auth).send({
-    unidadMedida: 'kg', tiempoProduccion: 12, produccionAutomatica: true, horariosProduccion: ['Tarde', 'Noche'],
-  })
-  assert.equal(auto.status, 200)
-  assert.equal(auto.body.unidadMedida, 'kg')
-  assert.equal(auto.body.tiempoProduccion, 12)
-  assert.deepEqual(auto.body.horariosProduccion, ['Tarde', 'Noche'])
-  const reventa = await request(app).put(`/api/productos/${p.body.id}`).set(auth).send({
-    requiereProduccion: false, produccionAutomatica: false,
-  })
-  assert.equal(reventa.status, 200)
-  assert.equal(reventa.body.tiempoProduccion, null)
-  assert.deepEqual(reventa.body.horariosProduccion, [])
-})
-
-test('Vendible sin imagen → 400; no vendible sin imagen → 201', async () => {
-  const app = await crearApp()
-  const { body } = await loginAdmin(app)
-  const sinImagen = await crearProd(app, body.token, { nombre: 'Pan sin foto', precio: 1000, imagen: undefined })
-  assert.equal(sinImagen.status, 400)
-  const intermedio = await crearProd(app, body.token, { nombre: 'Masa sin foto', tipo: 'INTERMEDIO', esVendible: false, imagen: undefined })
-  assert.equal(intermedio.status, 201)
-})
-
-test('Stock bajo se calcula con el stock mínimo y se puede filtrar', async () => {
-  const app = await crearApp()
-  const { body } = await loginAdmin(app)
-  const auth = { Authorization: `Bearer ${body.token}` }
-  const bajo = await crearProd(app, body.token, { nombre: 'Pocas tortas', precio: 1000, stock: 3, stockMinimo: 5 })
-  assert.equal(bajo.status, 201)
-  assert.equal(bajo.body.estado, 'STOCK_BAJO')
-  assert.equal(bajo.body.activo, true)
-  const justo = await crearProd(app, body.token, { nombre: 'Justo el mínimo', precio: 1000, stock: 5, stockMinimo: 5 })
-  assert.equal(justo.body.estado, 'STOCK_BAJO')
-  const bien = await crearProd(app, body.token, { nombre: 'Suficiente', precio: 1000, stock: 6, stockMinimo: 5 })
-  assert.equal(bien.body.estado, 'ACTIVO')
-  const filtro = await request(app).get('/api/productos?estado=STOCK_BAJO&limite=50').set(auth)
-  assert.equal(filtro.status, 200)
-  assert.ok(filtro.body.items.some((p) => p.nombre === 'Pocas tortas'))
-  assert.ok(filtro.body.items.every((p) => p.estado === 'STOCK_BAJO'))
-})
-
-test('La búsqueda encuentra un producto por su id', async () => {
-  const app = await crearApp()
-  const { body } = await loginAdmin(app)
-  const r = await request(app).get('/api/productos?buscar=3').set({ Authorization: `Bearer ${body.token}` })
-  assert.equal(r.status, 200)
-  assert.ok(r.body.items.some((p) => p.id === 3))
+// En la base de pruebas se borra lo creado (primero los que usan componentes)
+test.after(async () => {
+  if (!db) return
+  const patron = `% ${sufijo}`
+  await db.consulta(`DELETE FROM tb_detalle_fichas WHERE id_producto IN (SELECT id_producto FROM tb_producto WHERE nombre LIKE $1)`, [patron])
+  await db.consulta(`DELETE FROM tb_producto WHERE nombre LIKE $1`, [patron])
+  await db.consulta(`DELETE FROM tb_insumo WHERE nombre LIKE $1`, [patron])
+  await db.consulta(`DELETE FROM tb_categorias WHERE nombre LIKE $1`, [patron])
+  await db.cerrar()
 })

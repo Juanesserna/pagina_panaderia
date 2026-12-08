@@ -2,7 +2,7 @@ import { Router } from 'express'
 import { z } from 'zod'
 import { validar } from './validar.js'
 import { requireRol } from './auth.middleware.js'
-import { UNIDADES, HORARIOS } from '../../domain/productos/Producto.js'
+import { UNIDADES, HORARIOS, MAX_NOMBRE, MAX_PRECIO, MAX_ENTERO, MAX_CANTIDAD_FICHA } from '../../domain/productos/Producto.js'
 
 const opt = (s) => z.preprocess((v) => (v === '' ? undefined : v), s.optional())
 
@@ -16,7 +16,7 @@ const idParam = z.object({
 
 const listarQuery = z.object({
   buscar: opt(z.string().trim().max(100)),
-  categoria: opt(z.string().trim().max(60)),
+  idCategoria: opt(z.coerce.number().int().positive()),
   estado: opt(z.enum(ESTADOS_FILTRO)),
   tipo: opt(z.enum(TIPOS)),
   esVendible: opt(z.enum(['true', 'false'])),
@@ -26,51 +26,53 @@ const listarQuery = z.object({
 
 const imagenUrl = opt(z.string().trim().max(500).refine((u) => /^https?:\/\//.test(u), { message: 'La imagen debe ser http:// o https://' }))
 
-// Una línea de receta: un insumo o un producto Intermedio, con unidad y cantidad
+const entero = (min) => z.number().int().min(min).max(MAX_ENTERO)
+
+// Una línea de receta: un insumo o un producto Intermedio, con unidad y cantidad.
+// El nombre es opcional: el servidor pone el nombre real del componente.
 const lineaReceta = z.object({
   origen: z.enum(['INSUMO', 'PRODUCTO']),
-  idComponente: z.union([z.string().trim().min(1).max(50), z.number()]),
-  nombre: z.string().trim().min(1).max(100),
-  cantidad: z.number().positive(),
+  idComponente: z.number().int().positive().max(MAX_ENTERO),
+  nombre: z.string().trim().max(MAX_NOMBRE).optional(),
+  cantidad: z.number().positive().max(MAX_CANTIDAD_FICHA),
   unidad: z.string().trim().min(1).max(20),
-})
+}).strict()
 
+// El stock no se envía: todo producto nace en 0 y lo mueven Producción y Ventas
 const crearBody = z.object({
-  nombre: z.string().trim().min(1).max(100),
-  categoria: z.string().trim().min(1).max(60),
+  nombre: z.string().trim().min(1).max(MAX_NOMBRE),
+  idCategoria: z.number().int().positive().max(MAX_ENTERO),
   tipo: z.enum(TIPOS).default('TERMINADO'),
   esVendible: z.boolean().default(true),
-  precio: z.number().min(0).default(0),
-  stock: z.number().int().min(0),
-  stockMinimo: z.number().int().min(0).default(0),
-  cantMinimaProduccion: z.number().int().min(1).default(1),
-  cantMaximaProduccion: z.number().int().min(1).default(100),
+  precio: z.number().min(0).max(MAX_PRECIO).default(0),
+  stockMinimo: entero(0).default(0),
+  cantMinimaProduccion: entero(1).default(1),
+  cantMaximaProduccion: entero(1).default(100),
   estado: z.enum(ESTADOS_GUARDADOS).default('ACTIVO'),
   receta: z.array(lineaReceta).max(100).default([]),
   imagen: imagenUrl.default(undefined),
   unidadMedida: z.enum(UNIDADES).default('und'),
   requiereProduccion: z.boolean().default(true),
-  tiempoProduccion: z.number().int().min(1).nullable().optional(),
+  tiempoProduccion: entero(1).nullable().optional(),
   produccionAutomatica: z.boolean().default(false),
   horariosProduccion: z.array(z.enum(HORARIOS)).max(HORARIOS.length).default([]),
 }).strict()
 
 const actualizarBody = z.object({
-  nombre: opt(z.string().trim().min(1).max(100)),
-  categoria: opt(z.string().trim().min(1).max(60)),
+  nombre: opt(z.string().trim().min(1).max(MAX_NOMBRE)),
+  idCategoria: opt(z.number().int().positive().max(MAX_ENTERO)),
   tipo: opt(z.enum(TIPOS)), // se acepta solo para detectar intentos de cambiarlo
   esVendible: opt(z.boolean()),
-  precio: opt(z.number().min(0)),
-  stock: opt(z.number().int().min(0)), // se ignora: el stock no se edita aquí
-  stockMinimo: opt(z.number().int().min(0)),
-  cantMinimaProduccion: opt(z.number().int().min(1)),
-  cantMaximaProduccion: opt(z.number().int().min(1)),
+  precio: opt(z.number().min(0).max(MAX_PRECIO)),
+  stockMinimo: opt(entero(0)),
+  cantMinimaProduccion: opt(entero(1)),
+  cantMaximaProduccion: opt(entero(1)),
   estado: opt(z.enum(ESTADOS_GUARDADOS)),
   receta: opt(z.array(lineaReceta).max(100)),
   imagen: imagenUrl,
   unidadMedida: opt(z.enum(UNIDADES)),
   requiereProduccion: opt(z.boolean()),
-  tiempoProduccion: z.number().int().min(1).nullable().optional(),
+  tiempoProduccion: entero(1).nullable().optional(),
   produccionAutomatica: opt(z.boolean()),
   horariosProduccion: opt(z.array(z.enum(HORARIOS)).max(HORARIOS.length)),
 }).strict()
