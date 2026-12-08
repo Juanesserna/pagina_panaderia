@@ -1,3 +1,4 @@
+import { obtenerPrivilegiosCuentaSesion } from '../../usuarios/services/usuariosService.js'
 import { clienteSesionMock } from '../mocks/sesionMockData.js'
 
 const SESSION_KEY = 'alhorno-session'
@@ -47,6 +48,11 @@ export function suscribirAuth(callback) {
     window.removeEventListener('alhorno-auth-change', callback)
     window.removeEventListener('storage', callback)
   }
+}
+
+// Lectura de privilegios para la sesión simulada del panel.
+export function obtenerPrivilegiosPanel() {
+  return obtenerPrivilegiosCuentaSesion()
 }
 
 // El cliente de la tienda sigue siendo el perfil de prueba del flujo público.

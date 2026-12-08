@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { UNIDADES_FICHA, unidadFicha } from '@shared/utils/unidades'
 import {
   Box,
   IconButton,
@@ -47,7 +48,16 @@ export default function EditableRow({
     onChange('insumoNombre', '')
   }
 
-  // Al elegir un insumo guarda su id y nombre, y autocompleta su unidad por defecto (editable)
+  // Unidad de la ficha para un componente: la ficha es por unidad de producto, así que
+  // un insumo en kg se escribe en g, uno en L en ml y uno en und en und.
+  const unidadDeFicha = (componente) => {
+    const unidadComponente =
+      unidadesMedida.find((u) => String(u.id) === String(componente?.idUnidadMedida))?.abreviatura ??
+      componente?.unidadMedida
+    return unidadesMedida.find((u) => u.abreviatura === unidadFicha(unidadComponente))
+  }
+
+  // Al elegir un insumo guarda su id y nombre, y pone la unidad de la ficha (g, ml o und)
   const handleInsumoChange = (event, value) => {
     const insumoId = String(valorSeleccionado(value))
     const insumoSeleccionado = catalogo.find((i) => String(i.id) === insumoId)
@@ -58,14 +68,10 @@ export default function EditableRow({
     }
     onChange('insumoId', insumoSeleccionado.id)
     onChange('insumoNombre', insumoSeleccionado.nombre)
-    if (insumoSeleccionado.idUnidadMedida) {
-      const unidad = unidadesMedida.find(
-        (u) => String(u.id) === String(insumoSeleccionado.idUnidadMedida)
-      )
-      if (unidad) {
-        onChange('unidadId', String(unidad.id))
-        onChange('unidadNombre', unidad.abreviatura)
-      }
+    const unidad = unidadDeFicha(insumoSeleccionado)
+    if (unidad) {
+      onChange('unidadId', String(unidad.id))
+      onChange('unidadNombre', unidad.abreviatura)
     }
   }
 
@@ -113,11 +119,16 @@ export default function EditableRow({
       disabled: false,
     })
   }
-  const opcionesUnidad = unidadesMedida.map((u) => ({
-    value: String(u.id),
-    etiqueta: `${u.nombre} (${u.abreviatura})`,
-    disabled: false,
-  }))
+  // Solo g, ml o und; con un componente elegido, solo la que le corresponde
+  const componenteFila = catalogo.find((i) => String(i.id) === String(fila.insumoId))
+  const unidadEsperada = componenteFila ? unidadDeFicha(componenteFila)?.abreviatura : null
+  const opcionesUnidad = unidadesMedida
+    .filter((u) => UNIDADES_FICHA.includes(u.abreviatura))
+    .map((u) => ({
+      value: String(u.id),
+      etiqueta: `${u.nombre} (${u.abreviatura})`,
+      disabled: Boolean(unidadEsperada) && u.abreviatura !== unidadEsperada,
+    }))
 
   return (
     <TableRow sx={{ backgroundColor: theme.palette.background.paper }}>

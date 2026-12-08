@@ -5,7 +5,8 @@ import { Box } from '@mui/material'
 import { Navbar } from '@features/landing/components/Navbar'
 import { Footer } from '@features/landing/components/Footer'
 import { CartDrawer } from '@features/landing/components/CartDrawer'
-import { CartProvider, useCart } from '@features/landing/context/CartContext'
+import { CartProvider } from '@features/landing/context/CartContext'
+import { useCart } from '@features/landing/context/useCart'
 import { ROUTES } from '@app/router/routes' // ← ajusta esta ruta
 
 function PublicShell() {

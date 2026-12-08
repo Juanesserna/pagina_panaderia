@@ -3,7 +3,7 @@ import { Box, Collapse, IconButton, Typography } from '@mui/material'
 import { IconChevronDown, IconChevronUp, IconToggleRight } from '@tabler/icons-react'
 import { StatusBadge } from '@shared/ui'
 import { estadoVariant } from '@features/produccion/constants/produccion.constants'
-import { calcularFichaProducto, cap, esEstadoFinal, formatCantidadInsumo, textoMerma } from '@features/produccion/utils/produccionHelpers'
+import { calcularFichaProducto, cantidadConUnidad, cap, esEstadoFinal, textoMerma } from '@features/produccion/utils/produccionHelpers'
 import DimLabel from '@features/produccion/components/common/DimLabel'
 
 const columnasFicha = { display: 'grid', gridTemplateColumns: '1fr 96px 96px', gap: 1, alignItems: 'center' }
@@ -30,10 +30,10 @@ function FichaTecnica({ ficha, cantidad, unidadMedida }) {
             {insumo.nombre}
           </Typography>
           <Typography variant="body2" sx={{ textAlign: 'right' }}>
-            {formatCantidadInsumo(insumo.porUnidad)} {insumo.unidad}
+            {cantidadConUnidad(insumo.porUnidad, insumo.unidad)}
           </Typography>
           <Typography variant="subtitle2" sx={{ textAlign: 'right' }}>
-            {formatCantidadInsumo(insumo.total)} {insumo.unidad}
+            {cantidadConUnidad(insumo.total, insumo.unidad)}
           </Typography>
         </Box>
       ))}

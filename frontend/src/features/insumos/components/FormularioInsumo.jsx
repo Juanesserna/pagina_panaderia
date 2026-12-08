@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Box, Stack, Typography } from '@mui/material'
 import { Button, Input, Modal, Select } from '@shared/ui'
 import { estadoOptions, formVacio } from '../constants/insumos.constants'
-import { getCategorias, getUnidadesMedida } from '../services/insumosService'
+import { getCategorias, getUnidadesStock } from '../services/insumosService'
 import { formatoMoneda, unidadAbrev } from '../utils/insumosHelpers'
 import { validarInsumo } from '../utils/insumosValidaciones'
 import { Campo } from './Campo'
@@ -31,7 +31,7 @@ function CuerpoFormulario({ modo, insumo, onGuardar, onCancelar }) {
   const [intentoGuardar, setIntentoGuardar] = useState(false)
 
   const categorias = getCategorias()
-  const unidades = getUnidadesMedida()
+  const unidades = getUnidadesStock()
 
   const errores = validarInsumo(form, { editando })
   const error = (campo) => (tocados[campo] || intentoGuardar ? errores[campo] ?? '' : '')

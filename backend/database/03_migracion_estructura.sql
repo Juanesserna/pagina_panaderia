@@ -6,7 +6,10 @@
 -- Recoge lo acordado el 2026-12-06:
 --   · Documento «Definición de las ocho tablas» (usuarios, clientes, empleados,
 --     tokens y consentimientos; referencias en ventas y órdenes).
---   · Permisos de los módulos Clientes y Empleados (66 → 76).
+--   · Permisos: módulos Clientes, Empleados, Notificaciones y Mis pedidos, y
+--     los permisos de cada rol (validados con el cliente el 2026-12-08).
+--   · Franjas de producción con sus horas (2026-12-08). Las reglas de unidades
+--     (stock en kg, L y und; fichas en g, ml y und) van en 06_triggers_productos.sql.
 --   · estado de insumos y productos en boolean (true = activo).
 --   · Tipos de notificación validados (CHECK de tb_notificaciones.tipo).
 --   · Un usuario es cliente o empleado, nunca ambos (trigger).
@@ -190,19 +193,82 @@ ALTER TABLE tb_notificaciones
     'NUEVA_VENTA', 'COMPROBANTE_PAGO', 'ORDEN_CREADA', 'ORDEN_TERMINADA'));
 
 -- ---------------------------------------------------------------------
--- 8. Permisos de Clientes y Empleados (66 → 76). Las mismas acciones que
---    ofrece cada módulo. Por ahora solo el Gerente; los demás roles se
---    ajustan desde el módulo Roles.
+-- 8. Permisos (validados con el cliente el 2026-12-08)
+--    a) Acciones nuevas: Clientes, Empleados, Notificaciones, Mis pedidos
+--       y las que faltaban en Ventas y Pedidos.
+--    b) Se rehacen los permisos de los 4 roles del sistema.
 -- ---------------------------------------------------------------------
 INSERT INTO tb_permisos (modulo, descripcion)
-SELECT m, a
-FROM unnest(ARRAY['Clientes', 'Empleados']) AS m
-CROSS JOIN unnest(ARRAY['Buscar', 'Crear', 'Editar', 'Ver detalle', 'Filtrar']) AS a;
+SELECT v.modulo, v.accion
+FROM (VALUES
+    ('Clientes', 'Buscar'), ('Clientes', 'Crear'), ('Clientes', 'Editar'),
+    ('Clientes', 'Ver detalle'), ('Clientes', 'Filtrar'),
+    ('Empleados', 'Buscar'), ('Empleados', 'Crear'), ('Empleados', 'Editar'),
+    ('Empleados', 'Ver detalle'), ('Empleados', 'Filtrar'),
+    ('Ventas', 'Anular venta'),
+    ('Pedidos', 'Ver detalle'), ('Pedidos', 'Ver abonos'), ('Pedidos', 'Cambiar estado'),
+    ('Pedidos', 'Generar orden de producción'),
+    ('Notificaciones', 'Ver notificaciones'),
+    ('Mis pedidos', 'Buscar'), ('Mis pedidos', 'Filtrar'), ('Mis pedidos', 'Ver detalle'),
+    ('Mis pedidos', 'Ver comprobante'), ('Mis pedidos', 'Subir comprobante')
+) AS v(modulo, accion)
+WHERE NOT EXISTS (SELECT 1 FROM tb_permisos p WHERE p.modulo = v.modulo AND p.descripcion = v.accion);
 
+DELETE FROM tb_roles_permisos rp
+USING tb_roles r
+WHERE r.id_rol = rp.id_rol AND r.nombre IN ('Gerente', 'Vendedor', 'Panadero', 'Cliente');
+
+-- Gerente: todo, menos "Mis pedidos" (es la vista del cliente con sus compras)
 INSERT INTO tb_roles_permisos (id_rol, id_permiso)
 SELECT r.id_rol, p.id_permiso
-FROM tb_roles r
-JOIN tb_permisos p ON p.modulo IN ('Clientes', 'Empleados')
-WHERE r.nombre = 'Gerente';
+FROM tb_roles r CROSS JOIN tb_permisos p
+WHERE r.nombre = 'Gerente' AND p.modulo <> 'Mis pedidos';
+
+-- Vendedor, Panadero y Cliente: solo las acciones de esta lista.
+-- El Vendedor consulta (sin crear, editar ni cambiar estados) Insumos, Proveedores,
+-- Compras, Productos y Producción; en Clientes además crea y edita; en Pedidos
+-- consulta abonos y comprobantes (sin registrar abonos ni cambiar estado); en
+-- Ventas tiene todo menos anular (lo hace el Gerente con su contraseña).
+-- El Panadero solo ve Producción y cambia el estado de las órdenes.
+INSERT INTO tb_roles_permisos (id_rol, id_permiso)
+SELECT r.id_rol, p.id_permiso
+FROM (VALUES
+    ('Vendedor', 'Insumos',        ARRAY['Buscar', 'Filtrar', 'Ver detalle']),
+    ('Vendedor', 'Proveedores',    ARRAY['Buscar', 'Filtrar', 'Ver detalle']),
+    ('Vendedor', 'Compras',        ARRAY['Buscar', 'Filtrar', 'Ver detalle']),
+    ('Vendedor', 'Productos',      ARRAY['Buscar', 'Filtrar', 'Ver detalle']),
+    ('Vendedor', 'Producción',     ARRAY['Buscar', 'Filtrar', 'Ver detalle']),
+    ('Vendedor', 'Clientes',       ARRAY['Buscar', 'Filtrar', 'Ver detalle', 'Crear', 'Editar']),
+    ('Vendedor', 'Pedidos',        ARRAY['Buscar', 'Filtrar', 'Ver detalle', 'Ver abonos', 'Ver comprobante']),
+    ('Vendedor', 'Ventas',         ARRAY['Buscar', 'Crear venta', 'Filtrar', 'Registrar captura de pago', 'Ver comprobante']),
+    ('Vendedor', 'Notificaciones', ARRAY['Ver notificaciones']),
+    ('Panadero', 'Producción',     ARRAY['Buscar', 'Filtrar', 'Ver detalle', 'Cambiar estado']),
+    ('Panadero', 'Notificaciones', ARRAY['Ver notificaciones']),
+    ('Cliente',  'Mis pedidos',    ARRAY['Buscar', 'Filtrar', 'Ver detalle', 'Ver comprobante', 'Subir comprobante'])
+) AS v(rol, modulo, acciones)
+JOIN tb_roles    r ON r.nombre = v.rol
+JOIN tb_permisos p ON p.modulo = v.modulo AND p.descripcion = ANY (v.acciones);
+
+-- Cada acción de la lista debe existir (si no, hay un error de escritura arriba)
+DO $$
+BEGIN
+    IF (SELECT count(*) FROM tb_roles_permisos rp JOIN tb_roles r ON r.id_rol = rp.id_rol
+        WHERE r.nombre IN ('Vendedor', 'Panadero', 'Cliente')) <> 41 THEN
+        RAISE EXCEPTION 'Los permisos de Vendedor, Panadero y Cliente no suman 41: revisar los nombres';
+    END IF;
+END $$;
+
+-- ---------------------------------------------------------------------
+-- 9. Franjas de producción (validadas el 2026-12-08)
+--    Mañana 6:00 · Media mañana 10:00 · Tarde 13:00 · Atardecer 16:00 · Noche 18:00
+--    "Media tarde" pasa a llamarse "Atardecer" (conserva sus productos).
+-- ---------------------------------------------------------------------
+UPDATE tb_horario SET descripcion = 'Atardecer' WHERE descripcion = 'Media tarde';
+
+UPDATE tb_horario h
+SET hora_inicio = v.hora::time
+FROM (VALUES ('Mañana', '06:00'), ('Media mañana', '10:00'), ('Tarde', '13:00'),
+             ('Atardecer', '16:00'), ('Noche', '18:00')) AS v(descripcion, hora)
+WHERE h.descripcion = v.descripcion;
 
 COMMIT;

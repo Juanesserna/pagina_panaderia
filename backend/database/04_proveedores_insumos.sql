@@ -113,7 +113,8 @@ UPDATE tmp_insumo SET unidad = 'L'
 WHERE nombre IN ('Leche líquida o entera', 'Crema de leche', 'Yogur sin sabor', 'Aceite de girasol',
                  'Aceite de oliva', 'Aceite vegetal (cocina y freír)', 'Vinagre (blanco y común)', 'Agua');
 
-UPDATE tmp_insumo SET unidad = 'ml'
+-- Solo kg, L y und (validado 2026-12-08): esencias y glicerina también en L
+UPDATE tmp_insumo SET unidad = 'L'
 WHERE categoria = 'Esencias, extractos y colorantes' OR nombre = 'Glicerina';
 
 UPDATE tmp_insumo SET unidad = 'und'

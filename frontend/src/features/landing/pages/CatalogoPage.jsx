@@ -5,7 +5,7 @@ import { Box, Typography, Button } from '@mui/material'
 import { fonts } from '@app/theme/colors'
 import { MensajeProductos, ProductCard } from '../components/Products'
 import { useProductosLanding } from '../hooks/useProductosLanding'
-import { useCart } from '../context/CartContext'
+import { useCart } from '../context/useCart'
 
 export default function CatalogoPage() {
   const { isDark } = useOutletContext()

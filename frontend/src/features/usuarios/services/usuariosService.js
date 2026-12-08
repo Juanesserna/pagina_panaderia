@@ -391,6 +391,16 @@ function obtenerCuentaSesion() {
   return cuenta
 }
 
+export function obtenerPrivilegiosCuentaSesion() {
+  try {
+    const cuenta = obtenerCuentaSesion()
+    return cuenta.tipoPerfil === 'Empleado' ? getPrivilegiosPorId(cuenta.id_rol) : {}
+  } catch (error) {
+    if (error instanceof ErrorUsuario) return {}
+    throw error
+  }
+}
+
 export async function getUsuarioActual() {
   await delay(300)
   return obtenerCuentaSesion()

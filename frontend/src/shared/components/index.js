@@ -1,7 +1,8 @@
 // Exporta lo que otros features puedan necesitar de shared/components
 export { KPICard } from "./KPICard";
 export { StatusBadge } from "./StatusBadge";
-export { FormField, fieldInputSx } from "./FormField";
+export { FormField } from "./FormField";
+export { fieldInputSx } from "./fieldInputSx";
 export {
     tableSx,
     tableHeadCellSx,

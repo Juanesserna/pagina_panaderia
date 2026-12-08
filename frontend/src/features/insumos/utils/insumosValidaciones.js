@@ -3,7 +3,7 @@
 // Para cambiar qué caracteres se aceptan, se edita SOLO este archivo.
 
 // Nombre: letras (con tildes y ñ), números, espacios y . , - ( ) / %
-const NOMBRE_INVALIDO = /[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9\s.,\-()\/%]/
+const NOMBRE_INVALIDO = /[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9\s.,()/%-]/
 
 function describirCaracter(c) {
   return /\s/.test(c) ? 'espacio' : c

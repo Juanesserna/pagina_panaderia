@@ -112,10 +112,11 @@ export function useValidacionProducto(valoresInicialesParam = VALORES_INICIALES)
       errores.horariosProduccion = 'Elige al menos una franja'
     }
 
+    // La imagen solo aplica a los vendibles (los no vendibles no se muestran en la tienda)
     const imagen = valores.imagen?.trim() ?? ''
     if (esVendible && imagen === '') {
       errores.imagen = 'Ingresa la URL de la imagen del producto'
-    } else if (imagen !== '' && !esUrlValida(imagen)) {
+    } else if (esVendible && !esUrlValida(imagen)) {
       errores.imagen = 'Ingrese una URL válida'
     }
 

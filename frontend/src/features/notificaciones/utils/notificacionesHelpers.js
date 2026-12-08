@@ -111,6 +111,14 @@ export const infoTipo = (tipo) => TIPOS_INFO[tipo] ?? { titulo: 'Notificación',
 // Módulo de la notificación según el registro al que apunta: { nombre, ruta, campo }
 export const moduloDe = (n) => MODULOS.find((m) => n[m.campo] != null) ?? { nombre: '', ruta: null, campo: null }
 
+// Notificaciones que puede ver un rol, según sus privilegios ({ módulo: [acciones] }, como en Roles).
+// Necesita "Ver notificaciones" y solo ve las de los módulos que tiene asignados:
+// Gerente y Vendedor ven todas; el Panadero solo las de Producción; el Cliente ninguna.
+export const notificacionesVisibles = (notificaciones, privilegios = {}) => {
+  if (!privilegios.Notificaciones?.includes('ver_notificaciones')) return []
+  return notificaciones.filter((n) => (privilegios[moduloDe(n).nombre]?.length ?? 0) > 0)
+}
+
 // Más recientes primero (dir 'desc') o más antiguas primero ('asc')
 export const ordenarPorFecha = (notificaciones, dir = 'desc') =>
   [...notificaciones].sort((a, b) => (dir === 'asc' ? a.fecha.localeCompare(b.fecha) : b.fecha.localeCompare(a.fecha)))

@@ -9,7 +9,7 @@ export const ROLES_SISTEMA_IDS = Object.freeze([1, 2, 3, 4])
 export const MODULOS = Object.freeze([
   'Dashboard', 'Ventas', 'Pedidos', 'Producción', 'Insumos',
   'Compras', 'Proveedores', 'Categorías', 'Productos', 'Usuarios', 'Roles',
-  'Clientes', 'Empleados',
+  'Clientes', 'Empleados', 'Notificaciones', 'Mis pedidos',
 ])
 
 export const PRIVILEGIOS_POR_MODULO = {
@@ -23,13 +23,18 @@ export const PRIVILEGIOS_POR_MODULO = {
     { id: 'filtrar', nombre: 'Filtrar' },
     { id: 'registrar_captura_pago', nombre: 'Registrar captura de pago' },
     { id: 'ver_comprobante', nombre: 'Ver comprobante' },
+    { id: 'anular', nombre: 'Anular venta' },
   ],
   Pedidos: [
     { id: 'buscar', nombre: 'Buscar' },
     { id: 'crear', nombre: 'Crear pedido' },
     { id: 'filtrar', nombre: 'Filtrar' },
+    { id: 'ver_detalle', nombre: 'Ver detalle' },
+    { id: 'ver_abonos', nombre: 'Ver abonos' },
     { id: 'registrar_abonos', nombre: 'Registrar abonos' },
     { id: 'ver_comprobante', nombre: 'Ver comprobante' },
+    { id: 'cambiar_estado', nombre: 'Cambiar estado' },
+    { id: 'generar_orden', nombre: 'Generar orden de producción' },
   ],
   Producción: [
     { id: 'buscar', nombre: 'Buscar' },
@@ -116,6 +121,16 @@ export const PRIVILEGIOS_POR_MODULO = {
     { id: 'ver_detalle', nombre: 'Ver detalle' },
     { id: 'filtrar', nombre: 'Filtrar' },
   ],
+  Notificaciones: [
+    { id: 'ver_notificaciones', nombre: 'Ver notificaciones' },
+  ],
+  'Mis pedidos': [
+    { id: 'buscar', nombre: 'Buscar' },
+    { id: 'filtrar', nombre: 'Filtrar' },
+    { id: 'ver_detalle', nombre: 'Ver detalle' },
+    { id: 'ver_comprobante', nombre: 'Ver comprobante' },
+    { id: 'subir_comprobante', nombre: 'Subir comprobante' },
+  ],
 }
 
 Object.values(PRIVILEGIOS_POR_MODULO).forEach(acciones => {
@@ -127,9 +142,12 @@ Object.freeze(PRIVILEGIOS_POR_MODULO)
 export const GERENTE_ID = 1
 export const CLIENTE_ROL_ID = 3
 
-// El Gerente conserva todos los privilegios del sistema.
+// Módulos que no aplican al Gerente: "Mis pedidos" es la vista del cliente con sus compras
+const MODULOS_SOLO_CLIENTE = ['Mis pedidos']
+
+// El Gerente conserva todos los privilegios del panel.
 export const PRIVILEGIOS_PROTEGIDOS_GERENTE = Object.fromEntries(
-  MODULOS.map(modulo => [
+  MODULOS.filter(modulo => !MODULOS_SOLO_CLIENTE.includes(modulo)).map(modulo => [
     modulo,
     PRIVILEGIOS_POR_MODULO[modulo].map(({ id }) => id),
   ])
@@ -142,16 +160,50 @@ const todosLosPrivilegios = modulos => Object.fromEntries(
   ])
 )
 
-// Roles predeterminados del sistema.
+// Solo consulta: el Vendedor ve estos módulos sin crear, editar ni cambiar estados
+const CONSULTA = ['buscar', 'filtrar', 'ver_detalle']
+
+// Roles predeterminados del sistema (permisos validados con el cliente el 2026-12-08;
+// los mismos que asigna 03_migracion_estructura.sql).
 let roles = [
-  { id: 1, nombre: 'Gerente', modulos: [...MODULOS] },
-  { id: 2, nombre: 'Panadero', modulos: ['Dashboard', 'Insumos', 'Producción'] },
-  { id: CLIENTE_ROL_ID, nombre: 'Cliente', modulos: ['Dashboard', 'Ventas'] },
-  { id: 4, nombre: 'Vendedor', modulos: ['Dashboard', 'Productos', 'Ventas'] },
+  {
+    id: GERENTE_ID,
+    nombre: 'Gerente',
+    privilegios: todosLosPrivilegios(MODULOS.filter(modulo => !MODULOS_SOLO_CLIENTE.includes(modulo))),
+  },
+  {
+    id: 2,
+    nombre: 'Panadero',
+    privilegios: {
+      Producción: ['buscar', 'filtrar', 'ver_detalle', 'cambiar_estado'],
+      Notificaciones: ['ver_notificaciones'],
+    },
+  },
+  {
+    id: CLIENTE_ROL_ID,
+    nombre: 'Cliente',
+    privilegios: todosLosPrivilegios(['Mis pedidos']),
+  },
+  {
+    id: 4,
+    nombre: 'Vendedor',
+    privilegios: {
+      Insumos: [...CONSULTA],
+      Proveedores: [...CONSULTA],
+      Compras: [...CONSULTA],
+      Productos: [...CONSULTA],
+      Producción: [...CONSULTA],
+      Clientes: [...CONSULTA, 'crear', 'editar'],
+      Pedidos: [...CONSULTA, 'ver_abonos', 'ver_comprobante'],
+      // Todo Ventas menos anular (lo hace el Gerente con su contraseña)
+      Ventas: ['buscar', 'crear', 'filtrar', 'registrar_captura_pago', 'ver_comprobante'],
+      Notificaciones: ['ver_notificaciones'],
+    },
+  },
 ].map(rol => ({
   ...rol,
+  modulos: Object.keys(rol.privilegios),
   estado: 'Activo',
-  privilegios: todosLosPrivilegios(rol.modulos),
 }))
 
 // El perfil Cliente conserva como límite su catálogo inicial mientras se define su alcance.
@@ -159,6 +211,7 @@ const privilegiosCliente = roles.find(rol => rol.id === CLIENTE_ROL_ID).privileg
 
 export function privilegiosPermitidosRol(idRol, modulo) {
   if (!Object.hasOwn(PRIVILEGIOS_POR_MODULO, modulo)) return []
+  if (Number(idRol) === GERENTE_ID && MODULOS_SOLO_CLIENTE.includes(modulo)) return []
   const ids = PRIVILEGIOS_POR_MODULO[modulo].map(({ id }) => id)
   return Number(idRol) === CLIENTE_ROL_ID ? ids.filter(id => privilegiosCliente[modulo]?.includes(id)) : ids
 }

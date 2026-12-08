@@ -8,7 +8,7 @@ import { Products } from '../components/Products'
 import { Nosotros } from '../components/Nosotros'
 import { Proceso } from '../components/Proceso'
 import { CTAEspecial } from '../components/CTAEspecial'
-import { useCart } from '../context/CartContext'
+import { useCart } from '../context/useCart'
 import { fonts } from '@app/theme/colors'
 import { ROUTES } from '@app/router/routes' // ← ajusta esta ruta
 
