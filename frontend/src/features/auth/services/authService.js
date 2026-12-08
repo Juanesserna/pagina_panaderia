@@ -26,6 +26,13 @@ export function suscribirAuth(callback) {
   }
 }
 
+// Privilegios del empleado con sesión en el panel ({ módulo: [acciones] }, como en Roles).
+// TEMPORAL: sin login real no se sabe quién entró; null = se trata como Gerente (ve todo).
+// Con el login real saldrán del token.
+export function obtenerPrivilegiosPanel() {
+  return null
+}
+
 // Cliente con sesión iniciada en la página pública (null si no hay sesión).
 // TEMPORAL: devuelve un cliente de ejemplo; con el login real saldrá del token.
 export function obtenerClienteActual() {
