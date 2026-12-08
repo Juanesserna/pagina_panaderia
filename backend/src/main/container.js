@@ -38,6 +38,8 @@ import { crearCasosInsumos } from '../application/insumos/casosInsumos.js'
 import { CompraRepositoryInMemory, CompraRepositoryPostgres } from '../infrastructure/compras/CompraRepositories.js'
 import { crearCasosCompras } from '../application/compras/casosCompras.js'
 import { ProductoRepositoryInMemory, ProductoRepositoryPostgres } from '../infrastructure/productos/ProductoRepositories.js'
+import { OrdenRepositoryInMemory, OrdenRepositoryPostgres } from '../infrastructure/produccion/OrdenRepositories.js'
+import { crearCasosProduccion } from '../application/produccion/casosProduccion.js'
 
 // Un solo pool por proceso, aunque el contenedor se arme varias veces
 let dbCompartida
@@ -103,6 +105,12 @@ export async function buildContainer(overrides = {}) {
     eliminarProducto: new EliminarProducto({ productoRepository }),
   }
 
+  // Órdenes de producción (fase 4.6). En memoria, los lotes y el stock viven en los repositorios de insumos y productos.
+  const ordenRepository = overrides.ordenRepository ??
+    (db ? new OrdenRepositoryPostgres({ db }) : new OrdenRepositoryInMemory({ insumoRepository, productoRepository }))
+  const produccion = overrides.produccion ??
+    crearCasosProduccion({ ordenRepository, productoRepository, usuarioRepository, reloj: overrides.reloj })
+
   const ventas = overrides.ventas ?? {
     listarVentas: new ListarVentas({ ventaRepository }),
     obtenerVenta: new ObtenerVenta({ ventaRepository }),
@@ -138,5 +146,7 @@ export async function buildContainer(overrides = {}) {
     catalogoClientes,
     catalogoProductos,
     productoRepository,
+    ordenRepository,
+    produccion,
   }
 }

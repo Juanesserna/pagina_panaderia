@@ -93,5 +93,6 @@ export const http = {
   post: (ruta, cuerpo) => pedir('POST', ruta, cuerpo ?? {}),
   put: (ruta, cuerpo) => pedir('PUT', ruta, cuerpo ?? {}),
   patch: (ruta, cuerpo) => pedir('PATCH', ruta, cuerpo ?? {}),
-  delete: (ruta) => pedir('DELETE', ruta),
+  // El cuerpo es opcional (ej: la contraseña del administrador para confirmar)
+  delete: (ruta, cuerpo) => pedir('DELETE', ruta, cuerpo),
 }

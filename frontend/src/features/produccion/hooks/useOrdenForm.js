@@ -1,17 +1,17 @@
 import { useState, useMemo } from 'react'
-import { SIN_ENCARGADO, calcularFechaPrevista, crearItem, esEstadoFinal, formatFecha } from '@features/produccion/utils/produccionHelpers'
+import { calcularFechaPrevista, crearItem, esEstadoFinal, formatFecha } from '@features/produccion/utils/produccionHelpers'
 
 // Estado del formulario "Nueva orden" / "Editar orden" (modal master-detail).
-export function useOrdenForm(catalogo, tiempos, unidades) {
+// `idsProductos` = { [nombre]: id } del catálogo (el nombre del producto es único).
+export function useOrdenForm(catalogo, tiempos, unidades, idsProductos) {
   const [open, setOpen] = useState(false)
   const [mode, setMode] = useState('nueva')
   const [editingId, setEditingId] = useState(null)
   const [editingOrden, setEditingOrden] = useState(null)
   const [items, setItems] = useState([])
   const [busqueda, setBusqueda] = useState('')
-  const [formId, setFormId] = useState('')
+  const [guardando, setGuardando] = useState(false)
   const [fechaSolicitud, setFechaSolicitud] = useState('')
-  const [encargado, setEncargado] = useState(SIN_ENCARGADO)
 
   // Catálogo filtrado por el buscador
   const productosFiltrados = useMemo(
@@ -19,15 +19,13 @@ export function useOrdenForm(catalogo, tiempos, unidades) {
     [catalogo, busqueda]
   )
 
-  const abrirNueva = (idSiguiente) => {
+  const abrirNueva = () => {
     setMode('nueva')
     setEditingId(null)
     setEditingOrden(null)
     setBusqueda('')
     setItems([])
-    setFormId(idSiguiente)
     setFechaSolicitud(formatFecha(new Date()))
-    setEncargado(SIN_ENCARGADO)
     setOpen(true)
   }
 
@@ -39,11 +37,26 @@ export function useOrdenForm(catalogo, tiempos, unidades) {
     setBusqueda('')
     setItems(orden.items.map((i) => ({ ...i })))
     setFechaSolicitud(orden.fechaSolicitud)
-    setEncargado(orden.encargado ?? SIN_ENCARGADO)
     setOpen(true)
   }
 
-  const cerrar = () => setOpen(false)
+  const cerrar = () => {
+    if (!guardando) setOpen(false)
+  }
+
+  // Envía la orden con `guardar(items)` → { ok, error }. Si falla (ej: no alcanzan los insumos),
+  // el formulario sigue abierto con lo que se había elegido.
+  const confirmar = async (guardar) => {
+    if (items.length === 0 || guardando) return { ok: false }
+    setGuardando(true)
+    try {
+      const res = await guardar(items)
+      if (res.ok) setOpen(false)
+      return res
+    } finally {
+      setGuardando(false)
+    }
+  }
 
   // Un producto completado ya no admite cambios en lo solicitado.
   const estaCompletado = (nombre) => items.some((i) => i.nombre === nombre && i.estadoActual === 'completado')
@@ -56,7 +69,7 @@ export function useOrdenForm(catalogo, tiempos, unidades) {
       if (existente) {
         return prev.map((i) => (i.nombre === nombre ? { ...i, cantidadSolicitada: i.cantidadSolicitada + 1 } : i))
       }
-      return [...prev, crearItem(nombre, unidades[nombre])]
+      return [...prev, crearItem(nombre, unidades[nombre], idsProductos[nombre])]
     })
     return true
   }
@@ -90,16 +103,15 @@ export function useOrdenForm(catalogo, tiempos, unidades) {
     items,
     busqueda,
     setBusqueda,
-    formId,
+    guardando,
     fechaSolicitud,
     fechaPrevista,
-    encargado,
-    setEncargado,
     productosFiltrados,
     unidades,
     abrirNueva,
     abrirEditar,
     cerrar,
+    confirmar,
     agregarProducto,
     agregarPrimerCoincidente,
     quitarProducto,

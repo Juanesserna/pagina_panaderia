@@ -14,7 +14,8 @@ export const esEstadoFinal = (estado) => estado === 'completado' || estado === '
 export const crearRegistroHistorial = (estado, fechaEstado) => ({ estado, fechaEstado })
 
 // Producto nuevo dentro de una orden. La fecha del estado se asigna al guardar la orden.
-export const crearItem = (nombre, unidadMedida) => ({
+export const crearItem = (nombre, unidadMedida, idProducto = null) => ({
+  idProducto,
   nombre,
   unidadMedida,
   cantidadSolicitada: 1,
@@ -101,14 +102,6 @@ export const motivoNoEliminable = (orden) => {
 // Eliminar y cancelar órdenes son acciones exclusivas del administrador.
 export const esAdministrador = (usuario) => usuario?.rol === 'admin'
 
-// Validación de seguridad para eliminar o cancelar: devuelve el error, o null si es correcta.
-// TEMPORAL: sin backend no hay contra qué comparar la contraseña; solo se exige que no esté vacía.
-export const errorSeguridad = (usuario, password) => {
-  if (!esAdministrador(usuario)) return 'Solo el administrador puede realizar esta acción'
-  if (!password?.trim()) return 'Ingrese su contraseña de administrador'
-  return null
-}
-
 // Convierte "DD/MM/YYYY HH:mm" a un Date real para poder comparar contra una franja de fechas.
 export function parseFechaSolicitud(fecha) {
   const [datePart, timePart] = fecha.split(' ')
@@ -118,7 +111,7 @@ export function parseFechaSolicitud(fecha) {
 }
 
 // Minutos de producción de la orden: suma del tiempo por unidad de cada producto por lo solicitado.
-// `tiempos` = { [producto]: minutos por unidad } (hoy viene del mock; será un campo de Productos).
+// `tiempos` = { [producto]: minutos por unidad } (tiempo de producción del catálogo).
 export const calcularMinutosProduccion = (items, tiempos) =>
   items.reduce((suma, i) => suma + (tiempos[i.nombre] ?? 0) * i.cantidadSolicitada, 0)
 
@@ -149,12 +142,6 @@ export const calcularFechaPrevista = (fechaSolicitud, items, tiempos, fechaEntre
   fecha.setMinutes(fecha.getMinutes() + calcularMinutosProduccion(items, tiempos))
   return formatFecha(fecha)
 }
-
-export const conFechaPrevista = (orden, tiempos) => ({
-  ...orden,
-  fechaInicio: calcularInicioPlanificado(orden.fechaSolicitud, orden.items, tiempos, orden.fechaEntrega),
-  fechaPrevista: calcularFechaPrevista(orden.fechaSolicitud, orden.items, tiempos, orden.fechaEntrega),
-})
 
 // Minutos transcurridos desde la fecha prevista (negativo si todavía no llega).
 export const minutosRetraso = (orden, ahora) =>
@@ -267,25 +254,27 @@ export const formatFecha = (d) => {
 export const ordenarOrdenes = (ordenes, sortDir) =>
   [...ordenes].sort((a, b) => (sortDir === 'asc' ? a.id - b.id : b.id - a.id))
 
-// Siguiente id disponible: 1, 2, 3...
-export const siguienteIdOrden = (ordenes) => {
-  return ordenes.reduce((max, o) => Math.max(max, o.id), 0) + 1
-}
 
 // Total consolidado de insumos de una orden, sumando insumos iguales entre productos distintos.
-// `recetas` = { [producto]: [{ nombre, cantidad, unidad }] } (hoy viene del mock).
+// `recetas` = { [producto]: [{ origen, nombre, cantidad, unidad }] } (ficha por 1 unidad del producto).
+// Un intermedio de la receta (origen PRODUCTO) se reemplaza por sus insumos en proporción, igual que al
+// descontar en el backend: 100 g de masa = 0.1 × la ficha de 1 kg de masa.
 export const calcularInsumos = (items, recetas) => {
   const acumulado = {}
+  const sumar = (nombre, cantidad, unidad) => {
+    if (acumulado[nombre]) acumulado[nombre].cantidad += cantidad
+    else acumulado[nombre] = { cantidad, unidad }
+  }
   for (const item of items) {
-    const receta = recetas[item.nombre]
-    if (!receta) continue
-    for (const insumo of receta) {
-      const total = insumo.cantidad * item.cantidadSolicitada
-      if (acumulado[insumo.nombre]) {
-        acumulado[insumo.nombre].cantidad += total
-      } else {
-        acumulado[insumo.nombre] = { cantidad: total, unidad: insumo.unidad }
+    for (const linea of recetas[item.nombre] ?? []) {
+      const total = linea.cantidad * item.cantidadSolicitada
+      const fichaIntermedio = linea.origen === 'PRODUCTO' ? recetas[linea.nombre] : null
+      if (!fichaIntermedio) {
+        sumar(linea.nombre, total, linea.unidad)
+        continue
       }
+      const unidadesIntermedio = linea.unidad === 'und' ? total : total / 1000
+      for (const sub of fichaIntermedio) sumar(sub.nombre, sub.cantidad * unidadesIntermedio, sub.unidad)
     }
   }
   return Object.entries(acumulado).map(([nombre, { cantidad, unidad }]) => ({ nombre, cantidad, unidad }))

@@ -56,7 +56,7 @@ export function useCambioEstado({ cambiarEstadoProducto, cancelarOrden, mostrarN
     setError(null)
     try {
       const res = item
-        ? await cambiarEstadoProducto(orden.id, item.nombre, estadoNuevo, pideCantidad ? Number(cantidadProducida) : null)
+        ? await cambiarEstadoProducto(orden.id, item.idProducto, estadoNuevo, pideCantidad ? Number(cantidadProducida) : null)
         : await cancelarOrden(orden.id, { password })
       if (res.ok) {
         const sujeto = item ? `${item.nombre} (${orden.id})` : `La orden ${orden.id}`

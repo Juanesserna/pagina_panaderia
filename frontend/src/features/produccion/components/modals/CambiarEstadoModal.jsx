@@ -118,7 +118,7 @@ function ConfirmacionEstado({ cambio }) {
       )}
       {error && (
         <Alert severity="error">
-          No se pudo cambiar el estado: {error}. Se conserva el estado "{estadoActual}".
+          No se pudo cambiar el estado: {error.replace(/\.$/, '')}. Se conserva el estado "{estadoActual}".
         </Alert>
       )}
 
