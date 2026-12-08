@@ -33,7 +33,7 @@ export default function AgregarRecetaPage() {
     return <Navigate to={ROUTES.PRODUCTOS} replace />
   }
 
-  const codigo = producto?.codigo ?? `PR-${productoId ?? '000'}`
+  const idProducto = producto?.id ?? productoId
   const nombre = producto?.nombre ?? 'Producto sin nombre'
 
   const handleAgregarInsumo = (nuevoInsumo) => {
@@ -182,7 +182,7 @@ export default function AgregarRecetaPage() {
                   letterSpacing: '0.04em',
                 }}
               >
-                {codigo}
+                ID {idProducto}
               </Typography>
               <Typography
                 sx={{

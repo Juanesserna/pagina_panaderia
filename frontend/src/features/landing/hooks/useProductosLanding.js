@@ -11,7 +11,9 @@ const DESCRIPCION_POR_DEFECTO = 'Horneado en Al Horno'
 
 // Solo se ofrecen al cliente los productos activos, vendibles y que se producen en la panadería
 // (así quedan fuera los de reventa, como las gaseosas).
-const esDelCatalogo = (p) => p.estado === 'Activo' && p.esVendible !== false && p.requiereProduccion !== false
+// Los de stock bajo siguen a la venta; los agotados e inactivos no.
+const esDelCatalogo = (p) =>
+  ['Activo', 'Stock bajo'].includes(p.estado) && p.esVendible !== false && p.requiereProduccion !== false
 
 // Producto de la API → la forma que usan las tarjetas del landing
 const aProductoLanding = (p) => ({
@@ -28,7 +30,7 @@ async function obtenerTodos() {
   let pagina = 1
   let totalPaginas
   do {
-    const respuesta = await productosApi.obtenerProductos({ estado: 'ACTIVO', esVendible: true, pagina, limite: LIMITE_ALTO })
+    const respuesta = await productosApi.obtenerProductos({ esVendible: true, pagina, limite: LIMITE_ALTO })
     todos.push(...(respuesta.datos || []))
     totalPaginas = respuesta.totalPaginas || 1
     pagina += 1

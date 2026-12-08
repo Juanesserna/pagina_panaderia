@@ -6,7 +6,7 @@ import { UNIDADES, HORARIOS } from '../../domain/productos/Producto.js'
 
 const opt = (s) => z.preprocess((v) => (v === '' ? undefined : v), s.optional())
 
-const ESTADOS_FILTRO = ['ACTIVO', 'INACTIVO', 'AGOTADO'] // AGOTADO solo existe como filtro (se calcula)
+const ESTADOS_FILTRO = ['ACTIVO', 'INACTIVO', 'AGOTADO', 'STOCK_BAJO'] // AGOTADO y STOCK_BAJO solo existen como filtro (se calculan)
 const ESTADOS_GUARDADOS = ['ACTIVO', 'INACTIVO']
 const TIPOS = ['TERMINADO', 'INTERMEDIO']
 

@@ -2,6 +2,8 @@
 
 const lineaInsumo = (idComponente, nombre, cantidad, unidad) => ({ origen: 'INSUMO', idComponente, nombre, cantidad, unidad })
 const lineaProducto = (idComponente, nombre, cantidad, unidad) => ({ origen: 'PRODUCTO', idComponente, nombre, cantidad, unidad })
+// Imagen de ejemplo: todo producto vendible debe tener imagen
+const IMAGEN_EJEMPLO = 'https://placehold.co/600x400?text=Producto'
 
 export class ProductoRepositoryInMemory {
   constructor() {
@@ -16,15 +18,15 @@ export class ProductoRepositoryInMemory {
         receta: [lineaInsumo(1, 'Harina', 1, 'kg'), lineaInsumo(2, 'Azúcar', 0.2, 'kg')],
       }),
       new Producto({
-        id: 5, unidadMedida: 'kg', tiempoProduccion: 20, nombre: 'Masa de buñuelos', categoria: 'Snacks', tipo: 'INTERMEDIO', esVendible: true, precio: 8000, stock: 15,
+        id: 5, unidadMedida: 'kg', tiempoProduccion: 20, nombre: 'Masa de buñuelos', categoria: 'Snacks', tipo: 'INTERMEDIO', esVendible: true, precio: 8000, stock: 15, imagen: IMAGEN_EJEMPLO,
         receta: [lineaInsumo(1, 'Harina', 1, 'kg'), lineaInsumo(3, 'Queso', 0.5, 'kg')],
       }),
       new Producto({
-        id: 6, unidadMedida: 'und', tiempoProduccion: 15, nombre: 'Pastel de guayaba', categoria: 'Repostería', precio: 4500, stock: 12,
+        id: 6, unidadMedida: 'und', tiempoProduccion: 15, nombre: 'Pastel de guayaba', categoria: 'Repostería', precio: 4500, stock: 12, imagen: IMAGEN_EJEMPLO,
         receta: [lineaProducto(4, 'Masa dulce', 0.08, 'kg'), lineaInsumo(4, 'Bocadillo de guayaba', 0.03, 'kg')],
       }),
       new Producto({
-        id: 7, unidadMedida: 'und', tiempoProduccion: 3, produccionAutomatica: true, horariosProduccion: ['Mañana'], nombre: 'Buñuelo frito', categoria: 'Snacks', precio: 2000, stock: 40,
+        id: 7, unidadMedida: 'und', tiempoProduccion: 3, produccionAutomatica: true, horariosProduccion: ['Mañana'], nombre: 'Buñuelo frito', categoria: 'Snacks', precio: 2000, stock: 40, imagen: IMAGEN_EJEMPLO,
         receta: [lineaProducto(5, 'Masa de buñuelos', 0.06, 'kg')],
       }),
     ];
@@ -57,7 +59,7 @@ export class ProductoRepositoryInMemory {
     if (buscar) {
       const termino = buscar.toLowerCase();
       resultado = resultado.filter(
-        (p) => p.nombre.toLowerCase().includes(termino) || p.codigo.toLowerCase().includes(termino),
+        (p) => p.nombre.toLowerCase().includes(termino) || String(p.id) === termino,
       );
     }
     if (categoria) {
