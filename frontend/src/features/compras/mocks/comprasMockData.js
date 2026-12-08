@@ -9,7 +9,7 @@
 //  - fecha: "dd/mm/yyyy" (fecha_solicitud) · fechaFactura y fechaVencimiento: "yyyy-mm-dd"
 //  - dinero en pesos (número, sin formato); el formato se aplica al mostrarlo
 //  - descuento (general) y descuento de cada línea: porcentaje 0-100
-//  - iva de cada línea: valor en pesos · ivaTotal: suma de esos IVA o el valor que se ajustó a mano
+//  - ivaTotal: IVA de toda la factura, en pesos; lo escribe el empleado (no hay IVA por línea)
 //  - subtotal de la línea = cantidad × valorUnitario − descuento de la línea (sin IVA)
 //  - total = suma de subtotales − descuento general + ivaTotal
 //  - idLote / codigoLote: el lote que la compra creó en el insumo
@@ -29,7 +29,7 @@ export const initialCompras = [
     detalle: [
       {
         idInsumo: 1002, nombre: 'Mantequilla Sin Sal 80% Grasa', unidad: 'kg', cantidad: 25,
-        valorUnitario: 6400, descuento: 0, iva: 30400, subtotal: 160000,
+        valorUnitario: 6400, descuento: 0, subtotal: 160000,
         idLote: 31, codigoLote: 'LT-20260618-00031', fechaVencimiento: '2026-07-15',
       },
     ],
@@ -50,7 +50,7 @@ export const initialCompras = [
     detalle: [
       {
         idInsumo: 1001, nombre: 'Harina de Trigo Fortificada Multipropósito', unidad: 'kg', cantidad: 5,
-        valorUnitario: 2350, descuento: 0, iva: 0, subtotal: 11750,
+        valorUnitario: 2350, descuento: 0, subtotal: 11750,
         idLote: 12, codigoLote: 'LT-20260622-00012', fechaVencimiento: '2026-08-15',
       },
     ],
@@ -71,7 +71,7 @@ export const initialCompras = [
     detalle: [
       {
         idInsumo: 1001, nombre: 'Harina de Trigo Fortificada Multipropósito', unidad: 'kg', cantidad: 5,
-        valorUnitario: 2200, descuento: 0, iva: 0, subtotal: 11000,
+        valorUnitario: 2200, descuento: 0, subtotal: 11000,
         idLote: 14, codigoLote: 'LT-20260530-00014', fechaVencimiento: '2026-07-20',
       },
     ],

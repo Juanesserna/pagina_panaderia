@@ -9,8 +9,8 @@ const aEntero = (texto) => Math.max(0, parseInt(String(texto).replace(/\D/g, '')
 // Cantidad: admite hasta 3 decimales (2.5 kg); se guarda como texto mientras se escribe
 const CANTIDAD_VALIDA = /^\d*\.?\d{0,3}$/
 
-// Una línea de "Productos solicitados": insumo, cantidad, unidad (la del insumo), valor, descuento,
-// IVA y, plegable, el lote que se creará en el insumo (vencimiento obligatorio).
+// Una línea de "Productos solicitados": insumo, cantidad, unidad (la del insumo), valor, descuento
+// y, plegable, el lote que se creará en el insumo (vencimiento obligatorio).
 export function ItemCompraForm({ item, insumos, errores = {}, loteAbierto, puedeQuitar, onChange, onQuitar, onAlternarLote, onNuevoInsumo }) {
   const unidad = buscarInsumo(insumos, item.idInsumo)?.unidad ?? '—'
   const errorLote = Boolean(errores.fechaVencimiento)
@@ -48,8 +48,8 @@ export function ItemCompraForm({ item, insumos, errores = {}, loteAbierto, puede
           gridTemplateColumns: {
             xs: '1fr',
             sm: 'repeat(2, minmax(0, 1fr))',
-            md: 'repeat(4, minmax(0, 1fr))',
-            lg: 'minmax(200px, 1.6fr) repeat(6, minmax(0, 0.72fr))',
+            md: 'repeat(3, minmax(0, 1fr))',
+            lg: 'minmax(200px, 1.6fr) repeat(5, minmax(0, 0.8fr))',
           },
           gap: 1.75,
           alignItems: 'start',
@@ -108,9 +108,6 @@ export function ItemCompraForm({ item, insumos, errores = {}, loteAbierto, puede
             value={item.descuento || ''}
             onChange={(e) => onChange('descuento', Math.min(100, aEntero(e.target.value)))}
           />
-        </Campo>
-        <Campo label="IVA ($)" ayuda="Valor en pesos">
-          <Input placeholder="0" value={item.iva || ''} onChange={(e) => onChange('iva', aEntero(e.target.value))} />
         </Campo>
         <Campo label="Subtotal ($)" ayuda="Sin IVA">
           <Input disabled value={formatearMoneda(subtotalLinea(item))} />

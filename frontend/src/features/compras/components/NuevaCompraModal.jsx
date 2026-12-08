@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Box, IconButton, Link, Stack, Typography } from '@mui/material'
+import { Box, IconButton, Stack, Typography } from '@mui/material'
 import { IconLock, IconPlus } from '@tabler/icons-react'
 import { Button, Input, Modal, Select } from '@shared/ui'
 import { validarProveedor } from '@features/proveedores/utils/proveedoresValidaciones'
@@ -204,22 +204,8 @@ function NuevaCompraForm({ compras, proveedores, insumos, categorias, unidades, 
               </Campo>
             </Box>
             <Box sx={{ width: { xs: '100%', sm: 220 }, minWidth: 0 }}>
-              <Campo
-                label="IVA total ($)"
-                ayuda={
-                  f.form.ivaManual && f.ivaTotal !== f.ivaCalculado ? (
-                    <>
-                      Ajustado a mano · suma de insumos {formatearMoneda(f.ivaCalculado)}.{' '}
-                      <Link component="button" type="button" variant="caption" onClick={f.usarIvaCalculado}>
-                        Usar la suma
-                      </Link>
-                    </>
-                  ) : (
-                    'Suma del IVA de cada insumo; se puede ajustar'
-                  )
-                }
-              >
-                <Input placeholder="0" value={f.ivaTotal || ''} onChange={(e) => f.cambiarIvaTotal(aEntero(e.target.value))} />
+              <Campo label="IVA total ($)" ayuda="El que aparece en la factura">
+                <Input placeholder="0" value={f.form.ivaTotal || ''} onChange={(e) => f.cambiarCampo('ivaTotal', aEntero(e.target.value))} />
               </Campo>
             </Box>
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.25, pt: 2.5, minWidth: 180 }}>

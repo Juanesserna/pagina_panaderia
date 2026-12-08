@@ -25,7 +25,7 @@ export default function DetalleProductoModal({ open, onClose, producto }) {
   const unidad = producto?.unidadMedida ?? 'und'
   const seProduce = producto?.requiereProduccion !== false
   const franjas = producto?.horariosProduccion ?? []
-  const codigoProducto = producto?.codigo ?? '—'
+  const idProducto = producto?.id ?? '—'
   const estado = producto?.estado ?? 'Activo'
 
   const insumos = filasDesdeApi(producto?.receta)
@@ -50,7 +50,7 @@ export default function DetalleProductoModal({ open, onClose, producto }) {
         <Box sx={{ flex: '1 1 auto', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 2.5 }}>
           <TarjetaDetalle titulo="Información General" icono={<IconInfoCircle size={16} />}>
             <Box sx={gridCamposSx}>
-              <CampoDetalle etiqueta="Código" valor={codigoProducto} />
+              <CampoDetalle etiqueta="ID" valor={idProducto} />
               <CampoDetalle etiqueta="Nombre" valor={producto?.nombre ?? '—'} destacado />
               <CampoDetalle etiqueta="Categoría" valor={producto?.categoria ?? '—'} />
               <CampoDetalle etiqueta="Precio venta" valor={precioVentaTexto} />
@@ -104,7 +104,7 @@ export default function DetalleProductoModal({ open, onClose, producto }) {
             </Box>
             <Divider sx={{ my: 2.5 }} />
             <Stack spacing={2}>
-              <CampoDetalle variante="panel" etiqueta="Código" valor={codigoProducto} />
+              <CampoDetalle variante="panel" etiqueta="ID" valor={idProducto} />
               <CampoDetalle variante="panel" etiqueta="Categoría" valor={producto?.categoria ?? '—'} />
               <CampoDetalle variante="panel" etiqueta="Stock" valor={`${stock} ${unidad}`} />
             </Stack>

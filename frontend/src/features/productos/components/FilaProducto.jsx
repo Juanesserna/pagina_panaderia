@@ -23,7 +23,7 @@ export default function FilaProducto({ producto: p, index, onVer, onEdit, onElim
     >
       <TableCell sx={CELL_SX}>
         <Typography variant="body1" sx={{ color: theme.palette.text.primary }}>
-          {p.codigo}
+          {p.id}
         </Typography>
       </TableCell>
       <TableCell sx={CELL_SX}>

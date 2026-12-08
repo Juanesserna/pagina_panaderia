@@ -80,7 +80,7 @@ export default function CatalogoProductos({
         </Typography>
 
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-          <SearchInput placeholder="Buscar producto o código..." onChange={onBuscar} />
+          <SearchInput placeholder="Buscar producto o ID..." onChange={onBuscar} />
 
           <Button size="toolbar" leftIcon={<IconPlus size={16} />} onClick={onNuevoClick}>
             Nuevo producto
