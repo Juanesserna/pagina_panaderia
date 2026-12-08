@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Box, Typography } from '@mui/material'
 import { IconChevronDown, IconChevronUp } from '@tabler/icons-react'
-import { formatCantidadInsumo } from '@features/produccion/utils/produccionHelpers'
+import { cantidadConUnidad } from '@features/produccion/utils/produccionHelpers'
 import DimLabel from '@features/produccion/components/common/DimLabel'
 
 // Total consolidado de insumos de la orden. Arranca colapsado cada vez que se abre el detalle.
@@ -54,7 +54,7 @@ export default function InsumosRequeridos({ insumos }) {
                 {insumo.nombre}
               </Typography>
               <Typography variant="body2">
-                {formatCantidadInsumo(insumo.cantidad)} {insumo.unidad}
+                {cantidadConUnidad(insumo.cantidad, insumo.unidad)}
               </Typography>
             </Box>
           ))}

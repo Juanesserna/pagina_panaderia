@@ -15,19 +15,19 @@ export class ProductoRepositoryInMemory {
       // --- Datos de prueba de Tipo y Vendible (se borran cuando llegue la base de datos) ---
       new Producto({
         id: 4, unidadMedida: 'kg', tiempoProduccion: 30, nombre: 'Masa dulce', categoria: 'Panadería', tipo: 'INTERMEDIO', esVendible: false, precio: 0, stock: 20,
-        receta: [lineaInsumo(1, 'Harina', 1, 'kg'), lineaInsumo(2, 'Azúcar', 0.2, 'kg')],
+        receta: [lineaInsumo(1, 'Harina', 1000, 'g'), lineaInsumo(2, 'Azúcar', 200, 'g')],
       }),
       new Producto({
         id: 5, unidadMedida: 'kg', tiempoProduccion: 20, nombre: 'Masa de buñuelos', categoria: 'Snacks', tipo: 'INTERMEDIO', esVendible: true, precio: 8000, stock: 15, imagen: IMAGEN_EJEMPLO,
-        receta: [lineaInsumo(1, 'Harina', 1, 'kg'), lineaInsumo(3, 'Queso', 0.5, 'kg')],
+        receta: [lineaInsumo(1, 'Harina', 1000, 'g'), lineaInsumo(3, 'Queso', 500, 'g')],
       }),
       new Producto({
         id: 6, unidadMedida: 'und', tiempoProduccion: 15, nombre: 'Pastel de guayaba', categoria: 'Repostería', precio: 4500, stock: 12, imagen: IMAGEN_EJEMPLO,
-        receta: [lineaProducto(4, 'Masa dulce', 0.08, 'kg'), lineaInsumo(4, 'Bocadillo de guayaba', 0.03, 'kg')],
+        receta: [lineaProducto(4, 'Masa dulce', 80, 'g'), lineaInsumo(4, 'Bocadillo de guayaba', 30, 'g')],
       }),
       new Producto({
         id: 7, unidadMedida: 'und', tiempoProduccion: 3, produccionAutomatica: true, horariosProduccion: ['Mañana'], nombre: 'Buñuelo frito', categoria: 'Snacks', precio: 2000, stock: 40, imagen: IMAGEN_EJEMPLO,
-        receta: [lineaProducto(5, 'Masa de buñuelos', 0.06, 'kg')],
+        receta: [lineaProducto(5, 'Masa de buñuelos', 60, 'g')],
       }),
     ];
   }

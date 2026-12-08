@@ -1,7 +1,7 @@
 import { Box, Stack } from '@mui/material'
 import { Button, Input, Select } from '@shared/ui'
 import { estadoOptions, nivelStockOptions } from '../constants/insumos.constants'
-import { getCategorias, getUnidadesMedida } from '../services/insumosService'
+import { getCategorias, getUnidadesStock } from '../services/insumosService'
 import { Campo } from './Campo'
 
 /**
@@ -11,7 +11,7 @@ import { Campo } from './Campo'
  */
 export function FiltrosInsumosPanel({ filtrosActivos, onChange, onLimpiar }) {
   const categorias = getCategorias()
-  const unidades = getUnidadesMedida()
+  const unidades = getUnidadesStock()
   const set = (campo) => (e) => onChange({ ...filtrosActivos, [campo]: e.target.value })
 
   return (
