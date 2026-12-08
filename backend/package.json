@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "node --watch src/main/server.js",
     "start": "node src/main/server.js",
+    "db:reset": "node scripts/db-reset.js",
     "test": "node --test \"tests/**/*.test.js\"",
     "lint": "eslint .",
     "format": "prettier --write ."
