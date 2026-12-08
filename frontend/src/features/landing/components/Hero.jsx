@@ -159,7 +159,7 @@ export function Hero({ isDark }) {
         }}
       >
         <Box sx={{ maxWidth: 620 }}>
-          <Stack direction="row" alignItems="center" spacing={1.75} sx={{ mb: 3, ...reveal('0.05s') }}>
+          <Stack direction="row" spacing={1.75} sx={{ alignItems: 'center', mb: 3, ...reveal('0.05s') }}>
             <Box sx={{ width: 44, height: '1px', bgcolor: '#C08552' }} />
             <Typography
               sx={{
@@ -212,7 +212,7 @@ export function Hero({ isDark }) {
             dedicación de siempre.
           </Typography>
 
-          <Stack direction="row" spacing={2} flexWrap="wrap" useFlexGap sx={reveal('0.3s')}>
+          <Stack direction="row" spacing={2} useFlexGap sx={[{ flexWrap: 'wrap' }, reveal('0.3s')]}>
             <Button
               href="#carta"
               variant="outlined"

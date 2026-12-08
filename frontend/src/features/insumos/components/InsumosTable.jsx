@@ -70,7 +70,7 @@ export function InsumosTable({ rows, sortKey, sortDir, onSort, onVer, onEditar, 
       header: '',
       align: 'right',
       accessor: (r) => (
-        <Stack direction="row" spacing={0.25} justifyContent="flex-end">
+        <Stack sx={{ justifyContent: 'flex-end' }} direction="row" spacing={0.25}>
           <IconButton size="small" title="Ver detalle" sx={accionSx} onClick={() => onVer(r)}>
             <IconEye size={18} />
           </IconButton>

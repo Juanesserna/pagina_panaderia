@@ -48,11 +48,11 @@ const PillSwitch = styled((props) => <Switch disableRipple {...props} />)(({ the
  */
 export function EstadoSwitch({ activo, onChange, nombre }) {
   return (
-    <Stack direction="row" alignItems="center" spacing={1.25}>
+    <Stack sx={{ alignItems: 'center' }} direction="row" spacing={1.25}>
       <PillSwitch
         checked={activo}
         onChange={onChange}
-        inputProps={{ 'aria-label': `Cambiar estado de ${nombre}` }}
+        slotProps={{ input: { 'aria-label': `Cambiar estado de ${nombre}` } }}
       />
       <Typography variant="subtitle2" sx={{ minWidth: 52, color: activo ? 'success.main' : 'text.secondary' }}>
         {activo ? 'Activo' : 'Inactivo'}

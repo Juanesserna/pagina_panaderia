@@ -269,7 +269,7 @@ export default function RoleFormDialog({
               <IconoTitulo size={21} aria-hidden="true" />
             </Box>
             <Box component="span" sx={{ display: 'grid', gap: 0.25, flex: 1, minWidth: 0 }}>
-              <Typography component="span" variant="body1" fontWeight={700}>
+              <Typography component="span" variant="body1">
                 {isCreate ? 'Crear rol' : 'Editar rol'}
               </Typography>
               <Typography component="span" variant="caption" color="text.secondary">
@@ -284,7 +284,7 @@ export default function RoleFormDialog({
           }}>
             {/* Información general */}
             <Box>
-              <Typography fontWeight={700} fontSize={14} sx={{ mb: 1.25 }}>
+              <Typography sx={{ mb: 1.25 }}>
                 Información del rol
               </Typography>
               <Box

@@ -6,7 +6,7 @@ import EstadoBadge from './EstadoBadge'
 // Mismo botón que usan productos y las órdenes de producción.
 export default function EstadoCategoria({ categoria, onCambiarEstado }) {
   return (
-    <Stack direction="row" alignItems="center" spacing={0.75}>
+    <Stack sx={{ alignItems: 'center' }} direction="row" spacing={0.75}>
       <EstadoBadge estado={categoria.estado} />
       <IconButton
         size="small"

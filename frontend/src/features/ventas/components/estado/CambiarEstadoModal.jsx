@@ -41,7 +41,7 @@ export default function CambiarEstadoModal({
             <Alert severity="error">
               Esta venta se encuentra anulada. Su estado no puede ser modificado.
             </Alert>
-            <Stack direction="row" justifyContent="flex-end" sx={{ pt: 1 }}>
+            <Stack direction="row" sx={{ justifyContent: 'flex-end', pt: 1 }}>
               <Button variant="secondary" size="sm" onClick={onCerrar}>
                 Cerrar
               </Button>
@@ -93,7 +93,7 @@ export default function CambiarEstadoModal({
               )}
             </Box>
 
-            <Stack direction="row" justifyContent="flex-end" spacing={1} sx={{ pt: 1 }}>
+            <Stack direction="row" spacing={1} sx={{ justifyContent: 'flex-end', pt: 1 }}>
               <Button variant="secondary" size="sm" disabled={procesando} onClick={onRegresarASeleccion}>
                 Regresar
               </Button>
@@ -136,7 +136,7 @@ export default function CambiarEstadoModal({
               )
             })}
 
-            <Stack direction="row" justifyContent="flex-end" spacing={1} sx={{ pt: 1 }}>
+            <Stack direction="row" spacing={1} sx={{ justifyContent: 'flex-end', pt: 1 }}>
               <Button variant="secondary" size="sm" onClick={onCerrar}>
                 Cancelar
               </Button>

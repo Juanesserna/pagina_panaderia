@@ -59,14 +59,14 @@ export default function NuevaVentaEncabezado({
               {...params}
               placeholder="Buscar por NIT o nombre…"
               sx={autocompleteSx}
-              InputProps={{
+              slotProps={{ input: {
                 ...(params.InputProps || {}),
                 startAdornment: (
                   <InputAdornment position="start" sx={{ pl: 1, color: 'text.secondary' }}>
                     <IconSearch size={18} />
                   </InputAdornment>
                 ),
-              }}
+              } }}
             />
           )}
         />

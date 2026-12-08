@@ -43,7 +43,7 @@ function PrivilegiosPorModulo({ modulos }) {
             <Box component="span" sx={{ display: 'flex', color: 'success.main', flexShrink: 0 }}>
               <Check size={15} aria-hidden="true" />
             </Box>
-            <Typography component="span" variant="body2" color="text.primary" fontWeight={500} sx={{ overflowWrap: 'anywhere' }}>{nombre}</Typography>
+            <Typography component="span" variant="body2" color="text.primary" sx={{ overflowWrap: 'anywhere' }}>{nombre}</Typography>
           </ListItem>
         ))}
       </List>
@@ -87,7 +87,7 @@ export default function RoleDetailDialog({ open, rol, onClose }) {
           <ShieldCheck size={19} aria-hidden="true" />
         </Box>
         <Box component="span" sx={{ display: 'grid', gap: 0.25 }}>
-          <Typography component="span" variant="body1" fontWeight={700}>Detalles del rol</Typography>
+          <Typography component="span" variant="body1">Detalles del rol</Typography>
           <Typography component="span" variant="caption" color="text.secondary">
             Consulta sus asignaciones y privilegios.
           </Typography>
@@ -98,7 +98,7 @@ export default function RoleDetailDialog({ open, rol, onClose }) {
         <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 2, bgcolor: 'action.hover', p: 1, mb: 1 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, flexWrap: 'wrap' }}>
             <Box sx={{ flex: '1 1 120px', minWidth: 0 }}>
-              <Typography component="h2" variant="body1" fontWeight={700} color="text.primary" sx={{ fontSize: '1.125rem', lineHeight: 1.15, overflowWrap: 'anywhere' }}>{rol.nombre}</Typography>
+              <Typography component="h2" variant="body1" color="text.primary" sx={{ fontSize: '1.125rem', lineHeight: 1.15, overflowWrap: 'anywhere' }}>{rol.nombre}</Typography>
               <Typography variant="caption" color="text.secondary">ID #{rol.id}</Typography>
             </Box>
             <Chip label={rol.estado} size="small" variant="outlined"
@@ -120,7 +120,7 @@ export default function RoleDetailDialog({ open, rol, onClose }) {
                 </Box>
                 <Box sx={{ minWidth: 0 }}>
                   <Typography component="dt" variant="caption" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>{label}</Typography>
-                  <Typography component="dd" variant="body1" fontWeight={700} color="text.primary"
+                  <Typography component="dd" variant="body1" color="text.primary"
                     sx={{ m: 0, fontSize: '1.0625rem', lineHeight: 1.15, fontVariantNumeric: 'tabular-nums' }}>{value}</Typography>
                 </Box>
               </Box>
@@ -128,7 +128,7 @@ export default function RoleDetailDialog({ open, rol, onClose }) {
           </Box>
         </Box>
 
-        <Typography component="h2" fontSize={14} fontWeight={700} sx={{ mb: 0.75 }}>
+        <Typography component="h2" sx={{ mb: 0.75 }}>
           Privilegios por módulo
         </Typography>
         {open && <PrivilegiosPorModulo key={rol.id} modulos={modulos} />}

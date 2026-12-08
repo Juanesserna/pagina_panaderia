@@ -2,6 +2,7 @@ import { Box, IconButton, Typography } from '@mui/material'
 import { IconMinus, IconPlus, IconX } from '@tabler/icons-react'
 import { Button } from '@shared/ui'
 import FilterLabel from '../FilterLabel'
+import { formatearMoneda } from '@shared/utils/moneda'
 
 // Resumen de la venta: único lugar donde se modifica la cantidad.
 export default function ResumenVenta({ items, total, puedeRegistrar, onCantidad, onQuitar, onRegistrar }) {
@@ -25,7 +26,7 @@ export default function ResumenVenta({ items, total, puedeRegistrar, onCantidad,
                   <IconButton size="small" onClick={() => onCantidad(item.nombre, item.cantidad + 1)}><IconPlus size={11} /></IconButton>
                 </Box>
                 <Typography variant="body1" sx={{ flex: 1 }}>{item.nombre}</Typography>
-                <Typography variant="body2" sx={{ mx: 1 }}>${(item.cantidad * item.precio).toFixed(2)}</Typography>
+                <Typography variant="body2" sx={{ mx: 1 }}>{formatearMoneda(item.cantidad * item.precio)}</Typography>
                 <IconButton size="small" sx={{ color: 'error.main' }} onClick={() => onQuitar(item.nombre)}><IconX size={13} /></IconButton>
               </Box>
             </Box>
@@ -35,7 +36,7 @@ export default function ResumenVenta({ items, total, puedeRegistrar, onCantidad,
 
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', pt: 2, mt: 'auto' }}>
         <Typography variant="body1" sx={{ color: 'text.secondary' }}>Total a pagar</Typography>
-        <Typography variant="h6">${total.toFixed(2)}</Typography>
+        <Typography variant="h6">{formatearMoneda(total)}</Typography>
       </Box>
 
       <Button variant="primary" size="sm" fullWidth disabled={!puedeRegistrar} onClick={onRegistrar}>

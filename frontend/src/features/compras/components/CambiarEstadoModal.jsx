@@ -1,4 +1,4 @@
-import { Box, Typography } from '@mui/material'
+import { Box, ButtonBase, Typography } from '@mui/material'
 import { Button, Modal, StatusBadge } from '@shared/ui'
 import { ESTADO, estadoDotColor, estadoVariant } from '../constants/compras.constants'
 import { opcionesEstadoParaFila } from '../utils/comprasHelpers'
@@ -34,25 +34,28 @@ export function CambiarEstadoModal({ open, compra, onClose, onSeleccionar }) {
                 {opcionesEstadoParaFila(compra.estado)
                   .filter((o) => o.value !== compra.estado)
                   .map((o) => (
-                    <Box
+                    <ButtonBase
                       key={o.value}
                       onClick={() => onSeleccionar(o.value)}
                       sx={{
                         display: 'flex',
+                        justifyContent: 'flex-start',
                         alignItems: 'center',
                         gap: 1.25,
-                        cursor: 'pointer',
+                        width: '100%',
+                        textAlign: 'left',
                         borderRadius: 1.5,
                         px: 1.25,
                         py: 1,
                         bgcolor: 'background.alt',
                         '&:hover': { bgcolor: 'action.hover' },
+                        '&.Mui-focusVisible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: 2 },
                       }}
                     >
                       <Box sx={{ width: 7, height: 7, borderRadius: '50%', flexShrink: 0, bgcolor: estadoDotColor[o.value] }} />
                       <Typography variant="subtitle1">{o.label}</Typography>
                       <Typography variant="body2">Cambiar a {o.label}</Typography>
-                    </Box>
+                    </ButtonBase>
                   ))}
               </Box>
             </>

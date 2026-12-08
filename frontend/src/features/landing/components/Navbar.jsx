@@ -90,7 +90,7 @@ export function Navbar({ cartCount, onCartOpen, isDark, onToggleDark }) {
         </Box>
 
         {/* Links de escritorio */}
-        <Stack direction="row" spacing={5} alignItems="center" sx={{ display: { xs: 'none', md: 'flex' } }}>
+        <Stack direction="row" spacing={5} sx={{ alignItems: 'center', display: { xs: 'none', md: 'flex' } }}>
           {links.map((l) => (
             <Typography
               key={l.label}
@@ -142,7 +142,7 @@ export function Navbar({ cartCount, onCartOpen, isDark, onToggleDark }) {
         </Stack>
 
         {/* Acciones */}
-        <Stack direction="row" alignItems="center" spacing={{ xs: 1, md: 1.5 }}>
+        <Stack sx={{ alignItems: 'center' }} direction="row" spacing={{ xs: 1, md: 1.5 }}>
           <IconButton
             onClick={onToggleDark}
             aria-label="Cambiar modo oscuro"
@@ -327,7 +327,7 @@ export function Navbar({ cartCount, onCartOpen, isDark, onToggleDark }) {
         anchor="top"
         open={mobileOpen}
         onClose={() => setMobileOpen(false)}
-        PaperProps={{ sx: { borderRadius: 0 } }}
+        slotProps={{ paper: { sx: { borderRadius: 0 } } }}
       >
         <Box sx={{ bgcolor: isDark ? '#1A0D07' : '#FAF5EE', pt: 8, pb: 3.5, px: 3, borderBottom: '1px solid rgba(192,133,82,0.22)' }}>
           <IconButton

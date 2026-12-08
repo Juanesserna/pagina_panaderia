@@ -25,7 +25,7 @@ export function KPICard({ title, value, icon, variant = "accent", trend }) {
     return (
         <Card variant="outlined" sx={{ borderRadius: 3, height: "100%" }}>
             <CardContent sx={{ p: 3 }}>
-                <Stack direction="row" justifyContent="space-between" alignItems="flex-start">
+                <Stack sx={{ justifyContent: 'space-between', alignItems: 'flex-start' }} direction="row">
                     <Box>
                         <Typography
                             variant="caption"
@@ -56,7 +56,7 @@ export function KPICard({ title, value, icon, variant = "accent", trend }) {
                 </Stack>
 
                 {trend !== undefined && trend !== null && (
-                    <Stack direction="row" alignItems="center" spacing={0.5} sx={{ mt: 2 }}>
+                    <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center', mt: 2 }}>
                         {trend >= 0 ? (
                             <TrendingUpIcon fontSize="small" color="success" />
                         ) : (

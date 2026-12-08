@@ -3,6 +3,7 @@ import { Button, Modal } from '@shared/ui'
 import { obtenerNombreCliente } from '../../utils/ventasHelpers'
 import FilterLabel from '../FilterLabel'
 import PagoSlot from './PagoSlot'
+import { formatearMoneda } from '@shared/utils/moneda'
 
 // `pagos` es lo que devuelve useAbonos().
 export default function PagosModal({ pagos }) {
@@ -36,7 +37,7 @@ export default function PagosModal({ pagos }) {
           >
             <FilterLabel>Total venta</FilterLabel>
             <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
-              ${venta.total.toFixed(2)}
+              {formatearMoneda(venta.total)}
             </Typography>
           </Box>
 
@@ -55,7 +56,7 @@ export default function PagosModal({ pagos }) {
             ))}
           </Box>
 
-          <Stack direction="row" justifyContent="flex-end" spacing={1} sx={{ pt: 1 }}>
+          <Stack direction="row" spacing={1} sx={{ justifyContent: 'flex-end', pt: 1 }}>
             <Button variant="secondary" size="sm" onClick={cerrar}>
               Cerrar
             </Button>

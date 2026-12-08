@@ -185,7 +185,7 @@ export default function EditableRow({
           placeholder={fila.unidadId ? '0' : '—'}
           error={mostrarErrorCantidad}
           helperText={mostrarErrorCantidad ? 'Debe ser mayor a 0' : ' '}
-          inputProps={{ inputMode: 'decimal', min: 0.01, step: '0.01', 'aria-label': 'Cantidad' }}
+          slotProps={{ htmlInput: { inputMode: 'decimal', min: 0.01, step: '0.01', 'aria-label': 'Cantidad' } }}
           sx={{
             width: '100%',
             '& .MuiInputBase-input': { textAlign: 'right' },

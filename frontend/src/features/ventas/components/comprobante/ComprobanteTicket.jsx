@@ -3,6 +3,7 @@ import { Box, Typography } from '@mui/material'
 import { StatusBadge } from '@shared/ui'
 import { estadoVariant } from '../../constants/ventas.constants'
 import { cap, obtenerNombreCliente, tieneEmpleado } from '../../utils/ventasHelpers'
+import { formatearMoneda } from '@shared/utils/moneda'
 
 const filaEntre = { display: 'flex', justifyContent: 'space-between' }
 const seccion = { display: 'flex', flexDirection: 'column', px: 2.5, py: 1.25, borderBottom: '1px dashed', borderColor: 'divider' }
@@ -52,7 +53,7 @@ const ComprobanteTicket = forwardRef(function ComprobanteTicket({ venta, product
           <Box key={idx} sx={{ display: 'flex', gap: 1 }}>
             <span>{p.cantidad}x</span>
             <span style={{ flex: 1 }}>{p.nombre}</span>
-            <span>${(p.precio * p.cantidad).toFixed(2)}</span>
+            <span>{formatearMoneda(p.precio * p.cantidad)}</span>
           </Box>
         ))}
       </Box>
@@ -66,7 +67,7 @@ const ComprobanteTicket = forwardRef(function ComprobanteTicket({ venta, product
             <b>TOTAL</b>
           </Typography>
           <Typography variant="h6" component="div">
-            ${venta.total.toFixed(2)}
+            {formatearMoneda(venta.total)}
           </Typography>
         </Box>
       </Box>

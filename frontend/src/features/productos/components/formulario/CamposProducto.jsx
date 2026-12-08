@@ -146,7 +146,7 @@ export default function CamposProducto({
               onChange={handleNumber('precioVenta')}
               onBlur={() => tocar('precioVenta')}
               variant="outlined"
-              inputProps={{ inputMode: 'decimal', min: 0, step: '0.01' }}
+              slotProps={{ htmlInput: { inputMode: 'decimal', min: 0, step: '0.01' } }}
               sx={inputSx(theme)}
             />
             {mensajeError('precioVenta')}
@@ -167,7 +167,7 @@ export default function CamposProducto({
             onBlur={() => tocar('stockActual')}
             disabled={editando}
             variant="outlined"
-            inputProps={{ inputMode: 'numeric', min: 0, step: '1' }}
+            slotProps={{ htmlInput: { inputMode: 'numeric', min: 0, step: '1' } }}
             sx={inputSx(theme)}
           />
           {editando && (
@@ -270,7 +270,7 @@ export default function CamposProducto({
           checked={formulario.activo}
           onChange={handleSwitch}
           color="primary"
-          inputProps={{ 'aria-label': 'Estado activo' }}
+          slotProps={{ input: { 'aria-label': 'Estado activo' } }}
         />
         <Typography
           variant="subtitle1"

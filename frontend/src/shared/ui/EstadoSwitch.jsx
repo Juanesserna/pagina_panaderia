@@ -111,9 +111,7 @@ export default function EstadoSwitch({
 
                 <Typography
                     component="span"
-                    fontSize={13}
-                    fontWeight={500}
-                    sx={{
+                    sx={{ fontSize: 13, fontWeight: 500,
                         minWidth: 52,
                         color: activo
                             ? 'success.main'

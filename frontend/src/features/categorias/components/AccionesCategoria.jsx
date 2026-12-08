@@ -5,7 +5,7 @@ const BOTON_SX = { color: 'text.secondary', width: 28, height: 28 }
 
 export default function AccionesCategoria({ categoria, onEditar, onEliminar }) {
   return (
-    <Stack direction="row" alignItems="center" justifyContent="flex-end" spacing={0.25}>
+    <Stack sx={{ alignItems: 'center', justifyContent: 'flex-end' }} direction="row" spacing={0.25}>
       <IconButton size="small" onClick={() => onEditar(categoria.id)} sx={BOTON_SX} title="Editar" aria-label={`Editar ${categoria.nombre}`}>
         <IconPencil size={15} />
       </IconButton>

@@ -35,7 +35,7 @@ export default function DetallePedidoModal({ abierto, pedido, resumen, onCerrar,
 
           <Box>
             <FilterLabel>Estado y Fecha</FilterLabel>
-            <Stack direction="row" spacing={1} alignItems="center">
+            <Stack sx={{ alignItems: 'center' }} direction="row" spacing={1}>
               <StatusBadge variant={estadoVariant[pedido.estado]} dot>
                 {cap(pedido.estado)}
               </StatusBadge>
@@ -197,7 +197,7 @@ export default function DetallePedidoModal({ abierto, pedido, resumen, onCerrar,
 
         <Divider />
 
-        <Stack direction="row" justifyContent="space-between" alignItems="center">
+        <Stack sx={{ justifyContent: 'space-between', alignItems: 'center' }} direction="row">
           <Button
             variant="secondary"
             size="sm"

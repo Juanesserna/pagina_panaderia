@@ -4,7 +4,6 @@
 export const PAGE_SIZE = 8
 
 // Duración (ms) de las notificaciones de confirmación
-export const NOTIF_DURATION = 3000
 
 // ---------- Estados de la orden ----------
 // Solo se manejan dos estados: Registrada y Anulado.

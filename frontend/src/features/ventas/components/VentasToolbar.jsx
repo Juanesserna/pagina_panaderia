@@ -12,7 +12,7 @@ export default function VentasToolbar({
   onToggleFiltros,
 }) {
   return (
-    <Stack direction="row" flexWrap="wrap" alignItems="center" sx={{ px: 2.5, py: 2 }}>
+    <Stack direction="row" sx={{ flexWrap: 'wrap', alignItems: 'center', px: 2.5, py: 2 }}>
       <Typography variant="h6" sx={{ mr: 'auto' }}>
         Registro de ventas
       </Typography>

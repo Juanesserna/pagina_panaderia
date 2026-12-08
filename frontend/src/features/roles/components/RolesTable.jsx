@@ -190,7 +190,7 @@ export default function RolesTable({
                     }}
                   >
                     <SearchX size={30} />
-                    <Typography fontWeight={600} fontSize={14}>
+                    <Typography>
                       {search.trim() ? 'No se encontraron roles' : 'No hay roles disponibles'}
                     </Typography>
                     <Typography variant="caption">
@@ -219,8 +219,8 @@ export default function RolesTable({
                   {/* Nombre del rol */}
                   <TableCell sx={cellSx}>
                     <Typography
-                      fontSize={13}
-                      fontWeight={600}
+
+
                       sx={{ overflowWrap: 'anywhere' }}
                     >
                       {rol.nombre}
@@ -238,7 +238,7 @@ export default function RolesTable({
                           } inactivos`
                       }
                     >
-                      <Typography component="span" fontSize={13}>
+                      <Typography component="span">
                         {rol.usuariosAsignados ?? '—'}
                       </Typography>
                     </Tooltip>

@@ -61,7 +61,7 @@ export default function CambiarEstadoPedidoModal({
                 gap: 1.5,
               }}
             >
-              <Stack direction="row" alignItems="center" justifyContent="space-between">
+              <Stack sx={{ alignItems: 'center', justifyContent: 'space-between' }} direction="row">
                 <Typography variant="body2" sx={{ color: 'text.secondary' }}>
                   Estado actual:
                 </Typography>
@@ -74,7 +74,7 @@ export default function CambiarEstadoPedidoModal({
                 ↓
               </Typography>
 
-              <Stack direction="row" alignItems="center" justifyContent="space-between">
+              <Stack sx={{ alignItems: 'center', justifyContent: 'space-between' }} direction="row">
                 <Typography variant="body2" sx={{ fontWeight: 600 }}>
                   Nuevo estado:
                 </Typography>
@@ -181,7 +181,7 @@ export default function CambiarEstadoPedidoModal({
               )
             })}
 
-            <Stack direction="row" justifyContent="flex-end" spacing={1} sx={{ pt: 1.5 }}>
+            <Stack direction="row" spacing={1} sx={{ justifyContent: 'flex-end', pt: 1.5 }}>
               <Button variant="secondary" size="sm" onClick={onCerrar}>
                 Cancelar
               </Button>

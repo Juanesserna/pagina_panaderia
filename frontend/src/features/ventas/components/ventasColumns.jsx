@@ -3,6 +3,7 @@ import { IconReceipt, IconToggleRight } from '@tabler/icons-react'
 import { Button, StatusBadge } from '@shared/ui'
 import { canalOptions, estadoVariant } from '../constants/ventas.constants'
 import { cap, obtenerNombreCliente, puedeVerComprobante } from '../utils/ventasHelpers'
+import { formatearMoneda } from '@shared/utils/moneda'
 
 // Definición de columnas del DataTable de ventas.
 export function getVentasColumns({ onCambiarEstado, onPagos, onVerComprobante }) {
@@ -46,7 +47,7 @@ export function getVentasColumns({ onCambiarEstado, onPagos, onVerComprobante })
       header: 'Total',
       align: 'right',
       sortable: true,
-      accessor: (r) => <Typography variant="subtitle2">${r.total.toFixed(2)}</Typography>,
+      accessor: (r) => <Typography variant="subtitle2">{formatearMoneda(r.total)}</Typography>,
     },
     {
       key: 'estado',
@@ -54,7 +55,7 @@ export function getVentasColumns({ onCambiarEstado, onPagos, onVerComprobante })
       accessor: (r) => {
         const bloqueado = r.estado === 'anulado'
         return (
-          <Stack direction="row" alignItems="center" spacing={0.75}>
+          <Stack sx={{ alignItems: 'center' }} direction="row" spacing={0.75}>
             <StatusBadge variant={estadoVariant[r.estado]} dot>
               {cap(r.estado)}
             </StatusBadge>
@@ -88,7 +89,7 @@ export function getVentasColumns({ onCambiarEstado, onPagos, onVerComprobante })
       header: '',
       align: 'right',
       accessor: (r) => (
-        <Stack direction="row" alignItems="center" justifyContent="flex-end" spacing={0.5} sx={{ width: '100%' }}>
+        <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center', justifyContent: 'flex-end', width: '100%' }}>
           <Button
             variant="ghost"
             size="sm"

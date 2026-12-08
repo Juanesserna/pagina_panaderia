@@ -477,7 +477,7 @@ export default function LicenciasPage() {
 
         {/* Tarjetas de Resumen / KPIs de Licenciamiento */}
         <Grid container spacing={2.5} sx={{ mb: 5 }}>
-          <Grid item xs={12} sm={6} md={3}>
+          <Grid size={{ xs: 12, sm: 6, md: 3 }}>
             <Box
               sx={{
                 p: 2.5,
@@ -488,7 +488,7 @@ export default function LicenciasPage() {
                 boxShadow: '0 4px 16px rgba(0,0,0,0.03)',
               }}
             >
-              <Stack direction="row" alignItems="center" spacing={1.5} sx={{ mb: 1, color: '#2e7d32' }}>
+              <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', mb: 1, color: '#2e7d32' }}>
                 <IconShieldCheck size={22} />
                 <Typography sx={{ fontFamily: fonts.sans, fontSize: 12, fontWeight: 600, textTransform: 'uppercase' }}>
                   Compatibilidad
@@ -503,7 +503,7 @@ export default function LicenciasPage() {
             </Box>
           </Grid>
 
-          <Grid item xs={12} sm={6} md={3}>
+          <Grid size={{ xs: 12, sm: 6, md: 3 }}>
             <Box
               sx={{
                 p: 2.5,
@@ -514,7 +514,7 @@ export default function LicenciasPage() {
                 boxShadow: '0 4px 16px rgba(0,0,0,0.03)',
               }}
             >
-              <Stack direction="row" alignItems="center" spacing={1.5} sx={{ mb: 1, color: accentColor }}>
+              <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', mb: 1, color: accentColor }}>
                 <IconScale size={22} />
                 <Typography sx={{ fontFamily: fonts.sans, fontSize: 12, fontWeight: 600, textTransform: 'uppercase' }}>
                   Sin Copyleft
@@ -529,7 +529,7 @@ export default function LicenciasPage() {
             </Box>
           </Grid>
 
-          <Grid item xs={12} sm={6} md={3}>
+          <Grid size={{ xs: 12, sm: 6, md: 3 }}>
             <Box
               sx={{
                 p: 2.5,
@@ -540,7 +540,7 @@ export default function LicenciasPage() {
                 boxShadow: '0 4px 16px rgba(0,0,0,0.03)',
               }}
             >
-              <Stack direction="row" alignItems="center" spacing={1.5} sx={{ mb: 1, color: '#0288d1' }}>
+              <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', mb: 1, color: '#0288d1' }}>
                 <IconCode size={22} />
                 <Typography sx={{ fontFamily: fonts.sans, fontSize: 12, fontWeight: 600, textTransform: 'uppercase' }}>
                   Ecosistema
@@ -555,7 +555,7 @@ export default function LicenciasPage() {
             </Box>
           </Grid>
 
-          <Grid item xs={12} sm={6} md={3}>
+          <Grid size={{ xs: 12, sm: 6, md: 3 }}>
             <Box
               sx={{
                 p: 2.5,
@@ -566,7 +566,7 @@ export default function LicenciasPage() {
                 boxShadow: '0 4px 16px rgba(0,0,0,0.03)',
               }}
             >
-              <Stack direction="row" alignItems="center" spacing={1.5} sx={{ mb: 1, color: '#ed6c02' }}>
+              <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', mb: 1, color: '#ed6c02' }}>
                 <IconCheck size={22} />
                 <Typography sx={{ fontFamily: fonts.sans, fontSize: 12, fontWeight: 600, textTransform: 'uppercase' }}>
                   Estándares
@@ -634,13 +634,13 @@ export default function LicenciasPage() {
               placeholder="Buscar herramienta (ej: React, Zod, Excel)..."
               value={busqueda}
               onChange={(e) => setBusqueda(e.target.value)}
-              InputProps={{
+              slotProps={{ input: {
                 startAdornment: (
                   <InputAdornment position="start">
                     <IconSearch size={16} color={accentColor} />
                   </InputAdornment>
                 ),
-              }}
+              } }}
               sx={{
                 '& .MuiOutlinedInput-root': {
                   bgcolor: cardBg,
@@ -681,7 +681,7 @@ export default function LicenciasPage() {
             {herramientasFiltradas.map((item) => {
               const chipEstilo = colorLicencia(item.categoria)
               return (
-                <Grid item xs={12} sm={6} md={4} key={item.nombre}>
+                <Grid size={{ xs: 12, sm: 6, md: 4 }} key={item.nombre}>
                   <Card
                     elevation={0}
                     sx={{
@@ -702,7 +702,7 @@ export default function LicenciasPage() {
                   >
                     <CardContent sx={{ p: 2.75, flex: 1, display: 'flex', flexDirection: 'column' }}>
                       {/* Cabecera de la tarjeta: Ámbito y Licencia */}
-                      <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 2 }}>
+                      <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
                         <Chip
                           icon={iconoAmbito(item.ambito)}
                           label={item.ambito}
@@ -829,7 +829,7 @@ export default function LicenciasPage() {
           </Typography>
 
           <Grid container spacing={3}>
-            <Grid item xs={12} md={6}>
+            <Grid size={{ xs: 12, md: 6 }}>
               <Box sx={{ p: 2, borderRadius: 2, bgcolor: isDark ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.02)' }}>
                 <Typography sx={{ fontFamily: fonts.sans, fontSize: 14, fontWeight: 700, color: '#2e7d32', mb: 0.5 }}>
                   Licencia MIT
@@ -840,7 +840,7 @@ export default function LicenciasPage() {
               </Box>
             </Grid>
 
-            <Grid item xs={12} md={6}>
+            <Grid size={{ xs: 12, md: 6 }}>
               <Box sx={{ p: 2, borderRadius: 2, bgcolor: isDark ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.02)' }}>
                 <Typography sx={{ fontFamily: fonts.sans, fontSize: 14, fontWeight: 700, color: '#0288d1', mb: 0.5 }}>
                   Licencias BSD (2 y 3 Cláusulas)
@@ -851,7 +851,7 @@ export default function LicenciasPage() {
               </Box>
             </Grid>
 
-            <Grid item xs={12} md={6}>
+            <Grid size={{ xs: 12, md: 6 }}>
               <Box sx={{ p: 2, borderRadius: 2, bgcolor: isDark ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.02)' }}>
                 <Typography sx={{ fontFamily: fonts.sans, fontSize: 14, fontWeight: 700, color: '#ed6c02', mb: 0.5 }}>
                   Licencia Apache 2.0
@@ -862,7 +862,7 @@ export default function LicenciasPage() {
               </Box>
             </Grid>
 
-            <Grid item xs={12} md={6}>
+            <Grid size={{ xs: 12, md: 6 }}>
               <Box sx={{ p: 2, borderRadius: 2, bgcolor: isDark ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.02)' }}>
                 <Typography sx={{ fontFamily: fonts.sans, fontSize: 14, fontWeight: 700, color: '#336791', mb: 0.5 }}>
                   Licencia PostgreSQL
@@ -873,7 +873,7 @@ export default function LicenciasPage() {
               </Box>
             </Grid>
 
-            <Grid item xs={12} md={6}>
+            <Grid size={{ xs: 12, md: 6 }}>
               <Box sx={{ p: 2, borderRadius: 2, bgcolor: isDark ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.02)' }}>
                 <Typography sx={{ fontFamily: fonts.sans, fontSize: 14, fontWeight: 700, color: '#9c27b0', mb: 0.5 }}>
                   Licencia ISC
@@ -884,7 +884,7 @@ export default function LicenciasPage() {
               </Box>
             </Grid>
 
-            <Grid item xs={12} md={6}>
+            <Grid size={{ xs: 12, md: 6 }}>
               <Box sx={{ p: 2, borderRadius: 2, bgcolor: isDark ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.02)' }}>
                 <Typography sx={{ fontFamily: fonts.sans, fontSize: 14, fontWeight: 700, color: '#00796b', mb: 0.5 }}>
                   SIL Open Font License 1.1 (OFL)
@@ -895,7 +895,7 @@ export default function LicenciasPage() {
               </Box>
             </Grid>
 
-            <Grid item xs={12} md={6}>
+            <Grid size={{ xs: 12, md: 6 }}>
               <Box sx={{ p: 2, borderRadius: 2, bgcolor: isDark ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.02)' }}>
                 <Typography sx={{ fontFamily: fonts.sans, fontSize: 14, fontWeight: 700, color: '#5e35b1', mb: 0.5 }}>
                   Unsplash License
@@ -906,7 +906,7 @@ export default function LicenciasPage() {
               </Box>
             </Grid>
 
-            <Grid item xs={12} md={6}>
+            <Grid size={{ xs: 12, md: 6 }}>
               <Box sx={{ p: 2, borderRadius: 2, bgcolor: isDark ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.02)' }}>
                 <Typography sx={{ fontFamily: fonts.sans, fontSize: 14, fontWeight: 700, color: '#C08552', mb: 0.5 }}>
                   Propietaria, Servicios Comerciales & Herramientas (GPL v2)
