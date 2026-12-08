@@ -1,6 +1,8 @@
+import { AVISO_EDICION } from '@shared/components/textosConfirmacion'
+import { validarNavegacion } from '../../../shared/utils/validarNavegacion.js'
 import { useEffect, useRef, useState } from 'react'
 import {
-  Alert, Autocomplete, Box, Button,
+  Autocomplete, Box, Button,
   CircularProgress, Dialog, DialogTitle,
   DialogContent, DialogActions, Divider,
   MenuItem, Stack, TextField, Typography,
@@ -8,14 +10,17 @@ import {
 
 import {
   UserPlus, Pencil,
-  AlertTriangle, CheckCircle2,
 } from 'lucide-react'
 
 import {
-  ESTADOS, esRolCompatible, esUnicoGerente,
+  esRolCompatible, esUnicoGerente,
   fetchPerfilesDisponibles,
+  ErrorUsuario, normalizarEmail, validarEmailUsuario,
 } from '../services/usuariosService'
 
+import ConfirmDialog from '@shared/components/ConfirmDialog'
+import UsuariosAlert from './UsuariosAlert'
+import { EMAIL_MAX_LENGTH } from '../../auth/utils/authValidations'
 import { fetchRoles } from '../../roles/services/rolesService'
 
 const EMPTY_FORM = {
@@ -23,7 +28,6 @@ const EMPTY_FORM = {
   idPerfil: '',
   email: '',
   id_rol: '',
-  estado: 'Activo',
 }
 
 const TIPOS_PERFIL = ['Cliente', 'Empleado']
@@ -42,7 +46,10 @@ const inputSx = {
     },
     '&.Mui-error .MuiOutlinedInput-notchedOutline': { borderColor: 'error.main' },
     '&.Mui-disabled .MuiOutlinedInput-notchedOutline': { borderColor: 'divider' },
-    '&.Mui-disabled': { opacity: 0.65 },
+    '& .MuiInputBase-input.Mui-disabled': {
+      WebkitTextFillColor: 'unset',
+      color: 'text.secondary',
+    },
     '& .MuiInputBase-input': {
       border: '0 !important', borderRadius: '0 !important',
       backgroundColor: 'transparent', boxShadow: 'none',
@@ -58,8 +65,8 @@ const inputSx = {
 
 const filaSx = {
   display: 'grid',
-  gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' },
-  gap: 1.5,
+  gridTemplateColumns: { xs: 'minmax(0, 1fr)', sm: 'repeat(2, minmax(0, 1fr))' },
+  gap: 1.25,
 }
 
 function obtenerValores(usuario) {
@@ -69,12 +76,7 @@ function obtenerValores(usuario) {
     idPerfil: String(usuario?.id_cliente ?? usuario?.id_empleado ?? ''),
     email: usuario?.email ?? '',
     id_rol: String(usuario?.id_rol ?? ''),
-    estado: usuario?.estado ?? 'Activo',
   }
-}
-
-function normalizarEmail(email) {
-  return email.trim().toLowerCase()
 }
 
 function snapshot(form) {
@@ -85,22 +87,22 @@ function snapshot(form) {
 }
 
 // Componentes visuales reutilizables.
-function Encabezado({ icon: Icon, titulo, descripcion, color = 'primary.main' }) {
+function Encabezado({ icon: Icon, titulo, descripcion }) {
   return (
-    <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
-      <Box sx={{
-        width: 44, height: 44, flexShrink: 0,
+    <Stack component="span" direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+      <Box component="span" sx={{
+        width: 36, height: 36, flexShrink: 0,
         display: 'grid', placeItems: 'center',
-        borderRadius: 2, bgcolor: 'action.hover', color,
+        borderRadius: 2, bgcolor: 'action.hover', color: 'primary.main',
       }}>
-        <Icon size={23} />
+        <Icon size={19} aria-hidden="true" />
       </Box>
-      <Box>
-        <Typography sx={{ fontSize: 17, fontWeight: 700 }}>
+      <Box component="span" sx={{ display: 'grid', gap: 0.25 }}>
+        <Typography component="span" variant="body1" fontWeight={700}>
           {titulo}
         </Typography>
         {descripcion && (
-          <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>
+          <Typography component="span" variant="caption" color="text.secondary">
             {descripcion}
           </Typography>
         )}
@@ -111,11 +113,7 @@ function Encabezado({ icon: Icon, titulo, descripcion, color = 'primary.main' })
 
 function Seccion({ children }) {
   return (
-    <Typography sx={{
-      fontSize: 11, fontWeight: 700,
-      letterSpacing: 0.7, color: 'text.secondary',
-      textTransform: 'uppercase',
-    }}>
+    <Typography component="h3" variant="body2" fontWeight={700}>
       {children}
     </Typography>
   )
@@ -184,6 +182,7 @@ export default function UsuarioFormDialog({
   const [cargando, setCargando] = useState(true)
   const [errorCarga, setErrorCarga] = useState('')
   const [confirmacion, setConfirmacion] = useState(null)
+  const [errorGuardado, setErrorGuardado] = useState(null)
 
   const inicial = useRef(EMPTY_FORM)
   const enviando = useRef(false)
@@ -207,6 +206,7 @@ export default function UsuarioFormDialog({
     setForm(valores)
     setTouched({})
     setConfirmacion(null)
+    setErrorGuardado(null)
     setCargando(true)
     setErrorCarga('')
     setRoles([])
@@ -237,7 +237,8 @@ export default function UsuarioFormDialog({
   }, [open, esCreacion, initialData])
 
   const ocupado = submitting || cargando
-  const deshabilitado = ocupado || Boolean(errorCarga)
+  const errorPerfil = esCreacion ? '' : initialData?.errorPerfil
+  const deshabilitado = ocupado || Boolean(errorCarga || errorPerfil)
   const protegido = !esCreacion && Boolean(initialData) && esUnicoGerente(initialData)
 
   const perfilesDisponibles =
@@ -270,25 +271,18 @@ export default function UsuarioFormDialog({
     idPerfil: !perfilSeleccionado
       ? 'Selecciona un perfil válido.' : '',
 
-    email: !email
-      ? 'El correo electrónico es obligatorio.'
-      : email.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)
-        ? 'Ingresa un correo electrónico válido.' : '',
+    email: validarEmailUsuario(email, esCreacion ? null : initialData?.id),
 
     id_rol: !rolSeleccionado
       ? 'Selecciona un rol disponible.'
       : protegido && Number(form.id_rol) !== initialData?.id_rol
         ? 'No puedes cambiar el rol del único Gerente activo.' : '',
 
-    estado: !ESTADOS.includes(form.estado)
-      ? 'Selecciona un estado válido.'
-      : form.estado === 'Activo' && rolInactivo
-        ? 'No puedes activar una cuenta con un rol inactivo.'
-        : protegido && form.estado !== 'Activo'
-          ? 'No puedes desactivar al único Gerente activo.' : '',
   }
 
   function cambiar(campo, valor) {
+    const cambio = campo === 'email' ? normalizarEmail(valor) !== normalizarEmail(form.email) : valor !== form[campo]
+    if (cambio) setErrorGuardado(prev => prev?.campo === campo ? null : prev)
     setForm(prev => ({ ...prev, [campo]: valor }))
   }
 
@@ -297,6 +291,7 @@ export default function UsuarioFormDialog({
   }
 
   function cambiarTipo(tipoPerfil) {
+    setErrorGuardado(prev => ['tipoPerfil', 'idPerfil', 'id_rol'].includes(prev?.campo) ? null : prev)
     setForm(prev => ({
       ...prev, tipoPerfil, idPerfil: '', id_rol: '',
     }))
@@ -306,29 +301,16 @@ export default function UsuarioFormDialog({
   }
 
   function cambiarRol(id_rol) {
-    const rol = rolesDisponibles.find(r => String(r.id) === id_rol)
-
-    setForm(prev => ({
-      ...prev, id_rol,
-      estado: rol?.estado === 'Inactivo' ? 'Inactivo' : prev.estado,
-    }))
+    setErrorGuardado(prev => prev?.campo === 'id_rol' ? null : prev)
+    setForm(prev => ({ ...prev, id_rol }))
   }
 
-  // Validar TAB y Shift + TAB sin interferir con menús abiertos.
   function validarTab(event, campo) {
-    if (event.key !== 'Tab' || deshabilitado) return
-    if (event.target.getAttribute('aria-expanded') === 'true') return
-
-    marcar(campo)
-
-    if (errores[campo]) {
-      event.preventDefault()
-      event.stopPropagation()
-    }
+    validarNavegacion(event, errores[campo], () => marcar(campo))
   }
 
   function propsCampo(campo) {
-    const mensaje = touched[campo] ? errores[campo] : ''
+    const mensaje = (errorGuardado?.campo === campo && errorGuardado.message) || (touched[campo] ? errores[campo] : '')
 
     return {
       name: campo,
@@ -360,7 +342,7 @@ export default function UsuarioFormDialog({
     setTouched(Object.fromEntries(CAMPOS.map(c => [c, true])))
 
     if (Object.values(errores).some(Boolean)) {
-      onError?.('Completa los campos obligatorios y corrige los datos ingresados.')
+      onError?.()
       enfocarError()
       return false
     }
@@ -375,20 +357,25 @@ export default function UsuarioFormDialog({
     const datos = {
       email,
       id_rol: Number(form.id_rol),
-      estado: form.estado,
       ...(esCreacion && {
         id_cliente: form.tipoPerfil === 'Cliente' ? Number(form.idPerfil) : null,
         id_empleado: form.tipoPerfil === 'Empleado' ? Number(form.idPerfil) : null,
       }),
     }
 
+    setErrorGuardado(null)
     enviando.current = true
     setConfirmacion(null)
 
     try {
       await onSubmit(datos)
     } catch (error) {
-      onError?.(error.message || 'No se pudo guardar el usuario.')
+      if (error instanceof ErrorUsuario && error.campo) {
+        setErrorGuardado(error)
+        onError?.()
+      } else {
+        onError?.(error instanceof ErrorUsuario ? error.message : 'No se pudo guardar el usuario.')
+      }
     } finally {
       enviando.current = false
     }
@@ -415,6 +402,7 @@ export default function UsuarioFormDialog({
     if (accion === 'salir') onClose()
     else if (accion === 'restaurar') {
       setForm({ ...inicial.current })
+      setErrorGuardado(null)
       setTouched({})
     } else guardar()
   }
@@ -436,7 +424,17 @@ export default function UsuarioFormDialog({
     },
     guardar: {
       titulo: '¿Guardar los cambios?',
-      mensaje: 'Los cambios en el rol y estado pueden afectar el acceso del usuario.',
+      mensaje: (
+        <Box sx={{ textAlign: 'left', overflowWrap: 'anywhere' }}>
+          {esCreacion ? 'Estás a punto de registrar esta cuenta.' : AVISO_EDICION}
+          {!esCreacion && form.id_rol !== inicial.current.id_rol && (
+            <Box sx={{ mt: 0.75 }}>El cambio de rol modificará los privilegios de acceso de esta cuenta.</Box>
+          )}
+          {!esCreacion && email !== normalizarEmail(inicial.current.email) && (
+            <Box sx={{ mt: 0.75 }}>El nuevo correo se usará para iniciar sesión.</Box>
+          )}
+        </Box>
+      ),
       boton: 'Guardar cambios',
     },
   }
@@ -452,7 +450,8 @@ export default function UsuarioFormDialog({
         }}
         fullWidth
         maxWidth="sm"
-        slotProps={{ paper: { sx: { borderRadius: 3 } } }}
+        aria-labelledby="usuario-form-title"
+        slotProps={{ paper: { sx: { borderRadius: 3, m: { xs: 1, sm: 2 }, maxHeight: '92dvh' } } }}
       >
         <Box
           ref={formularioRef}
@@ -461,7 +460,7 @@ export default function UsuarioFormDialog({
           noValidate
           sx={{ display: 'flex', flexDirection: 'column', minHeight: 0 }}
         >
-          <DialogTitle sx={{ px: 2.5, py: 1.5 }}>
+          <DialogTitle id="usuario-form-title" sx={{ px: { xs: 1.5, sm: 2 }, py: 1, flexShrink: 0 }}>
             <Encabezado
               icon={esCreacion ? UserPlus : Pencil}
               titulo={esCreacion ? 'Nuevo usuario' : 'Editar usuario'}
@@ -472,15 +471,15 @@ export default function UsuarioFormDialog({
           </DialogTitle>
           <Divider />
 
-          <DialogContent sx={{ px: 2.5, py: 1.5 }}>
+          <DialogContent sx={{ px: { xs: 1.5, sm: 2 }, py: 1.25, minHeight: 0, overflowY: 'auto' }}>
             <Stack spacing={1.2}>
-              {errorCarga && <Alert severity="error">{errorCarga}</Alert>}
+              {errorCarga && <UsuariosAlert severity="error">{errorCarga}</UsuariosAlert>}
 
               <Seccion>Información del perfil</Seccion>
 
               {esCreacion && (
                 <>
-                  <Box sx={{ ...filaSx, gridTemplateColumns: { xs: '1fr', sm: '1fr 2fr' } }}>
+                  <Box sx={{ ...filaSx, gridTemplateColumns: { xs: '1fr', sm: 'minmax(0, 1fr) minmax(0, 2fr)' } }}>
                     <Campo nombre="tipoPerfil" etiqueta="Tipo de perfil">
                       <Selector
                         {...propsCampo('tipoPerfil')}
@@ -527,26 +526,27 @@ export default function UsuarioFormDialog({
                   )}
 
                   {!cargando && form.tipoPerfil && !perfilesDisponibles.length && (
-                    <Alert severity="info">
+                    <UsuariosAlert severity="info">
                       No hay perfiles de este tipo sin cuenta de acceso.
-                    </Alert>
+                    </UsuariosAlert>
                   )}
                 </>
               )}
 
               {!esCreacion && perfilSeleccionado && (
-                <Box sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 2, p: 1 }}>
-                  <Typography sx={{ fontSize: 13, fontWeight: 600 }}>{perfilSeleccionado.nombre}</Typography>
+                <Box sx={{ bgcolor: 'action.hover', borderRadius: 1.5, px: 1.25, py: 0.75 }}>
+                  <Typography variant="caption" color="text.secondary">Perfil asociado · Solo lectura</Typography>
+                  <Typography variant="body2" fontWeight={600} sx={{ overflowWrap: 'anywhere' }}>{perfilSeleccionado.nombre}</Typography>
                   <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>
                     {form.tipoPerfil} · {perfilSeleccionado.tipoDocumento} · {perfilSeleccionado.documento}
                   </Typography>
                 </Box>
               )}
 
-              {!esCreacion && !perfilSeleccionado && (
-                <Alert severity="warning">
-                  Esta cuenta no tiene un perfil asociado válido.
-                </Alert>
+              {!esCreacion && (errorPerfil || !perfilSeleccionado) && (
+                <UsuariosAlert severity="warning">
+                  {errorPerfil || 'Esta cuenta no tiene un perfil asociado válido.'}
+                </UsuariosAlert>
               )}
               <Divider />
               <Seccion>Información de la cuenta</Seccion>
@@ -567,7 +567,7 @@ export default function UsuarioFormDialog({
                   }}
                   slotProps={{
                     htmlInput: {
-                      maxLength: 120,
+                      maxLength: EMAIL_MAX_LENGTH,
                       'aria-labelledby': 'usuario-email-label',
                     },
                   }}
@@ -585,39 +585,31 @@ export default function UsuarioFormDialog({
                       label: rol.nombre + (rol.estado === 'Inactivo' ? ' (Inactivo)' : ''),
                     }))}
                     onChange={e => cambiarRol(e.target.value)}
-                    disabled={deshabilitado || protegido || !form.tipoPerfil}
-                  />
-                </Campo>
-                <Campo nombre="estado" etiqueta={esCreacion ? 'Estado inicial' : 'Estado'}>
-                  <Selector
-                    {...propsCampo('estado')}
-                    value={form.estado}
-                    opciones={ESTADOS.map(value => ({
-                      value, label: value,
-                      disabled: value === 'Activo' && rolInactivo,
-                    }))}
-                    onChange={e => cambiar('estado', e.target.value)}
-                    disabled={deshabilitado || protegido}
+                    disabled={deshabilitado || protegido || !perfilSeleccionado}
                   />
                 </Campo>
               </Box>
 
               {protegido && (
-                <Alert severity="info">
-                  El rol y estado del único Gerente activo están protegidos.
-                </Alert>
+                <UsuariosAlert severity="info">
+                  El rol del único Gerente con acceso está protegido.
+                </UsuariosAlert>
+              )}
+
+              {initialData?.bloqueoPerfil && (
+                <UsuariosAlert severity="warning">{initialData.bloqueoPerfil}</UsuariosAlert>
               )}
 
               {rolInactivo && (
-                <Alert severity="warning">
+                <UsuariosAlert severity="warning">
                   La cuenta debe permanecer inactiva mientras su rol esté inactivo.
-                </Alert>
+                </UsuariosAlert>
               )}
             </Stack>
           </DialogContent>
           <Divider />
 
-          <DialogActions sx={{ px: 2.5, py: 1.3, flexWrap: 'wrap', gap: 1 }}>
+          <DialogActions disableSpacing sx={{ px: { xs: 1.5, sm: 2 }, py: 0.75, flexWrap: 'wrap', gap: 0.75 }}>
             <Button
               color="inherit"
               disabled={ocupado || !hayCambios}
@@ -649,48 +641,26 @@ export default function UsuarioFormDialog({
         </Box>
       </Dialog>
 
-      {/* Confirmación reutilizada para guardar, limpiar y salir. */}
-      <Dialog
-        open={Boolean(confirmacion)}
-        onClose={(_, reason) => {
-          if (reason === 'escapeKeyDown') setConfirmacion(null)
-        }}
-        fullWidth
-        maxWidth="xs"
-        slotProps={{ paper: { sx: { borderRadius: 3 } } }}
-      >
-        <DialogTitle>
-          <Encabezado
-            icon={esAdvertencia ? AlertTriangle : CheckCircle2}
-            titulo={textoConfirmacion?.titulo}
-            color={esAdvertencia ? 'warning.main' : 'primary.main'}
-          />
-        </DialogTitle>
-
-        <DialogContent>
-          <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>
-            {textoConfirmacion?.mensaje}
-          </Typography>
-        </DialogContent>
-
-        <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button
-            variant="outlined"
-            color="inherit"
-            onClick={() => setConfirmacion(null)}
-            autoFocus
-          >
-            {esAdvertencia ? 'Permanecer aquí' : 'Cancelar'}
-          </Button>
-          <Button
-            variant="contained"
-            color={esAdvertencia ? 'warning' : 'primary'}
-            onClick={confirmarAccion}
-          >
-            {textoConfirmacion?.boton}
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <Box onKeyDown={event => {
+        if (event.key === 'Escape' && confirmacion && !submitting) {
+          event.stopPropagation()
+          setConfirmacion(null)
+        }
+      }}>
+        <ConfirmDialog
+          open={Boolean(confirmacion)}
+          title={textoConfirmacion?.titulo}
+          description={textoConfirmacion?.mensaje}
+          confirmText={textoConfirmacion?.boton}
+          cancelText={esAdvertencia ? 'Permanecer aquí' : confirmacion === 'guardar' ? 'Seguir editando' : 'Cancelar'}
+          variant={confirmacion === 'salir' ? 'discard' : confirmacion === 'restaurar'
+            ? (esCreacion ? 'clear' : 'restore') : 'save'}
+          primaryAction={esAdvertencia ? 'cancel' : 'confirm'}
+          loading={submitting}
+          onClose={() => setConfirmacion(null)}
+          onConfirm={confirmarAccion}
+        />
+      </Box>
     </>
   )
 }

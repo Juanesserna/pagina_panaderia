@@ -8,6 +8,14 @@ export default function UsuariosKpis({ kpis }) {
     <Box sx={{ mb: 1.5 }}>
       <KPIGrid compact>
         <KPICard
+          title="Total usuarios"
+          value={kpis.total}
+          icon={<Users size={18} />}
+          variant="accent"
+          compact
+        />
+
+        <KPICard
           title="Usuarios activos"
           value={kpis.activos}
           icon={<UserCheck size={18} />}
@@ -16,18 +24,10 @@ export default function UsuariosKpis({ kpis }) {
         />
 
         <KPICard
-          title="Inactivos"
+          title="Usuarios inactivos"
           value={kpis.inactivos}
           icon={<UserX size={18} />}
           variant="danger"
-          compact
-        />
-
-        <KPICard
-          title="Total usuarios"
-          value={kpis.total}
-          icon={<Users size={18} />}
-          variant="accent"
           compact
         />
       </KPIGrid>

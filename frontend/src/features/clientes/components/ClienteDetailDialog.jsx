@@ -1,3 +1,6 @@
+import { StatusBadge } from '@shared/ui'
+import { esClienteGenerico } from '../services/clientesService'
+import { getCuentaCliente } from '../../usuarios/services/usuariosService'
 import {
   Dialog, DialogTitle, DialogContent, DialogActions,
   Box, Typography, Divider, Button, Stack,
@@ -84,6 +87,8 @@ export default function ClienteDetailDialog({
   if (!cliente) return null
 
   const tieneCuenta = cliente.id_usuario != null
+  const cuenta = getCuentaCliente(cliente)
+  const generico = esClienteGenerico(cliente)
   const IconoCuenta = tieneCuenta ? Link2 : Unlink
 
   const textoCuenta = tieneCuenta
@@ -101,7 +106,7 @@ export default function ClienteDetailDialog({
         if (reason === 'escapeKeyDown') onClose()
       }}
       fullWidth
-      maxWidth="sm"
+      maxWidth={cuenta ? 'sm' : 'xs'}
       aria-labelledby="cliente-detalle-titulo"
       slotProps={{
         paper: {
@@ -124,8 +129,8 @@ export default function ClienteDetailDialog({
 
       <Divider />
 
-      <DialogContent sx={{ px: 2.5, py: 2 }}>
-        <Stack spacing={2}>
+      <DialogContent sx={{ px: 2, py: 1.25 }}>
+        <Stack spacing={1.25}>
           {/* Resumen del cliente. */}
           <Stack
             direction="row"
@@ -167,9 +172,10 @@ export default function ClienteDetailDialog({
             display: 'grid',
             gridTemplateColumns: {
               xs: '1fr',
-              sm: 'repeat(2, minmax(0, 1fr))',
+              sm: cuenta ? 'repeat(2, minmax(0, 1fr))' : '1fr',
             },
             gap: 1.5,
+            alignItems: 'start',
           }}>
             <DetailSection icon={IdCard} title="Identificación">
               <DetailItem
@@ -183,20 +189,20 @@ export default function ClienteDetailDialog({
               />
             </DetailSection>
 
-            <DetailSection icon={ShieldCheck} title="Acceso al sistema">
-              <DetailItem
-                label="Cuenta de acceso"
-                value={textoCuenta}
-                color={colorCuenta}
-              />
-
-              <DetailItem
-                label="Identificador de usuario"
-                value={tieneCuenta
-                  ? `#${cliente.id_usuario}`
-                  : 'No asignado'}
-              />
-            </DetailSection>
+            {cuenta ? (
+              <DetailSection icon={ShieldCheck} title="Acceso al sistema">
+                  <DetailItem label="ID de usuario" value={cuenta.id} />
+                  <DetailItem label="Correo electrónico" value={cuenta.email} />
+                  <DetailItem label="Rol vigente" value={cuenta.rol} />
+                  <Typography variant="caption" color="text.secondary">Estado de la cuenta</Typography>
+                  <StatusBadge variant={cuenta.estado === 'Activo' ? 'success' : 'warning'}>{cuenta.estado}</StatusBadge>
+              </DetailSection>
+            ) : (
+              <Typography variant="body2" color="text.secondary">
+                {generico ? 'Registro protegido para ventas presenciales sin identificación individual. No admite cuenta, edición ni uso en pedidos o compras en línea.' :
+                  tieneCuenta ? 'No se pudo verificar la cuenta vinculada.' : 'Este cliente no tiene una cuenta asociada.'}
+              </Typography>
+            )}
           </Box>
         </Stack>
       </DialogContent>

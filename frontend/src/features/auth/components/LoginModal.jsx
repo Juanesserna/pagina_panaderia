@@ -1,3 +1,5 @@
+import { MENSAJE_VALIDACION } from '@shared/notifications/mensajesValidacion'
+import { buscarClientePorDocumento } from '../../clientes/services/clientesService'
 import { useEffect, useState } from 'react'
 import {
   Box,
@@ -5,21 +7,16 @@ import {
   Button,
   MenuItem,
   Checkbox,
+  Collapse,
   FormControl,
   FormHelperText,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogContentText,
-  DialogActions,
 } from '@mui/material'
 import {
   IconUserCircle,
   IconMail,
   IconId,
-  IconPhone,
-  IconAlertTriangle,
 } from '@tabler/icons-react'
+import ConfirmDialog from '@shared/components/ConfirmDialog'
 import { getColors, fonts } from '@app/theme/colors'
 import { NotificacionesContainer, useNotificaciones } from '@shared/notifications'
 import useAuthForm, {
@@ -29,7 +26,10 @@ import useAuthForm, {
 import {
   DOC_TYPES,
   NUMERIC_DOCS,
+  maximoDocumento,
   EMAIL_MAX_LENGTH,
+  NAME_MAX_LENGTH,
+  PASSWORD_RULES,
 } from '../utils/authValidations'
 import AuthLayout from './AuthLayout'
 import AuthField from './AuthField'
@@ -42,7 +42,7 @@ const grid2 = {
     xs: 'minmax(0, 1fr)',
     sm: 'repeat(2, minmax(0, 1fr))',
   },
-  gap: 1,
+  gap: 2,
 }
 const CONSENTS = [
   {
@@ -65,6 +65,7 @@ export function LoginModal({
   isDark,
 }) {
   const [mode, setMode] = useState('login')
+  const [passwordFocused, setPasswordFocused] = useState(false)
   const [recoveryOpen, setRecoveryOpen] = useState(false)
   const [documentOpen, setDocumentOpen] = useState(null)
   const [pendingAction, setPendingAction] = useState(null)
@@ -75,22 +76,28 @@ export function LoginModal({
     fields: register ? REGISTER_FIELDS : LOGIN_FIELDS,
     mode,
   })
-  const { notificaciones, mostrarNotificacion } = useNotificaciones()
+  const { notificaciones, mostrarNotificacion, cerrarNotificacion } = useNotificaciones({ deduplicar: true })
   const { notice, setNotice } = auth
+  const showPasswordRequirements = register && (
+    passwordFocused || Boolean(auth.limitesPassword.password) ||
+    (auth.form.password.length > 0 &&
+      PASSWORD_RULES.some((rule) => !rule.test(auth.form.password)))
+  )
   // Reutiliza las notificaciones del aplicativo y consume cada aviso.
   useEffect(() => {
     if (!notice) return
-    mostrarNotificacion('error', 'Verifica la información', notice)
+    if (notice === 'validacion') mostrarNotificacion(MENSAJE_VALIDACION)
+    else mostrarNotificacion('error', 'No se pudo completar la operación', notice)
     setNotice('')
   }, [notice, setNotice, mostrarNotificacion])
-  const warningColor = isDark ? '#FFB74D' : '#986000'
   const textColor = isDark ? '#F2E9DD' : '#4A2E17'
   const mutedColor = isDark ? '#C4B5A6' : '#796655'
-  const paperBg = isDark ? '#2A1D16' : '#FFFCF8'
-  const primaryColor = isDark ? c.brand : '#A65B2B'
+  const primaryColor = isDark ? c.accent : '#A65B2B'
+  const linkColor = isDark ? '#E5A575' : '#A65B2B'
+  const buttonTextColor = isDark ? c.bg : '#FFFFFF'
   const fieldProps = { auth, isDark }
   const linkSx = {
-    color: primaryColor,
+    color: linkColor,
     fontFamily: fonts.sans,
     textTransform: 'none',
     fontWeight: 600,
@@ -106,6 +113,7 @@ export function LoginModal({
   // Ejecuta una acción después de descartar el formulario.
   const executeAction = (action) => {
     auth.resetForm()
+    setPasswordFocused(false)
     setFormVersion((prev) => prev + 1)
     setPendingAction(null)
     if (action === 'close') {
@@ -129,11 +137,17 @@ export function LoginModal({
     executeAction(action)
   }
   const handleSubmit = (event) => {
-    return auth.handleSubmit(event, async () => {
+    return auth.handleSubmit(event, async ({ documentNumber, documentType }) => {
+      if (register && await buscarClientePorDocumento(documentNumber, documentType)) {
+        // La vinculación pública requiere verificar la identidad en el backend.
+        auth.setErrorDocumento('Ya existe un cliente con ese tipo y número de documento.')
+        auth.setNotice('validacion')
+        return
+      }
       // Flujo simulado existente.
       // Pendiente de conexión con el backend.
       if (onSuccess) {
-        await onSuccess()
+        await onSuccess({ registro: register })
       } else {
         onClose()
       }
@@ -173,7 +187,7 @@ export function LoginModal({
             display: 'flex',
             flexDirection: 'column',
             minWidth: 0,
-            gap: register ? 0.75 : 2,
+            gap: register ? 1.5 : 2,
             animation: 'authEnter 300ms ease-out both',
             '@keyframes authEnter': {
               from: { opacity: 0, transform: 'translateY(8px)' },
@@ -207,6 +221,8 @@ export function LoginModal({
                   icon={IconId}
                   disabled={!auth.form.documentType}
                   inputProps={{
+                    maxLength: maximoDocumento(auth.form.documentType),
+                    onPaste: auth.manejarPegadoDocumento,
                     inputMode: NUMERIC_DOCS.includes(
                       auth.form.documentType
                     )
@@ -218,23 +234,19 @@ export function LoginModal({
               <Box sx={grid2}>
                 <AuthField
                   {...fieldProps}
-                  name="name"
-                  label="Nombre completo"
+                  name="firstName"
+                  label="Nombres"
                   icon={IconUserCircle}
-                  autoComplete="name"
-                  inputProps={{ maxLength: 80 }}
+                  autoComplete="given-name"
+                  inputProps={{ maxLength: NAME_MAX_LENGTH }}
                 />
                 <AuthField
                   {...fieldProps}
-                  name="phone"
-                  label="Celular"
-                  icon={IconPhone}
-                  type="tel"
-                  autoComplete="tel-national"
-                  inputProps={{
-                    inputMode: 'numeric',
-                    maxLength: 10,
-                  }}
+                  name="lastName"
+                  label="Apellidos"
+                  icon={IconUserCircle}
+                  autoComplete="family-name"
+                  inputProps={{ maxLength: NAME_MAX_LENGTH }}
                 />
               </Box>
             </>
@@ -256,17 +268,27 @@ export function LoginModal({
                 : { display: 'grid', gap: 1.5 }
             }
           >
-            <AuthField
-              {...fieldProps}
-              name="password"
-              label="Contraseña"
-              type="password"
-              autoComplete={
-                register
-                  ? 'new-password'
-                  : 'current-password'
-              }
-            />
+            <Box
+              onFocusCapture={() => setPasswordFocused(true)}
+              onBlurCapture={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget)) {
+                  setPasswordFocused(false)
+                }
+              }}
+              sx={{ minWidth: 0 }}
+            >
+              <AuthField
+                {...fieldProps}
+                name="password"
+                label="Contraseña"
+                type="password"
+                autoComplete={
+                  register
+                    ? 'new-password'
+                    : 'current-password'
+                }
+              />
+            </Box>
             {register && (
               <AuthField
                 {...fieldProps}
@@ -279,10 +301,13 @@ export function LoginModal({
           </Box>
           {register ? (
             <>
-              <PasswordRequirements
-                password={auth.form.password}
-                isDark={isDark}
-              />
+              <Collapse in={showPasswordRequirements} timeout={200} unmountOnExit>
+                <PasswordRequirements
+                  password={auth.form.password}
+                  limiteExcedido={Boolean(auth.limitesPassword.password)}
+                  isDark={isDark}
+                />
+              </Collapse>
               {/* Autorizaciones independientes */}
               <Box>
                 {CONSENTS.map(({ name, text, link, type }) => {
@@ -383,7 +408,7 @@ export function LoginModal({
               minHeight: 46,
               borderRadius: 2,
               bgcolor: primaryColor,
-              color: '#FFFFFF',
+              color: buttonTextColor,
               fontFamily: fonts.sans,
               fontSize: 14,
               fontWeight: 600,
@@ -391,7 +416,7 @@ export function LoginModal({
               boxShadow: 'none',
               mt: register ? 0 : 0.5,
               '&:hover': {
-                bgcolor: isDark ? c.brandHover : '#8C4821',
+                bgcolor: isDark ? '#DB925E' : '#8C4821',
                 boxShadow: 'none',
               },
             }}
@@ -432,93 +457,43 @@ export function LoginModal({
         open={Boolean(documentOpen)}
         type={documentOpen ?? 'terms'}
         onClose={() => setDocumentOpen(null)}
+        onAccept={(acceptedType) => {
+          const consent = CONSENTS.find(({ type }) => type === acceptedType)
+          if (consent && !auth.submitting) {
+            auth.updateField(consent.name, true)
+            auth.touch(consent.name)
+          }
+        }}
         isDark={isDark}
       />
       {/* Confirmación de cambios sin guardar */}
-      <Dialog
+      <ConfirmDialog
         open={Boolean(pendingAction)}
-        disableEscapeKeyDown
-        maxWidth="xs"
-        fullWidth
-        aria-labelledby="auth-discard-title"
-        aria-describedby="auth-discard-description"
-        slotProps={{
-          paper: {
-            sx: {
-              bgcolor: paperBg,
-              borderRadius: 3,
-              borderTop: '4px solid #ED9B25',
-            },
-          },
+        variant="discard"
+        title={
+          recoveryOpen
+            ? '¿Quieres salir de la recuperación?'
+            : register
+              ? '¿Quieres salir del registro?'
+              : '¿Quieres salir del inicio de sesión?'
+        }
+        description="Si sales ahora, perderás la información que has ingresado."
+        confirmText="Salir sin guardar"
+        cancelText={
+          recoveryOpen
+            ? 'Continuar con la recuperación'
+            : register
+              ? 'Continuar con mi registro'
+              : 'Continuar aquí'
+        }
+        primaryAction="cancel"
+        onConfirm={() => {
+          if (pendingAction) executeAction(pendingAction)
         }}
-      >
-        <DialogTitle
-          id="auth-discard-title"
-          sx={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 1.5,
-            color: textColor,
-            fontFamily: fonts.sans,
-            fontSize: 18,
-            fontWeight: 600,
-          }}
-        >
-          <IconAlertTriangle
-            size={25}
-            color={isDark ? '#FFB74D' : '#B76E00'}
-          />
-          ¿Deseas abandonar el formulario?
-        </DialogTitle>
-        <DialogContent>
-          <DialogContentText
-            id="auth-discard-description"
-            sx={{
-              fontFamily: fonts.sans,
-              fontSize: 14,
-              lineHeight: 1.7,
-              color: mutedColor,
-            }}
-          >
-            Si sales del formulario, perderás la información que has ingresado.
-          </DialogContentText>
-        </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2.5, flexWrap: 'wrap' }}>
-          <Button
-            onClick={() => executeAction(pendingAction)}
-            variant="outlined"
-            sx={{
-              color: warningColor,
-              borderColor: warningColor,
-              textTransform: 'none',
-              borderRadius: 2,
-              '&:hover': {
-                borderColor: warningColor,
-                bgcolor: isDark ? 'rgba(255,183,77,0.08)' : '#FFF4E2',
-              },
-            }}
-          >
-            Salir del formulario
-          </Button>
-          <Button
-            autoFocus
-            onClick={() => setPendingAction(null)}
-            variant="contained"
-            sx={{
-              bgcolor: primaryColor,
-              color: '#FFFFFF',
-              textTransform: 'none',
-              borderRadius: 2,
-              boxShadow: 'none',
-              '&:hover': {
-                bgcolor: isDark ? c.brandHover : '#8C4821',
-              },
-            }}
-          >
-            Permanecer aquí
-          </Button>
-        </DialogActions>
-      </Dialog>
+        onClose={() => setPendingAction(null)}
+        loading={auth.submitting}
+        isDark={isDark}
+      />
       {isOpen && recoveryOpen && (
         <ForgotPasswordModal
           open
@@ -527,7 +502,7 @@ export function LoginModal({
         />
       )}
       {/* Notificaciones globales de validación */}
-      <NotificacionesContainer notificaciones={notificaciones} />
+      <NotificacionesContainer notificaciones={notificaciones} onClose={cerrarNotificacion} />
     </>
   )
 }

@@ -1,3 +1,4 @@
+import { filtrarBusquedaPorId } from '../../../shared/utils/busquedaPorId.js'
 ﻿import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   fetchClientes,
@@ -59,12 +60,7 @@ export default function useClientes() {
   const clientesFiltrados = useMemo(() => {
     const termino = normalizar(search)
 
-    return clientes.filter(cliente => {
-      const coincideBusqueda =
-        !termino ||
-        normalizar(cliente.nombre).includes(termino) ||
-        normalizar(cliente.documento).includes(termino)
-
+    const filtrados = clientes.filter(cliente => {
       const coincideTipo =
         tipoDocumentoFiltro === 'Todos' ||
         cliente.tipoDocumento === tipoDocumentoFiltro
@@ -74,7 +70,14 @@ export default function useClientes() {
         (cuentaFiltro === 'Con cuenta' && cliente.id_usuario != null) ||
         (cuentaFiltro === 'Sin cuenta' && cliente.id_usuario == null)
 
-      return coincideBusqueda && coincideTipo && coincideCuenta
+      return coincideTipo && coincideCuenta
+    })
+    return filtrarBusquedaPorId(filtrados, termino, cliente => {
+      const coincideBusqueda =
+        !termino || normalizar(cliente.id).includes(termino) ||
+        normalizar(cliente.nombre).includes(termino) ||
+        normalizar(cliente.documento).includes(termino)
+      return coincideBusqueda
     })
   }, [clientes, search, tipoDocumentoFiltro, cuentaFiltro])
 
@@ -115,20 +118,16 @@ export default function useClientes() {
   }
 
   // Centraliza el estado de guardado y evita solicitudes duplicadas.
-  async function ejecutarOperacion(operacion, mensajeError) {
+  async function ejecutarOperacion(operacion) {
     if (enviando.current) {
       throw new Error('Ya hay una operación en curso.')
     }
 
     enviando.current = true
     setSubmitting(true)
-    setError(null)
 
     try {
       return await operacion()
-    } catch (err) {
-      setError(err.message || mensajeError)
-      throw err
     } finally {
       enviando.current = false
       setSubmitting(false)
@@ -146,7 +145,7 @@ export default function useClientes() {
       setPage(Math.ceil((clientes.length + 1) / PAGE_SIZE))
 
       return nuevo
-    }, 'No se pudo registrar el cliente.')
+    })
   }
 
   function editarCliente(id, data) {
@@ -162,7 +161,7 @@ export default function useClientes() {
       }
 
       return actualizado
-    }, 'No se pudo actualizar el cliente.')
+    })
   }
 
   const hayFiltrosActivos =

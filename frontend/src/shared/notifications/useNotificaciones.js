@@ -9,9 +9,15 @@ const defaultTitulos = {
   info: 'Información',
 }
 
-export function useNotificaciones() {
+export function useNotificaciones({ deduplicar = false } = {}) {
   const [notificaciones, setNotificaciones] = useState([])
   const timersRef = useRef({})
+
+  const cerrarNotificacion = useCallback((id) => {
+    clearTimeout(timersRef.current[id])
+    delete timersRef.current[id]
+    setNotificaciones(prev => prev.filter(notificacion => notificacion.id !== id))
+  }, [])
 
   const mostrarNotificacion = useCallback((tipoOrObj, titulo, mensaje) => {
     let rawTipo
@@ -49,14 +55,16 @@ export function useNotificaciones() {
     const finalTitulo = rawTitulo || defaultTitulos[tipo] || 'Notificación'
     const finalMensaje = rawMensaje
 
-    const id = `${Date.now()}-${Math.random().toString(36).slice(2)}`
-    setNotificaciones((prev) => [...prev, { id, tipo, titulo: finalTitulo, mensaje: finalMensaje }])
-
-    timersRef.current[id] = setTimeout(() => {
-      setNotificaciones((prev) => prev.filter((n) => n.id !== id))
-      delete timersRef.current[id]
-    }, DURACION_MS)
-  }, [])
+    const id = deduplicar
+      ? JSON.stringify([tipo, finalTitulo, finalMensaje])
+      : Date.now() + '-' + Math.random().toString(36).slice(2)
+    clearTimeout(timersRef.current[id])
+    setNotificaciones(prev => [
+      ...prev.filter(notificacion => notificacion.id !== id),
+      { id, tipo, titulo: finalTitulo, mensaje: finalMensaje },
+    ])
+    timersRef.current[id] = setTimeout(() => cerrarNotificacion(id), DURACION_MS)
+  }, [cerrarNotificacion, deduplicar])
 
   useEffect(() => {
     const timers = timersRef.current
@@ -65,5 +73,5 @@ export function useNotificaciones() {
     }
   }, [])
 
-  return { notificaciones, mostrarNotificacion }
+  return { notificaciones, mostrarNotificacion, cerrarNotificacion }
 }

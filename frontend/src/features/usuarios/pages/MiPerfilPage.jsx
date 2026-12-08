@@ -1,3 +1,4 @@
+import { MENSAJE_VALIDACION } from '@shared/notifications/mensajesValidacion'
 import { useState } from 'react'
 import {
   Box,
@@ -275,65 +276,34 @@ export default function MiPerfilPage() {
     notificaciones,
     mostrarNotificacion,
     cerrarNotificacion,
-  } = useNotificaciones()
+  } = useNotificaciones({ deduplicar: true })
 
   const ocupado = savingPerfil || savingPassword
 
-  // Actualiza los datos de contacto del usuario.
-  const handleGuardarPerfil = async (data) => {
+  const handleGuardarPerfil = async data => {
     if (ocupado) return false
-
-    try {
-      await editarPerfil(data)
-
-      setEditarPerfilOpen(false)
-
-      mostrarNotificacion(
-        'exito',
-        'Tus datos de contacto han sido actualizados.'
-      )
-
-      return true
-    } catch (error) {
-      mostrarNotificacion(
-        'error',
-        error.message || 'No se pudo actualizar el perfil.'
-      )
-
-      return false
-    }
+    await editarPerfil(data)
+    setEditarPerfilOpen(false)
+    mostrarNotificacion('exito', 'Tus datos de contacto han sido actualizados.')
+    return true
   }
 
-  // Cambio de contraseña simulado hasta conectar el backend.
-  const handleCambiarPassword = async ({ actual, nueva }) => {
+  const handleCambiarPassword = async datos => {
     if (!usuario?.id || ocupado) return false
-
     setSavingPassword(true)
-
     try {
-      await cambiarPassword(usuario.id, {
-        actual,
-        nueva,
-      })
-
+      await cambiarPassword(datos)
       setCambiarPasswordOpen(false)
-
-      mostrarNotificacion(
-        'exito',
-        'Cambio de contraseña simulado correctamente.'
-      )
-
+      mostrarNotificacion('info', 'Requisitos comprobados. La contraseña no se cambió en la demo.')
       return true
-    } catch (error) {
-      mostrarNotificacion(
-        'error',
-        error.message || 'No se pudo cambiar la contraseña.'
-      )
-
-      return false
     } finally {
       setSavingPassword(false)
     }
+  }
+
+  function notificarError(mensaje) {
+    if (mensaje) mostrarNotificacion('error', 'Operación no permitida', mensaje)
+    else mostrarNotificacion(MENSAJE_VALIDACION)
   }
 
   if (loading) {
@@ -514,6 +484,8 @@ export default function MiPerfilPage() {
                 label="Teléfono"
                 value={usuario.telefono}
               />
+              <Divider />
+              <InfoItem icon={CircleCheck} label="Estado laboral" value={usuario.empleado?.estado} />
             </>
           )}
         </Paper>
@@ -625,9 +597,7 @@ export default function MiPerfilPage() {
           }
         }}
         onSubmit={handleGuardarPerfil}
-        onError={(mensaje) =>
-          mostrarNotificacion('error', mensaje)
-        }
+        onError={notificarError}
         submitting={savingPerfil}
       />
 
@@ -639,9 +609,7 @@ export default function MiPerfilPage() {
           }
         }}
         onSubmit={handleCambiarPassword}
-        onError={(mensaje) =>
-          mostrarNotificacion('error', mensaje)
-        }
+        onError={notificarError}
         submitting={savingPassword}
       />
 

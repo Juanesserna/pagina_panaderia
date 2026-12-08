@@ -15,6 +15,7 @@ import { Eye, Pencil } from 'lucide-react'
 
 import UserAvatar from '@shared/components/UserAvatar'
 import EstadoSwitch from '@shared/ui/EstadoSwitch'
+import { motivoBloqueoEstadoUsuario } from '../services/usuariosService'
 import { AVATAR_PALETTE, colorFromName } from '@shared/utils/colors'
 
 const ROLE_TEXT_COLORS = {
@@ -25,6 +26,7 @@ const ROLE_TEXT_COLORS = {
 }
 
 const COLUMNAS = [
+  'ID',
   'Cuenta de usuario',
   'Rol',
   'Estado',
@@ -36,6 +38,8 @@ const headCellSx = {
   color: 'text.secondary',
   whiteSpace: 'nowrap',
   py: 1,
+  px: { xs: 1.25, sm: 1.5 },
+  bgcolor: 'action.hover',
 }
 
 function colorForRole(rol) {
@@ -45,43 +49,31 @@ function colorForRole(rol) {
   )
 }
 
-function obtenerMotivoBloqueo(usuario, esUnicoGerente) {
-  if (esUnicoGerente(usuario)) {
-    return 'No puedes desactivar al único Gerente activo.'
-  }
-
-  if (
-    usuario.estado === 'Inactivo' &&
-    usuario.estadoRol !== 'Activo'
-  ) {
-    return 'No puedes activar esta cuenta mientras su rol esté inactivo o no esté disponible.'
-  }
-
-  return ''
-}
-
 export default function UsuariosTable({
   usuarios = [],
   loading = false,
   submitting = false,
   onVer,
   onEditar,
-  onInhabilitar,
-  esUnicoGerente,
+  onCambiarEstado,
+  hayBusquedaOFiltros = false,
 }) {
   return (
     <Box
       sx={{
         width: '100%',
         overflowX: 'auto',
-        minHeight: 380,
+
       }}
     >
       <Table
         size="small"
+        aria-label="Listado de usuarios"
         sx={{
+          minWidth: 490,
           '& .MuiTableBody-root .MuiTableCell-root': {
             py: 0.5,
+            px: { xs: 1.25, sm: 1.5 },
             verticalAlign: 'middle',
           },
         }}
@@ -91,7 +83,7 @@ export default function UsuariosTable({
             {COLUMNAS.map((columna) => (
               <TableCell
                 key={columna}
-                sx={headCellSx}
+                sx={{ ...headCellSx, width: columna === 'ID' ? 64 : undefined }}
                 align={columna === 'Acciones' ? 'right' : 'left'}
               >
                 {columna}
@@ -114,12 +106,14 @@ export default function UsuariosTable({
           ) : usuarios.length === 0 ? (
             <TableRow>
               <TableCell colSpan={COLUMNAS.length}>
-                <Box sx={{ py: 6, textAlign: 'center' }}>
+                <Box sx={{ py: 4, textAlign: 'center' }}>
                   <Typography
                     variant="body2"
                     color="text.secondary"
                   >
-                    No se encontraron usuarios con los filtros aplicados.
+                    {hayBusquedaOFiltros
+                      ? 'No se encontraron usuarios con la búsqueda o los filtros aplicados.'
+                      : 'No hay usuarios registrados.'}
                   </Typography>
                 </Box>
               </TableCell>
@@ -131,10 +125,7 @@ export default function UsuariosTable({
                 usuario.email ||
                 `Cuenta #${usuario.id}`
 
-              const motivoBloqueo = obtenerMotivoBloqueo(
-                usuario,
-                esUnicoGerente
-              )
+              const motivoBloqueo = motivoBloqueoEstadoUsuario(usuario)
 
               return (
                 <TableRow
@@ -146,12 +137,15 @@ export default function UsuariosTable({
                     },
                   }}
                 >
+                  <TableCell sx={{ fontVariantNumeric: 'tabular-nums', color: 'text.secondary' }}>
+                    {usuario.id}
+                  </TableCell>
                   <TableCell>
                     <Box
                       sx={{
                         display: 'flex',
                         alignItems: 'center',
-                        gap: 1.5,
+                        gap: 1,
                         minWidth: 180,
                       }}
                     >
@@ -230,7 +224,7 @@ export default function UsuariosTable({
                           ? 'Hay una operación en proceso.'
                           : '')
                       }
-                      onChange={() => onInhabilitar(usuario)}
+                      onChange={() => onCambiarEstado(usuario)}
                     />
                   </TableCell>
 

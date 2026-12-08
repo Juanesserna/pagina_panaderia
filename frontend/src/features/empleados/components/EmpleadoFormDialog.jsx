@@ -1,3 +1,6 @@
+import { errorEntradaDocumento, errorEntradaNombre, maximoDocumento, MAX_NOMBRE_COMPLETO, restringirPegado } from '../../auth/utils/authValidations'
+import { AVISO_EDICION } from '@shared/components/textosConfirmacion'
+import { validarNavegacion } from '../../../shared/utils/validarNavegacion.js'
 import { useEffect, useRef, useState } from 'react'
 
 import {
@@ -18,24 +21,19 @@ import {
 import {
   UserPlus,
   Pencil,
-  Clock3,
-  AlertTriangle,
-  CheckCircle2,
 } from 'lucide-react'
 
-import { TIPOS_DOCUMENTO } from '../services/empleadosService'
+import ConfirmDialog from '@shared/components/ConfirmDialog'
+import { ErrorEmpleado, TIPOS_DOCUMENTO, erroresEmpleado, normalizarDatosEmpleado as normalizarDatos } from '../services/empleadosService'
 
 const EMPTY_FORM = {
   nombre: '',
-  tipoDocumento: 'Cédula de ciudadanía',
+  tipoDocumento: 'CC',
   documento: '',
   telefono: '',
-  horaEntrada: '',
-  horaSalida: '',
 }
 
 const CAMPOS = Object.keys(EMPTY_FORM)
-const FORMATO_HORA = /^(?:[01]\d|2[0-3]):[0-5]\d$/
 
 const inputSx = {
   '& .MuiOutlinedInput-root': {
@@ -90,74 +88,6 @@ function obtenerDatosEmpleado(empleado) {
   )
 }
 
-function normalizarDatos(form) {
-  return {
-    ...form,
-    nombre: form.nombre.trim().replace(/\s+/g, ' '),
-    documento: form.tipoDocumento === 'Pasaporte'
-      ? form.documento.trim().toUpperCase()
-      : form.documento.trim(),
-    telefono: form.telefono.trim(),
-  }
-}
-
-// Validaciones coherentes con empleadosService.
-function validarDatos(form) {
-  const datos = normalizarDatos(form)
-  const errores = {}
-
-  CAMPOS.forEach(campo => {
-    if (!datos[campo]) {
-      errores[campo] = 'Este campo es obligatorio.'
-    }
-  })
-
-  if (datos.nombre) {
-    if (datos.nombre.length < 3 || datos.nombre.length > 80) {
-      errores.nombre = 'El nombre debe tener entre 3 y 80 caracteres.'
-    } else if (
-      !/^[\p{L}\p{M}]+(?:[ '\u2019-][\p{L}\p{M}]+)*$/u.test(datos.nombre)
-    ) {
-      errores.nombre = 'El nombre contiene caracteres no permitidos.'
-    }
-  }
-
-  if (!TIPOS_DOCUMENTO.includes(datos.tipoDocumento)) {
-    errores.tipoDocumento = 'Selecciona un tipo de documento válido.'
-  }
-
-  if (datos.documento) {
-    if (datos.tipoDocumento === 'Pasaporte') {
-      if (!/^[A-Z0-9]{5,15}$/i.test(datos.documento)) {
-        errores.documento = 'Ingresa entre 5 y 15 caracteres alfanuméricos.'
-      }
-    } else if (!/^\d{5,15}$/.test(datos.documento)) {
-      errores.documento = 'Ingresa entre 5 y 15 números.'
-    }
-  }
-
-  if (datos.telefono && !/^3\d{9}$/.test(datos.telefono)) {
-    errores.telefono = 'Ingresa un celular colombiano válido de 10 dígitos.'
-  }
-
-  for (const campo of ['horaEntrada', 'horaSalida']) {
-    if (datos[campo] && !FORMATO_HORA.test(datos[campo])) {
-      errores[campo] = 'Selecciona una hora válida.'
-    }
-  }
-
-  if (
-    datos.horaEntrada &&
-    datos.horaSalida &&
-    datos.horaEntrada === datos.horaSalida
-  ) {
-    errores.horaSalida = 'Debe ser diferente de la hora de entrada.'
-  }
-
-  return errores
-}
-
-// Etiqueta uniforme de los campos obligatorios.
 function Campo({ label, id, children }) {
   return (
     <Box sx={{ minWidth: 0 }}>
@@ -193,6 +123,8 @@ export default function EmpleadoFormDialog({
 }) {
   const [form, setForm] = useState(EMPTY_FORM)
   const [touched, setTouched] = useState({})
+  const [erroresEntrada, setErroresEntrada] = useState({})
+  const [errorGuardado, setErrorGuardado] = useState(null)
   const [confirmacion, setConfirmacion] = useState(null)
   const [guardando, setGuardando] = useState(false)
 
@@ -208,6 +140,8 @@ export default function EmpleadoFormDialog({
 
     const datos = obtenerDatosEmpleado(empleado)
 
+    setErrorGuardado(null)
+    setErroresEntrada({})
     inicial.current = datos
     setForm(datos)
     setTouched({})
@@ -221,63 +155,58 @@ export default function EmpleadoFormDialog({
     JSON.stringify(normalizarDatos(form)) !==
     JSON.stringify(normalizarDatos(inicial.current))
 
-  const errores = validarDatos(form)
+  const errores = erroresEmpleado(normalizarDatos(form), empleado)
 
   function marcarTocado(campo) {
     setTouched(prev => ({ ...prev, [campo]: true }))
   }
 
+  function registrarErrorEntrada(campo, error) {
+    marcarTocado(campo)
+    setErroresEntrada(prev => ({ ...prev, [campo]: error }))
+  }
+
+  function controlarPegado(campo, validar) {
+    return event => restringirPegado(event, validar, error => registrarErrorEntrada(campo, error))
+  }
+
   function cambiarCampo(campo, valor) {
-    let limpio = valor
-
-    if (campo === 'nombre') {
-      limpio = valor.replace(/[^\p{L}\p{M} '\u2019-]/gu, '').slice(0, 80)
+    if (campo === 'nombre' || campo === 'documento') {
+      const error = campo === 'nombre'
+        ? errorEntradaNombre(valor)
+        : errorEntradaDocumento(valor, form.tipoDocumento)
+      registrarErrorEntrada(campo, error)
+      if (error) return
     }
 
-    if (campo === 'documento') {
-      limpio = form.tipoDocumento === 'Pasaporte'
-        ? valor.replace(/[^A-Z0-9]/gi, '').toUpperCase().slice(0, 15)
-        : valor.replace(/\D/g, '').slice(0, 15)
-    }
-
-    if (campo === 'telefono') {
-      limpio = valor.replace(/\D/g, '').slice(0, 10)
-    }
+    setErrorGuardado(prev => prev?.campo === campo || (campo === 'tipoDocumento' && prev?.campo === 'documento') ? null : prev)
 
     if (campo === 'tipoDocumento') {
+      setErroresEntrada(prev => ({ ...prev, documento: '' }))
       setForm(prev => ({
         ...prev,
         tipoDocumento: valor,
-        documento: valor === 'Pasaporte'
-          ? prev.documento.toUpperCase()
-          : /^\d*$/.test(prev.documento)
-            ? prev.documento
-            : '',
+        documento: valor === 'PAS'
+          ? empleado.documento
+          : errorEntradaDocumento(prev.documento, valor) ? '' : prev.documento,
       }))
-
       marcarTocado(campo)
       return
     }
 
+    const limpio = campo === 'telefono'
+      ? valor.replace(/\D/g, '').slice(0, 10)
+      : campo === 'documento' ? valor.toUpperCase() : valor
+    marcarTocado(campo)
     setForm(prev => ({ ...prev, [campo]: limpio }))
   }
 
-  // TAB y Shift + TAB no permiten omitir campos inválidos.
   function manejarTab(campo, event) {
-    if (event.key !== 'Tab') return
-
-    if (event.target.getAttribute('aria-expanded') === 'true') {
-      return
-    }
-
-    if (errores[campo]) {
-      event.preventDefault()
-      event.stopPropagation()
-      marcarTocado(campo)
-    }
+    validarNavegacion(event, erroresEntrada[campo] || errores[campo], () => marcarTocado(campo))
   }
 
   function propsCampo(campo) {
+    const mensaje = (errorGuardado?.campo === campo && errorGuardado.message) || erroresEntrada[campo] || (touched[campo] ? errores[campo] : '')
     return {
       id: `empleado-${campo}`,
       name: campo,
@@ -286,8 +215,8 @@ export default function EmpleadoFormDialog({
       required: true,
       disabled: ocupado,
       value: form[campo],
-      error: Boolean(touched[campo] && errores[campo]),
-      helperText: touched[campo] ? errores[campo] : '',
+      error: Boolean(mensaje),
+      helperText: mensaje,
       onChange: e => cambiarCampo(campo, e.target.value),
       onBlur: () => marcarTocado(campo),
       onKeyDown: e => manejarTab(campo, e),
@@ -300,11 +229,11 @@ export default function EmpleadoFormDialog({
       Object.fromEntries(CAMPOS.map(campo => [campo, true]))
     )
 
-    const primerError = CAMPOS.find(campo => errores[campo])
+    const primerError = CAMPOS.find(campo => erroresEntrada[campo] || errores[campo])
 
     if (!primerError) return true
 
-    onError?.('Completa todos los campos y corrige los datos ingresados.')
+    onError?.()
 
     requestAnimationFrame(() => {
       const elemento = formulario.current?.querySelector(
@@ -322,13 +251,20 @@ export default function EmpleadoFormDialog({
     if (!validarFormulario()) return
     if (esEdicion && !cambiosValidos) return
 
+    setErrorGuardado(null)
+    setErroresEntrada({})
     enviando.current = true
     setGuardando(true)
 
     try {
       await onSubmit(normalizarDatos(form))
     } catch (error) {
-      onError?.(error.message || 'No se pudo guardar el empleado.')
+      if (error instanceof ErrorEmpleado && error.campo) {
+        setErrorGuardado(error)
+        onError?.()
+      } else {
+        onError?.(error instanceof ErrorEmpleado ? error.message : 'No se pudo guardar el empleado.')
+      }
     } finally {
       enviando.current = false
       setGuardando(false)
@@ -363,6 +299,8 @@ export default function EmpleadoFormDialog({
 
   function restaurar() {
     setForm({ ...inicial.current })
+    setErrorGuardado(null)
+    setErroresEntrada({})
     setTouched({})
   }
 
@@ -392,7 +330,7 @@ export default function EmpleadoFormDialog({
     },
     guardar: {
       titulo: '¿Guardar los cambios?',
-      mensaje: 'Se actualizará la información del empleado.',
+      mensaje: !esEdicion ? 'Estás a punto de registrar este empleado.' : AVISO_EDICION,
       boton: 'Guardar cambios',
       color: 'primary',
     },
@@ -467,7 +405,7 @@ export default function EmpleadoFormDialog({
                   {...propsCampo('nombre')}
                   placeholder="Ej. Carlos Andrés Gómez"
                   slotProps={{
-                    htmlInput: { maxLength: 80 },
+                    htmlInput: { maxLength: MAX_NOMBRE_COMPLETO, onPaste: controlarPegado('nombre', errorEntradaNombre) },
                   }}
                 />
               </Campo>
@@ -488,7 +426,7 @@ export default function EmpleadoFormDialog({
                     {...propsCampo('tipoDocumento')}
                     select
                   >
-                    {TIPOS_DOCUMENTO.map(tipo => (
+                    {(empleado?.tipoDocumento === 'PAS' ? [...TIPOS_DOCUMENTO, 'PAS'] : TIPOS_DOCUMENTO).map(tipo => (
                       <MenuItem key={tipo} value={tipo}>
                         {tipo}
                       </MenuItem>
@@ -502,13 +440,13 @@ export default function EmpleadoFormDialog({
                 >
                   <TextField
                     {...propsCampo('documento')}
+                    disabled={ocupado || form.tipoDocumento === 'PAS'}
                     placeholder="Ingresa el documento"
                     slotProps={{
                       htmlInput: {
-                        maxLength: 15,
-                        inputMode: form.tipoDocumento === 'Pasaporte'
-                          ? 'text'
-                          : 'numeric',
+                        inputMode: form.tipoDocumento === 'PAS' ? 'text' : 'numeric',
+                        maxLength: maximoDocumento(form.tipoDocumento),
+                        onPaste: controlarPegado('documento', valor => errorEntradaDocumento(valor, form.tipoDocumento)),
                       },
                     }}
                   />
@@ -531,54 +469,7 @@ export default function EmpleadoFormDialog({
                 />
               </Campo>
 
-              <Divider />
-
-              {/* Horario laboral habitual. */}
-              <Stack spacing={1.2}>
-                <Stack
-                  direction="row"
-                  spacing={1}
-                  sx={{ alignItems: 'center' }}
-                >
-                  <Clock3 size={17} />
-
-                  <Typography sx={{ fontWeight: 600 }}>
-                    Horario laboral
-                  </Typography>
-                </Stack>
-
-                <Box sx={{
-                  display: 'grid',
-                  gridTemplateColumns: {
-                    xs: '1fr',
-                    sm: '1fr 1fr',
-                  },
-                  gap: 1.5,
-                }}>
-                  {[
-                    ['horaEntrada', 'Hora de entrada'],
-                    ['horaSalida', 'Hora de salida'],
-                  ].map(([campo, label]) => (
-                    <Campo
-                      key={campo}
-                      label={label}
-                      id={`empleado-${campo}`}
-                    >
-                      <TextField
-                        {...propsCampo(campo)}
-                        type="time"
-                        slotProps={{
-                          htmlInput: { step: 60 },
-                        }}
-                      />
-                    </Campo>
-                  ))}
-                </Box>
-
-                <Typography variant="caption" color="text.secondary">
-                  Selecciona las horas habituales de trabajo del empleado.
-                </Typography>
-              </Stack>
+              {esEdicion && <Typography variant="caption" color="text.secondary">ID #{empleado.id}</Typography>}
             </Stack>
           </DialogContent>
 
@@ -624,66 +515,25 @@ export default function EmpleadoFormDialog({
         </Box>
       </Dialog>
 
-      {/* Confirmaciones centralizadas del formulario. */}
-      <Dialog
-        open={open && Boolean(confirmacion)}
-        onClose={(_, reason) => {
-          if (reason === 'escapeKeyDown') {
-            setConfirmacion(null)
-          }
-        }}
-        fullWidth
-        maxWidth="xs"
-        slotProps={{
-          paper: { sx: { borderRadius: 3 } },
-        }}
-      >
-        <DialogTitle>
-          <Stack
-            direction="row"
-            spacing={1}
-            sx={{ alignItems: 'center' }}
-          >
-            <Box sx={{
-              display: 'flex',
-              color: confirmacion === 'guardar'
-                ? 'success.main'
-                : 'warning.main',
-            }}>
-              {confirmacion === 'guardar'
-                ? <CheckCircle2 size={23} />
-                : <AlertTriangle size={23} />}
-            </Box>
-
-            <Typography sx={{ fontWeight: 700 }}>
-              {actual?.titulo}
-            </Typography>
-          </Stack>
-        </DialogTitle>
-
-        <DialogContent>
-          <Typography variant="body2" color="text.secondary">
-            {actual?.mensaje}
-          </Typography>
-        </DialogContent>
-
-        <DialogActions>
-          <Button
-            color="inherit"
-            onClick={() => setConfirmacion(null)}
-          >
-            Cancelar
-          </Button>
-
-          <Button
-            variant="contained"
-            color={actual?.color || 'primary'}
-            onClick={confirmarAccion}
-          >
-            {actual?.boton}
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <Box onKeyDown={event => {
+        if (event.key === 'Escape' && confirmacion && !ocupado) {
+          event.stopPropagation()
+          setConfirmacion(null)
+        }
+      }}>
+        <ConfirmDialog
+          open={open && Boolean(confirmacion)}
+          onClose={() => setConfirmacion(null)}
+          onConfirm={confirmarAccion}
+          title={actual?.titulo}
+          description={actual?.mensaje}
+          cancelText={confirmacion === 'guardar' ? 'Seguir editando' : 'Cancelar'}
+          confirmText={actual?.boton}
+          variant={confirmacion === 'salir' ? 'discard' : confirmacion === 'guardar' ? 'save' : esEdicion ? 'restore' : 'clear'}
+          primaryAction={confirmacion === 'guardar' ? 'confirm' : 'cancel'}
+          loading={ocupado}
+        />
+      </Box>
     </>
   )
 }

@@ -12,15 +12,14 @@ import {
 
 import {
   IdCard,
-  Phone,
-  Clock3,
   ShieldCheck,
   Link2,
   Unlink,
 } from 'lucide-react'
 
 import UserAvatar from '@shared/components/UserAvatar'
-import { formatearHora } from '../services/empleadosService'
+import { getCuentaEmpleado } from '../../usuarios/services/usuariosService'
+import { StatusBadge } from '@shared/ui'
 
 // Información individual del empleado.
 function DetailItem({ label, value }) {
@@ -100,6 +99,7 @@ export default function EmpleadoDetailsDialog({
   if (!empleado) return null
 
   const tieneCuenta = empleado.id_usuario != null
+  const cuenta = getCuentaEmpleado(empleado)
   const IconoCuenta = tieneCuenta ? Link2 : Unlink
   const colorCuenta = tieneCuenta
     ? 'success.main'
@@ -112,7 +112,7 @@ export default function EmpleadoDetailsDialog({
         if (reason === 'escapeKeyDown') onClose()
       }}
       fullWidth
-      maxWidth="sm"
+      maxWidth={cuenta ? 'sm' : 'xs'}
       aria-labelledby="empleado-detalle-title"
       slotProps={{
         paper: { sx: { borderRadius: 3 } },
@@ -133,8 +133,8 @@ export default function EmpleadoDetailsDialog({
 
       <Divider />
 
-      <DialogContent sx={{ py: 2 }}>
-        <Stack spacing={2}>
+      <DialogContent sx={{ py: 1.25 }}>
+        <Stack spacing={1.25}>
           {/* Identificación principal. */}
           <Stack
             direction="row"
@@ -177,13 +177,14 @@ export default function EmpleadoDetailsDialog({
             display: 'grid',
             gridTemplateColumns: {
               xs: '1fr',
-              sm: '1fr 1fr',
+              sm: cuenta ? '1fr 1fr' : '1fr',
             },
             gap: 1.5,
+            alignItems: 'start',
           }}>
             <DetailSection
               icon={IdCard}
-              title="Identificación"
+              title="Información personal y laboral"
             >
               <DetailItem
                 label="Tipo de documento"
@@ -194,57 +195,30 @@ export default function EmpleadoDetailsDialog({
                 label="Número de documento"
                 value={empleado.documento}
               />
-            </DetailSection>
-
-            <DetailSection
-              icon={Phone}
-              title="Contacto"
-            >
               <DetailItem
                 label="Teléfono celular"
                 value={empleado.telefono}
               />
+              <Typography variant="caption" color="text.secondary">Estado laboral</Typography>
+              <StatusBadge variant={empleado.estado === 'Activo' ? 'success' : 'warning'}>{empleado.estado}</StatusBadge>
             </DetailSection>
 
-            <DetailSection
-              icon={Clock3}
-              title="Horario laboral"
-            >
-              <Box sx={{
-                display: 'grid',
-                gridTemplateColumns: '1fr 1fr',
-                gap: 1.5,
-              }}>
-                <DetailItem
-                  label="Hora de entrada"
-                  value={formatearHora(empleado.horaEntrada)}
-                />
-
-                <DetailItem
-                  label="Hora de salida"
-                  value={formatearHora(empleado.horaSalida)}
-                />
-              </Box>
-            </DetailSection>
-
-            <DetailSection
+            {cuenta ? (
+              <DetailSection
               icon={ShieldCheck}
               title="Acceso al sistema"
             >
-              <DetailItem
-                label="Identificador de usuario"
-                value={tieneCuenta
-                  ? `#${empleado.id_usuario}`
-                  : 'No asignado'}
-              />
-
-              <Typography
-                variant="caption"
-                color="text.secondary"
-              >
-                La cuenta y el rol se administran desde Usuarios.
+                  <DetailItem label="ID de usuario" value={cuenta.id} />
+                  <DetailItem label="Correo electrónico" value={cuenta.email} />
+                  <DetailItem label="Rol vigente" value={cuenta.rol} />
+                  <Typography variant="caption" color="text.secondary">Estado de la cuenta</Typography>
+                  <StatusBadge variant={cuenta.estado === 'Activo' ? 'success' : 'warning'}>{cuenta.estado}</StatusBadge>
+              </DetailSection>
+            ) : (
+              <Typography variant="body2" color="text.secondary">
+                {tieneCuenta ? 'No se pudo verificar la cuenta vinculada.' : 'Este empleado no tiene una cuenta asociada.'}
               </Typography>
-            </DetailSection>
+            )}
           </Box>
         </Stack>
       </DialogContent>

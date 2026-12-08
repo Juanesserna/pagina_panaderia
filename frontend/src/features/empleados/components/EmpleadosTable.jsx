@@ -14,13 +14,15 @@ import {
 import { Eye, Pencil } from 'lucide-react'
 
 import UserAvatar from '@shared/components/UserAvatar'
-import { formatearHorario } from '../services/empleadosService'
+import EstadoSwitch from '@shared/ui/EstadoSwitch'
+import { motivoBloqueoBajaEmpleado } from '../../usuarios/services/usuariosService'
 
 const COLUMNAS = [
+  'ID',
   'Empleado',
   'Documento',
   'Teléfono',
-  'Horario',
+  'Estado laboral',
   'Acciones',
 ]
 
@@ -35,34 +37,7 @@ const headCellSx = {
 function FilasCarga() {
   return Array.from({ length: 6 }, (_, index) => (
     <TableRow key={index}>
-      <TableCell>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-          <Skeleton variant="circular" width={36} height={36} />
-
-          <Box>
-            <Skeleton width={140} />
-            <Skeleton width={45} />
-            <Skeleton width={90} />
-          </Box>
-        </Box>
-      </TableCell>
-
-      <TableCell>
-        <Skeleton width={120} />
-        <Skeleton width={85} />
-      </TableCell>
-
-      <TableCell>
-        <Skeleton width={90} />
-      </TableCell>
-
-      <TableCell>
-        <Skeleton width={140} />
-      </TableCell>
-
-      <TableCell align="right">
-        <Skeleton width={55} sx={{ ml: 'auto' }} />
-      </TableCell>
+      {COLUMNAS.map(columna => <TableCell key={columna}><Skeleton height={34} /></TableCell>)}
     </TableRow>
   ))
 }
@@ -95,13 +70,14 @@ export default function EmpleadosTable({
   submitting = false,
   onView,
   onEdit,
+  onCambiarEstado,
+  hayFiltrosActivos = false,
 }) {
   return (
     <Box
       sx={{
         width: '100%',
         overflowX: 'auto',
-        minHeight: 360,
       }}
     >
       <Table
@@ -135,7 +111,7 @@ export default function EmpleadosTable({
               <TableCell colSpan={COLUMNAS.length}>
                 <Box sx={{ py: 6, textAlign: 'center' }}>
                   <Typography variant="body2" color="text.secondary">
-                    No se encontraron empleados.
+                    {hayFiltrosActivos ? 'No se encontraron empleados con los filtros aplicados.' : 'No hay empleados registrados.'}
                   </Typography>
                 </Box>
               </TableCell>
@@ -143,6 +119,7 @@ export default function EmpleadosTable({
           ) : (
             empleados.map(empleado => {
               const tieneCuenta = empleado.id_usuario != null
+              const motivo = motivoBloqueoBajaEmpleado(empleado)
 
               return (
                 <TableRow
@@ -152,6 +129,7 @@ export default function EmpleadosTable({
                     '&:last-child td': { borderBottom: 0 },
                   }}
                 >
+                  <TableCell sx={{ fontVariantNumeric: 'tabular-nums' }}>{empleado.id}</TableCell>
                   {/* Información del empleado. */}
                   <TableCell>
                     <Box
@@ -174,14 +152,6 @@ export default function EmpleadosTable({
                           }}
                         >
                           {empleado.nombre}
-                        </Typography>
-
-                        <Typography
-                          variant="caption"
-                          color="text.secondary"
-                          component="div"
-                        >
-                          ID: {empleado.id}
                         </Typography>
 
                         <Box
@@ -242,14 +212,14 @@ export default function EmpleadosTable({
                     </Typography>
                   </TableCell>
 
-                  {/* Horario laboral. */}
                   <TableCell>
-                    <Typography
-                      variant="body2"
-                      sx={{ whiteSpace: 'nowrap' }}
-                    >
-                      {formatearHorario(empleado)}
-                    </Typography>
+                    <EstadoSwitch
+                      activo={empleado.estado === 'Activo'}
+                      nombre={empleado.nombre}
+                      disabled={submitting || Boolean(motivo)}
+                      motivo={motivo}
+                      onChange={() => onCambiarEstado(empleado)}
+                    />
                   </TableCell>
 
                   {/* Acciones disponibles. */}

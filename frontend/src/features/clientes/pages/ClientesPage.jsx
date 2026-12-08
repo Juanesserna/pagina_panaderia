@@ -1,3 +1,4 @@
+import { MENSAJE_VALIDACION } from '@shared/notifications/mensajesValidacion'
 import { useState } from 'react'
 import { Alert, Box, Button, Paper } from '@mui/material'
 import { Users, UserCheck, UserRound } from 'lucide-react'
@@ -8,6 +9,7 @@ import ClientesTable from '../components/ClientesTable'
 import ClienteFormDialog from '../components/ClienteFormDialog'
 import ClienteDetailDialog from '../components/ClienteDetailDialog'
 
+import { esClienteGenerico } from '../services/clientesService'
 import { Pagination, KPIGrid, KPICard } from '@shared/ui'
 import {
   NotificacionesContainer,
@@ -42,34 +44,19 @@ export default function ClientesPage() {
   const [formDialog, setFormDialog] = useState(null)
   const [clienteDetalle, setClienteDetalle] = useState(null)
 
-  const { notificaciones, mostrarNotificacion } = useNotificaciones()
+  const { notificaciones, mostrarNotificacion, cerrarNotificacion } = useNotificaciones({ deduplicar: true })
 
   async function handleSubmitForm(data) {
     if (!formDialog || submitting) return
 
-    try {
-      const esCreacion = formDialog.mode === 'create'
-
-      if (esCreacion) {
-        await agregarCliente(data)
-      } else {
-        await editarCliente(formDialog.cliente.id, data)
-      }
-
-      mostrarNotificacion(
-        'exito',
-        esCreacion
-          ? 'Cliente registrado correctamente.'
-          : 'Cliente actualizado correctamente.'
-      )
-
-      setFormDialog(null)
-    } catch (error) {
-      mostrarNotificacion(
-        'error',
-        error.message || 'No se pudo guardar el cliente.'
-      )
+    const esCreacion = formDialog.mode === 'create'
+    if (esCreacion) {
+      await agregarCliente(data)
+    } else {
+      await editarCliente(formDialog.cliente.id, data)
     }
+    mostrarNotificacion('exito', esCreacion ? 'Cliente registrado correctamente.' : 'Cliente actualizado correctamente.')
+    setFormDialog(null)
   }
 
   return (
@@ -126,8 +113,6 @@ export default function ClientesPage() {
         sx={{
           borderColor: 'divider',
           borderRadius: 3,
-          borderTop: '4px solid',
-          borderTopColor: 'primary.main',
           overflow: 'hidden',
           width: '100%',
           minWidth: 0,
@@ -136,7 +121,8 @@ export default function ClientesPage() {
         <ClientesToolbar
           search={search}
           onSearchChange={setSearch}
-          onNuevoCliente={() => setFormDialog({ mode: 'create' })}
+          onNuevoCliente={() => { if (!loading && !submitting && !error) setFormDialog({ mode: 'create' }) }}
+          creacionBloqueada={loading || submitting || Boolean(error)}
           filtersOpen={filtersOpen}
           onToggleFilters={() => setFiltersOpen(prev => !prev)}
           tipoDocumentoFiltro={tipoDocumentoFiltro}
@@ -147,16 +133,18 @@ export default function ClientesPage() {
           onLimpiarFiltros={limpiarFiltros}
         />
 
-        <ClientesTable
+        {!error && <ClientesTable
           clientes={clientes}
           loading={loading}
+          submitting={submitting}
+          hayFiltrosActivos={hayFiltrosActivos}
           onVer={setClienteDetalle}
-          onEditar={cliente =>
-            setFormDialog({ mode: 'edit', cliente })
-          }
-        />
+          onEditar={cliente => {
+            if (!esClienteGenerico(cliente) && !submitting) setFormDialog({ mode: 'edit', cliente })
+          }}
+        />}
 
-        <Box
+        {!error && <Box
           sx={{
             px: 2.5,
             borderTop: '1px solid',
@@ -169,7 +157,7 @@ export default function ClientesPage() {
             pageSize={pageSize}
             onPageChange={setPage}
           />
-        </Box>
+        </Box>}
       </Paper>
 
       <ClienteFormDialog
@@ -180,7 +168,9 @@ export default function ClientesPage() {
           if (!submitting) setFormDialog(null)
         }}
         onSubmit={handleSubmitForm}
-        onError={mensaje => mostrarNotificacion('error', mensaje)}
+        onError={mensaje => mensaje
+          ? mostrarNotificacion('error', 'Operación no permitida', mensaje)
+          : mostrarNotificacion(MENSAJE_VALIDACION)}
         submitting={submitting}
       />
 
@@ -190,7 +180,7 @@ export default function ClientesPage() {
         onClose={() => setClienteDetalle(null)}
       />
 
-      <NotificacionesContainer notificaciones={notificaciones} />
+      <NotificacionesContainer notificaciones={notificaciones} onClose={cerrarNotificacion} />
     </Box>
   )
 }

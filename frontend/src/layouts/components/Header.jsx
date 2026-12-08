@@ -7,6 +7,7 @@ import {
 import { useTheme } from "@mui/material/styles";
 import { User, ChevronDown, LogOut, Sun, Moon } from "lucide-react";
 import { useColorMode } from "@app/providers/colorMode";
+import usePerfil from '@features/usuarios/hooks/usePerfil'
 import { cerrarSesion } from '@features/auth/services/authService'
 import { CampanaNotificaciones } from '@features/notificaciones/components/CampanaNotificaciones'
 
@@ -24,6 +25,8 @@ export function Header({ page }) {
   const navigate = useNavigate();
   const { mode, toggleMode } = useColorMode();
   const isDark = mode === "dark";
+  const { usuario } = usePerfil(page);
+  const iniciales = usuario?.nombre?.trim().split(/\s+/).slice(0, 2).map(parte => parte[0]).join("");
 
   const [userAnchor, setUserAnchor] = useState(null);
   const handleLogout = () => {
@@ -67,10 +70,10 @@ export function Header({ page }) {
         <CampanaNotificaciones />
 
         <IconButton onClick={(e) => setUserAnchor(e.currentTarget)} sx={{ gap: 1, borderRadius: 1.5, px: 1, py: 0.5, "&:hover": { bgcolor: theme.palette.accentDim } }}>
-          <Avatar sx={{ width: 28, height: 28, fontSize: 12, bgcolor: theme.palette.accentDim, color: theme.palette.primary.main }}>AM</Avatar>
+          <Avatar sx={{ width: 28, height: 28, fontSize: 12, bgcolor: theme.palette.accentDim, color: theme.palette.primary.main }}>{iniciales || <User size={15} />}</Avatar>
           <Box sx={{ display: { xs: "none", sm: "flex" }, flexDirection: "column", alignItems: "flex-start", ml: 1 }}>
-            <Typography sx={{ fontSize: 12, fontWeight: 500, lineHeight: 1.2 }}>Ana Martínez</Typography>
-            <Typography sx={{ fontSize: 12, color: theme.palette.text.secondary, lineHeight: 1.2 }}>Administrador</Typography>
+            <Typography sx={{ fontSize: 12, fontWeight: 500, lineHeight: 1.2 }}>{usuario?.nombre || "Mi perfil"}</Typography>
+            <Typography sx={{ fontSize: 12, color: theme.palette.text.secondary, lineHeight: 1.2 }}>{usuario?.rol || ""}</Typography>
           </Box>
           <ChevronDown size={12} style={{ marginLeft: 4 }} />
         </IconButton>
@@ -90,8 +93,8 @@ export function Header({ page }) {
           }}
         >
           <Box sx={{ px: 2, py: 1.5, borderBottom: `1px solid ${theme.palette.divider}` }}>
-            <Typography sx={{ fontSize: 14, fontWeight: 600 }}>Ana Martínez</Typography>
-            <Typography sx={{ fontSize: 12, color: theme.palette.text.secondary }}>ana@alhorno.mx</Typography>
+            <Typography sx={{ fontSize: 14, fontWeight: 600 }}>{usuario?.nombre || "Mi perfil"}</Typography>
+            <Typography sx={{ fontSize: 12, color: theme.palette.text.secondary }}>{usuario?.email || ""}</Typography>
           </Box>
            <MenuItem
             sx={{ gap: 1.5 }}

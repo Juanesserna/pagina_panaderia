@@ -16,15 +16,15 @@ export default function RolesToolbar({
         justifyContent: 'flex-end',
         flexWrap: 'wrap',
         gap: 1.25,
-        px: 2,
-        py: 1,
+        px: { xs: 1.25, sm: 1.5 },
+        py: 0.75,
         borderBottom: 1,
         borderColor: 'divider',
       }}
     >
       <Box
         sx={{
-          width: { xs: '100%', sm: 300 },
+          width: { xs: '100%', sm: 280 },
           minWidth: 0,
           '& .MuiInputBase-root': {
             height: 36,

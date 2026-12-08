@@ -1,351 +1,309 @@
+import { normalizarNombre, validarCampo, validarNombrePersonal } from '../../auth/utils/authValidations.js'
+import { getIdCuentaSesion, notificarCambioSesion } from '../../auth/services/authService.js'
+import { tieneCuentaCliente } from '../../clientes/services/clientesService.js'
 
-// Servicio 100% simulado: todavía no hay backend conectado.
-// La información laboral pertenece a Empleados.
-// Las credenciales y los roles pertenecen a Usuarios.
-// El horario se registra mediante hora de entrada y salida.
-
-export const TIPOS_DOCUMENTO = [
-  'Cédula de ciudadanía',
-  'Tarjeta de identidad',
-  'Cédula de extranjería',
-  'Pasaporte',
-]
-
+export const TIPOS_DOCUMENTO = ['CC', 'CE', 'PPT']
 
 const empleadosIniciales = [
   {
     id: 1,
     nombre: 'Ana Martínez',
-    tipoDocumento: 'Cédula de ciudadanía',
+    tipoDocumento: 'CC',
     documento: '1023456789',
     telefono: '3001234567',
-    horaEntrada: '06:00',
-    horaSalida: '14:00',
+    estado: 'Activo',
     id_usuario: 1,
   },
   {
     id: 2,
     nombre: 'María Fernanda López',
-    tipoDocumento: 'Cédula de ciudadanía',
+    tipoDocumento: 'CC',
     documento: '1034567890',
     telefono: '3102345678',
-    horaEntrada: '14:00',
-    horaSalida: '22:00',
+    estado: 'Activo',
     id_usuario: 4,
   },
   {
     id: 3,
     nombre: 'Andrés Felipe Ramírez',
-    tipoDocumento: 'Cédula de ciudadanía',
+    tipoDocumento: 'CC',
     documento: '1045678901',
     telefono: '3203456789',
-    horaEntrada: '08:00',
-    horaSalida: '17:00',
+    estado: 'Activo',
     id_usuario: null,
   },
   {
     id: 4,
     nombre: 'Laura Camila Torres',
-    tipoDocumento: 'Cédula de ciudadanía',
+    tipoDocumento: 'CC',
     documento: '1056789012',
     telefono: '3014567890',
-    horaEntrada: '06:00',
-    horaSalida: '14:00',
+    estado: 'Activo',
     id_usuario: null,
   },
   {
     id: 5,
     nombre: 'Juan Sebastián Pérez',
-    tipoDocumento: 'Cédula de ciudadanía',
+    tipoDocumento: 'CC',
     documento: '1067890123',
     telefono: '3155678901',
-    horaEntrada: '14:00',
-    horaSalida: '22:00',
+    estado: 'Activo',
     id_usuario: 2,
   },
   {
     id: 6,
     nombre: 'Daniela Marcela Ruiz',
-    tipoDocumento: 'Cédula de ciudadanía',
+    tipoDocumento: 'CC',
     documento: '1078901234',
     telefono: '3006789012',
-    horaEntrada: '08:00',
-    horaSalida: '17:00',
+    estado: 'Activo',
     id_usuario: null,
   },
   {
     id: 7,
     nombre: 'Santiago Alejandro Gómez',
-    tipoDocumento: 'Cédula de ciudadanía',
+    tipoDocumento: 'CC',
     documento: '1089012345',
     telefono: '3000000007',
-    horaEntrada: '06:00',
-    horaSalida: '14:00',
+    estado: 'Activo',
     id_usuario: null,
   },
   {
     id: 8,
     nombre: 'Valentina Andrea Castro',
-    tipoDocumento: 'Cédula de ciudadanía',
+    tipoDocumento: 'CC',
     documento: '1090123456',
     telefono: '3000000008',
-    horaEntrada: '14:00',
-    horaSalida: '22:00',
+    estado: 'Activo',
     id_usuario: null,
   },
   {
     id: 9,
     nombre: 'Miguel Ángel Restrepo',
-    tipoDocumento: 'Cédula de ciudadanía',
+    tipoDocumento: 'CC',
     documento: '1101234567',
     telefono: '3000000009',
-    horaEntrada: '08:00',
-    horaSalida: '17:00',
+    estado: 'Activo',
     id_usuario: null,
   },
   {
     id: 10,
     nombre: 'Isabella Sofía Moreno',
-    tipoDocumento: 'Cédula de ciudadanía',
+    tipoDocumento: 'CC',
     documento: '1112345678',
     telefono: '3000000010',
-    horaEntrada: '06:00',
-    horaSalida: '14:00',
+    estado: 'Activo',
     id_usuario: null,
   },
   {
     id: 11,
     nombre: 'Gabriel Antonio Mendoza',
-    tipoDocumento: 'Cédula de extranjería',
+    tipoDocumento: 'CE',
     documento: '900123456',
     telefono: '3000000011',
-    horaEntrada: '14:00',
-    horaSalida: '22:00',
+    estado: 'Activo',
     id_usuario: null,
   },
   {
     id: 12,
     nombre: 'Alejandro Martín Vargas',
-    tipoDocumento: 'Pasaporte',
+    tipoDocumento: 'PAS',
     documento: 'AB123456',
     telefono: '3000000012',
-    horaEntrada: '08:00',
-    horaSalida: '17:00',
+    estado: 'Activo',
     id_usuario: null,
   },
 ]
 
 
 let empleados = [...empleadosIniciales]
+
+
+const esperar = (ms = 400) => new Promise(resolve => setTimeout(resolve, ms))
 let siguienteId = Math.max(...empleados.map(({ id }) => id)) + 1
+const documentosHistoricos = new Map()
+const operaciones = new Set()
 
-const esperar = (ms = 400) =>
-  new Promise((resolve) => setTimeout(resolve, ms))
-
-// Convierte una hora de 24 horas a un formato legible.
-export function formatearHora(hora) {
-  if (!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(String(hora ?? ''))) {
-    return 'No registrada'
+export class ErrorEmpleado extends Error {
+  constructor(mensaje, campo) {
+    super(mensaje)
+    this.campo = campo
   }
-
-  const [horas, minutos] = hora.split(':').map(Number)
-  const periodo = horas >= 12 ? 'p. m.' : 'a. m.'
-  const hora12 = horas % 12 || 12
-
-  return `${hora12}:${String(minutos).padStart(2, '0')} ${periodo}`
 }
 
-// Útil para mostrar el horario en tablas y detalles.
-export function formatearHorario(empleado) {
-  if (!empleado?.horaEntrada || !empleado?.horaSalida) {
-    return 'No registrado'
-  }
-
-  return `${formatearHora(empleado.horaEntrada)} - ${formatearHora(empleado.horaSalida)}`
+function normalizarId(id) {
+  const valor = typeof id === 'string' ? Number(id) : id
+  return Number.isSafeInteger(valor) && valor > 0 && (typeof id !== 'string' || String(valor) === id) ? valor : null
 }
 
-function validarDatos(data) {
-  if (!data || typeof data !== 'object') {
-    throw new Error('Los datos del empleado no son válidos.')
-  }
+function buscarEmpleado(id) {
+  const valor = normalizarId(id)
+  return empleados.find(empleado => empleado.id === valor)
+}
 
-  const nombre = String(data.nombre ?? '')
-    .trim()
-    .replace(/\s+/g, ' ')
+export function getEmpleadoPorCuenta(id) {
+  const valor = normalizarId(id)
+  if (valor == null) return null
+  const vinculados = empleados.filter(empleado => empleado.id_usuario === valor)
+  return vinculados.length === 1 ? { ...vinculados[0] } : null
+}
 
-  const tipoDocumento = String(data.tipoDocumento ?? '').trim()
-  const documento = String(data.documento ?? '').trim()
-  const telefono = String(data.telefono ?? '').trim()
-  const horaEntrada = String(data.horaEntrada ?? '').trim()
-  const horaSalida = String(data.horaSalida ?? '').trim()
+export function tieneCuentaEmpleado(id) {
+  const valor = normalizarId(id)
+  return valor != null && empleados.some(empleado => empleado.id_usuario === valor)
+}
 
-  if (
-    !nombre ||
-    !tipoDocumento ||
-    !documento ||
-    !telefono ||
-    !horaEntrada ||
-    !horaSalida
-  ) {
-    throw new Error('Completa todos los campos obligatorios.')
-  }
+export function getEmpleadoPorReferencia(referencia) {
+  if (typeof referencia !== 'string') return null
+  const empleado = referencia.startsWith('empleado:')
+    ? buscarEmpleado(referencia.slice('empleado:'.length))
+    : buscarEmpleado(documentosHistoricos.get(referencia)) ??
+      empleados.find(item => item.documento === referencia)
+  return empleado ? { ...empleado } : null
+}
 
-  if (nombre.length < 3 || nombre.length > 80) {
-    throw new Error('El nombre debe tener entre 3 y 80 caracteres.')
-  }
-
-  if (!/^[\p{L}\p{M}]+(?:[ '\u2019-][\p{L}\p{M}]+)*$/u.test(nombre)) {
-    throw new Error('El nombre contiene caracteres no permitidos.')
-  }
-
-  if (!TIPOS_DOCUMENTO.includes(tipoDocumento)) {
-    throw new Error('Selecciona un tipo de documento válido.')
-  }
-
-  const esPasaporte = tipoDocumento === 'Pasaporte'
-
-  if (esPasaporte) {
-    if (!/^[A-Z0-9]{5,15}$/i.test(documento)) {
-      throw new Error(
-        'El pasaporte debe tener entre 5 y 15 caracteres alfanuméricos.'
-      )
-    }
-  } else if (!/^\d{5,15}$/.test(documento)) {
-    throw new Error('El documento debe tener entre 5 y 15 números.')
-  }
-
-  if (!/^3\d{9}$/.test(telefono)) {
-    throw new Error('Ingresa un celular colombiano válido de 10 dígitos.')
-  }
-
-  const formatoHora = /^(?:[01]\d|2[0-3]):[0-5]\d$/
-
-  if (!formatoHora.test(horaEntrada)) {
-    throw new Error('Selecciona una hora de entrada válida.')
-  }
-
-  if (!formatoHora.test(horaSalida)) {
-    throw new Error('Selecciona una hora de salida válida.')
-  }
-
-  if (horaEntrada === horaSalida) {
-    throw new Error(
-      'La hora de entrada y la hora de salida deben ser diferentes.'
-    )
-  }
-
+export function normalizarDatosEmpleado(data) {
   return {
-    nombre,
-    tipoDocumento,
-    documento: esPasaporte ? documento.toUpperCase() : documento,
-    telefono,
-    horaEntrada,
-    horaSalida,
+    nombre: normalizarNombre(String(data.nombre ?? '')),
+    tipoDocumento: String(data.tipoDocumento ?? '').trim(),
+    documento: String(data.documento ?? '').trim().toUpperCase(),
+    telefono: String(data.telefono ?? '').trim(),
   }
 }
 
-function existeDocumento(tipoDocumento, documento, excluirId = null) {
-  return empleados.some(
-    (empleado) =>
-      empleado.id !== excluirId &&
-      empleado.tipoDocumento === tipoDocumento &&
-      empleado.documento.toUpperCase() === documento.toUpperCase()
-  )
+export function erroresEmpleado(datos, anterior) {
+  const errores = {}
+  const { nombre, tipoDocumento, documento, telefono } = datos
+  const errorNombre = validarNombrePersonal(nombre)
+  if (errorNombre) errores.nombre = errorNombre
+
+  const conservaDocumento = anterior?.tipoDocumento === tipoDocumento && documento === anterior.documento
+  const conservaPasaporte = conservaDocumento && tipoDocumento === 'PAS'
+  if (!TIPOS_DOCUMENTO.includes(tipoDocumento) && !conservaPasaporte) {
+    errores.tipoDocumento = 'Selecciona CC, CE o PPT.'
+  } else if (!conservaDocumento) {
+    const errorDocumento = validarCampo('documentNumber', { documentNumber: documento, documentType: tipoDocumento })
+    if (errorDocumento) errores.documento = errorDocumento
+  }
+
+  if (!errores.tipoDocumento && !errores.documento && empleados.some(empleado =>
+    empleado.id !== anterior?.id && empleado.tipoDocumento === tipoDocumento && empleado.documento === documento
+  )) {
+    errores.documento = 'Ya existe un empleado con ese tipo y número de documento.'
+  }
+
+  const errorTelefono = validarTelefonoEmpleado(telefono)
+  if (errorTelefono) errores.telefono = errorTelefono
+  return errores
+}
+
+export function validarTelefonoEmpleado(telefono) {
+  return /^3\d{9}$/.test(String(telefono ?? '').trim())
+    ? '' : 'Ingresa un celular colombiano válido de 10 dígitos.'
+}
+
+// Cambio exclusivo de contacto, coordinado con las demás mutaciones del empleado.
+export function actualizarTelefonoEmpleado(id, telefono) {
+  const empleado = buscarEmpleado(id)
+  if (!empleado || empleado.estado !== 'Activo') throw new ErrorEmpleado('El perfil laboral no está disponible.')
+  if (operaciones.has(empleado.id)) throw new ErrorEmpleado('Ya hay una operación en curso para el empleado.')
+  const error = validarTelefonoEmpleado(telefono)
+  if (error) throw new ErrorEmpleado(error, 'telefono')
+  empleado.telefono = String(telefono).trim()
+}
+
+function validarDatos(data, anterior) {
+  const campos = ['nombre', 'tipoDocumento', 'documento', 'telefono']
+  if (!data || typeof data !== 'object' || Array.isArray(data) || Object.keys(data).some(campo => !campos.includes(campo))) {
+    throw new ErrorEmpleado('La solicitud incluye datos inválidos o campos protegidos.')
+  }
+  const datos = normalizarDatosEmpleado(data)
+  const error = Object.entries(erroresEmpleado(datos, anterior))[0]
+  if (error) throw new ErrorEmpleado(error[1], error[0])
+  return datos
 }
 
 export async function fetchEmpleados() {
   await esperar()
-
-  return empleados.map((empleado) => ({ ...empleado }))
+  return empleados.map(empleado => ({ ...empleado }))
 }
 
 export async function buscarEmpleadoPorDocumento(documento, tipoDocumento) {
   await esperar(300)
-
-  const numero = String(documento ?? '').trim()
-
-  const empleado = empleados.find(
-    (item) =>
-      item.documento.toUpperCase() === numero.toUpperCase() &&
-      (!tipoDocumento || item.tipoDocumento === tipoDocumento)
-  )
-
+  const numero = String(documento ?? '').trim().toUpperCase()
+  const empleado = empleados.find(item => item.documento === numero &&
+    (!tipoDocumento || item.tipoDocumento === tipoDocumento))
   return empleado ? { ...empleado } : null
 }
 
 export async function createEmpleado(data) {
   await esperar(500)
-
   const datos = validarDatos(data)
-
-  if (existeDocumento(datos.tipoDocumento, datos.documento)) {
-    throw new Error(
-      'Ya existe un empleado con ese tipo y número de documento.'
-    )
-  }
-
-  const nuevo = {
-    id: siguienteId++,
-    ...datos,
-    id_usuario: null,
-  }
-
+  const nuevo = { id: siguienteId++, ...datos, estado: 'Activo', id_usuario: null }
   empleados = [...empleados, nuevo]
-
   return { ...nuevo }
 }
 
-export async function updateEmpleado(id, data) {
-  await esperar(500)
-
-  const empleadoExistente = empleados.find((item) => item.id === id)
-
-  if (!empleadoExistente) {
-    throw new Error(
-      'No se encontró el empleado que deseas actualizar.'
-    )
+async function conOperacion(id, ejecutar) {
+  const valor = normalizarId(id)
+  if (valor == null) throw new ErrorEmpleado('El identificador del empleado no es válido.')
+  if (operaciones.has(valor)) throw new ErrorEmpleado('Ya hay una operación en curso para el empleado.')
+  operaciones.add(valor)
+  try {
+    await esperar(500)
+    const empleado = buscarEmpleado(valor)
+    if (!empleado) throw new ErrorEmpleado('No se encontró el empleado.')
+    return await ejecutar(empleado)
+  } finally {
+    operaciones.delete(valor)
   }
-
-  const datos = validarDatos(data)
-
-  if (existeDocumento(datos.tipoDocumento, datos.documento, id)) {
-    throw new Error(
-      'Ya existe otro empleado con ese tipo y número de documento.'
-    )
-  }
-
-  empleados = empleados.map((item) =>
-    item.id === id ? { ...item, ...datos } : item
-  )
-
-  return { ...empleados.find((item) => item.id === id) }
 }
 
-// Vincula una cuenta de acceso con un empleado existente.
+export function updateEmpleado(id, data) {
+  return conOperacion(id, empleado => {
+    const datos = validarDatos(data, empleado)
+    if (Object.keys(datos).every(campo => datos[campo] === empleado[campo])) {
+      throw new ErrorEmpleado('No hay cambios para guardar.')
+    }
+    if (datos.documento !== empleado.documento && !documentosHistoricos.has(empleado.documento)) {
+      documentosHistoricos.set(empleado.documento, empleado.id)
+    }
+    Object.assign(empleado, datos)
+    if (empleado.id_usuario != null && empleado.id_usuario === getIdCuentaSesion()) notificarCambioSesion()
+    return { ...empleado }
+  })
+}
+
+export function cambiarEstadoEmpleado(id, estadoAnterior) {
+  return conOperacion(id, async empleado => {
+    if (!['Activo', 'Inactivo'].includes(empleado.estado) ||
+      (estadoAnterior !== undefined && estadoAnterior !== empleado.estado)) {
+      throw new ErrorEmpleado('El estado laboral cambió o no se pudo verificar. Consulta el listado.')
+    }
+
+    if (empleado.estado === 'Activo') {
+      const { motivoBloqueoBajaEmpleado } = await import('../../usuarios/services/usuariosService.js')
+      const motivo = motivoBloqueoBajaEmpleado(empleado)
+      if (motivo) throw new ErrorEmpleado(motivo)
+    }
+    empleado.estado = empleado.estado === 'Activo' ? 'Inactivo' : 'Activo'
+    return { ...empleado }
+  })
+}
+
 export function vincularUsuarioEmpleado(idEmpleado, idUsuario) {
-  const empleado = empleados.find(
-    (item) => item.id === Number(idEmpleado)
-  )
-
-  if (!empleado) {
-    throw new Error('El empleado seleccionado no existe.')
+  const empleado = buscarEmpleado(idEmpleado)
+  if (!empleado || empleado.estado !== 'Activo') {
+    throw new ErrorEmpleado('El empleado no existe o no está activo.')
   }
-
-  if (empleado.id_usuario != null) {
-    throw new Error('Este empleado ya tiene una cuenta de acceso.')
+  if (empleado.id_usuario !== null) {
+    throw new ErrorEmpleado('Este empleado ya tiene una cuenta de acceso.')
   }
-
-  const usuarioId = Number(idUsuario)
-
-  if (!Number.isSafeInteger(usuarioId) || usuarioId <= 0) {
-    throw new Error('El identificador del usuario no es válido.')
+  const usuarioId = normalizarId(idUsuario)
+  if (usuarioId == null) throw new ErrorEmpleado('El identificador del usuario no es válido.')
+  if (tieneCuentaEmpleado(usuarioId) || tieneCuentaCliente(usuarioId)) {
+    throw new ErrorEmpleado('Esta cuenta ya está vinculada a un perfil.')
   }
-
-  if (empleados.some((item) => item.id_usuario === usuarioId)) {
-    throw new Error('Esta cuenta ya está vinculada a otro empleado.')
-  }
-
   empleado.id_usuario = usuarioId
-
   return { ...empleado }
 }

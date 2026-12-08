@@ -1,3 +1,4 @@
+import { filtrarBusquedaPorId } from '../../../shared/utils/busquedaPorId.js'
 import { useEffect, useMemo, useState, useCallback, useRef } from 'react'
 import {
   fetchRoles,
@@ -47,7 +48,7 @@ export default function useRoles() {
 
     if (!term) return roles
 
-    return roles.filter((rol) => {
+    return filtrarBusquedaPorId(roles, term, (rol) => {
       if (term === 'activo' || term === 'inactivo') {
         return rol.estado.toLowerCase() === term
       }
@@ -121,8 +122,8 @@ export default function useRoles() {
   })
 
   // Activa o desactiva un rol personalizado.
-  const cambiarEstado = (id) => ejecutarAccion(async () => {
-    const actualizado = await toggleEstadoRole(id)
+  const cambiarEstado = (id, estadoAnterior) => ejecutarAccion(async () => {
+    const actualizado = await toggleEstadoRole(id, estadoAnterior)
 
     setRoles((prev) =>
       prev.map((rol) =>

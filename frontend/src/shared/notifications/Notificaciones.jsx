@@ -1,4 +1,5 @@
-import { Box, Typography } from '@mui/material'
+import { Box, IconButton, Typography } from '@mui/material'
+import { X } from 'lucide-react'
 
 const toastStyles = {
   exito: {
@@ -27,7 +28,7 @@ const toastStyles = {
   },
 }
 
-function Notificacion({ tipo, titulo, mensaje }) {
+function Notificacion({ tipo, titulo, mensaje, onClose }) {
   const config = toastStyles[tipo] || toastStyles.exito
   const tieneTitulo = Boolean(titulo)
   const tieneMensaje = Boolean(mensaje)
@@ -39,6 +40,7 @@ function Notificacion({ tipo, titulo, mensaje }) {
     <Box
       role="status"
       sx={{
+        position: onClose ? 'relative' : undefined,
         bgcolor: config.bg,
         borderRadius: 2,
         px: 2.25,
@@ -56,6 +58,12 @@ function Notificacion({ tipo, titulo, mensaje }) {
         },
       }}
     >
+      {onClose && (
+        <IconButton aria-label="Cerrar notificación" size="small" onClick={onClose}
+          sx={{ position: 'absolute', top: 6, right: 8, color: config.title }}>
+          <X size={16} />
+        </IconButton>
+      )}
       <Box
         sx={{
           width: 7,
@@ -70,6 +78,7 @@ function Notificacion({ tipo, titulo, mensaje }) {
           fontSize: 13.5,
           fontWeight: 700,
           color: config.title,
+          pr: onClose ? 2.5 : undefined,
           lineHeight: 1.3,
         }}
       >
@@ -91,7 +100,7 @@ function Notificacion({ tipo, titulo, mensaje }) {
   )
 }
 
-export function NotificacionesContainer({ notificaciones }) {
+export function NotificacionesContainer({ notificaciones, onClose }) {
   if (!notificaciones || notificaciones.length === 0) return null
   return (
     <Box
@@ -108,7 +117,8 @@ export function NotificacionesContainer({ notificaciones }) {
     >
       {notificaciones.map((n) => (
         <Box key={n.id} sx={{ pointerEvents: 'auto' }}>
-          <Notificacion tipo={n.tipo} titulo={n.titulo} mensaje={n.mensaje} />
+          <Notificacion tipo={n.tipo} titulo={n.titulo} mensaje={n.mensaje}
+            onClose={onClose ? () => onClose(n.id) : undefined} />
         </Box>
       ))}
     </Box>
