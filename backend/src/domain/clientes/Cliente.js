@@ -1,31 +1,19 @@
-import { ValidationError } from '../shared/errors.js'
+import { validarDocumento, validarNombrePersonal, validarRazonSocial, validarTipoDocumento } from '../shared/personas.js'
 
-// Clientes (tb_clientes). En la fase 4.7 solo se buscan y se crean desde Ventas y Pedidos;
-// la pantalla de Clientes completa llega en la 4.8.
-// El cliente genérico (tipo NN) es el de las ventas sin documento y no se crea a mano.
+// Clientes (tb_clientes). Se crean desde la pantalla de Clientes o desde Ventas y Pedidos.
+// No tienen estado: el acceso se desactiva en su cuenta de usuario (fase 4.9).
+// El cliente genérico (tipo NN) es el de las ventas sin documento: no se crea, no se edita
+// y no aparece en el listado de Clientes.
 export const TIPOS_DOCUMENTO = ['CC', 'TI', 'CE', 'NIT', 'PAS', 'PPT']
 export const TIPO_GENERICO = 'NN'
-export const MAX_NOMBRE = 120
-const SOLO_DIGITOS = ['CC', 'TI']
 
-const limpiar = (texto) => (typeof texto === 'string' ? texto.trim().replace(/\s+/g, ' ') : '')
-
-// { nombre, tipoDocumento, numeroDocumento } listos para guardar
+// { nombre, tipoDocumento, numeroDocumento } listos para guardar.
+// Con NIT el nombre es una razón social; si no, el nombre de una persona.
 export function prepararCliente({ nombre, tipoDocumento, numeroDocumento }) {
-  const n = limpiar(nombre)
-  if (n.length < 2 || n.length > MAX_NOMBRE) {
-    throw new ValidationError(`El nombre debe tener entre 2 y ${MAX_NOMBRE} caracteres.`)
+  const tipo = validarTipoDocumento(tipoDocumento, TIPOS_DOCUMENTO)
+  return {
+    nombre: tipo === 'NIT' ? validarRazonSocial(nombre) : validarNombrePersonal(nombre),
+    tipoDocumento: tipo,
+    numeroDocumento: validarDocumento(tipo, numeroDocumento),
   }
-  if (!/^[\p{L}\p{N} .,'&-]+$/u.test(n)) throw new ValidationError('El nombre tiene caracteres no permitidos.')
-  if (!TIPOS_DOCUMENTO.includes(tipoDocumento)) {
-    throw new ValidationError(`Tipo de documento no válido. Permitidos: ${TIPOS_DOCUMENTO.join(', ')}.`)
-  }
-  const doc = limpiar(numeroDocumento).replace(/\s/g, '').toUpperCase()
-  const formato = SOLO_DIGITOS.includes(tipoDocumento) ? /^\d{5,15}$/ : /^[A-Z0-9-]{4,20}$/
-  if (!formato.test(doc)) {
-    throw new ValidationError(SOLO_DIGITOS.includes(tipoDocumento)
-      ? 'El número de documento debe tener entre 5 y 15 dígitos.'
-      : 'El número de documento debe tener entre 4 y 20 letras, números o guiones.')
-  }
-  return { nombre: n, tipoDocumento, numeroDocumento: doc }
 }

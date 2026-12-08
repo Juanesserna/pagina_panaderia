@@ -19,7 +19,7 @@ import {
   getClientePorCuenta,
   esClienteGenerico,
   vincularUsuarioCliente,
-} from '../../clientes/services/clientesService'
+} from './clientesSimulados'
 
 import {
   fetchEmpleados,
@@ -28,7 +28,7 @@ import {
   vincularUsuarioEmpleado,
   actualizarTelefonoEmpleado,
   validarTelefonoEmpleado,
-} from '../../empleados/services/empleadosService'
+} from './empleadosSimulados'
 
 const operacionesCuenta = new Set()
 

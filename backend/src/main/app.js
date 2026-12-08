@@ -14,6 +14,7 @@ import { insumosRouter } from '../presentation/http/insumos.routes.js'
 import { comprasRouter } from '../presentation/http/compras.routes.js'
 import { produccionRouter } from '../presentation/http/produccion.routes.js'
 import { clientesRouter } from '../presentation/http/clientes.routes.js'
+import { empleadosRouter } from '../presentation/http/empleados.routes.js'
 import { requireAuth } from '../presentation/http/auth.middleware.js'
 import { errorHandler } from '../presentation/http/errorHandler.js'
 
@@ -53,6 +54,7 @@ export async function createApp(container) {
   app.use('/api/compras', comprasRouter(c.compras))
   app.use('/api/produccion', produccionRouter(c.produccion))
   app.use('/api/clientes', clientesRouter(c.clientes))
+  app.use('/api/empleados', empleadosRouter(c.empleados))
   app.use('/api/ventas', ventasRouter(c.ventas))
   app.use('/api/pedidos', pedidosRouter(c.pedidos))
   app.use('/api/productos', productosRouter(c.productos))

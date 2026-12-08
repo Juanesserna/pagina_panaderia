@@ -1,4 +1,4 @@
-import { getEmpleadoPorReferencia } from '../../empleados/services/empleadosService'
+import { getEmpleadoPorReferencia } from '../../usuarios/services/empleadosSimulados'
 import { getCuentaEmpleado } from '../../usuarios/services/usuariosService'
 import { origenOptions } from '@features/produccion/constants/produccion.constants'
 

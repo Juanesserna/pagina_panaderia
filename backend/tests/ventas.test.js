@@ -13,8 +13,10 @@ import { buildContainer } from '../src/main/container.js'
 import { crearDb, crearPool } from '../src/infrastructure/database/db.js'
 import { leerConfig } from '../src/main/config.js'
 import { AlmacenArchivosMemoria } from '../src/infrastructure/archivos/AlmacenArchivos.js'
+import { sufijoDePersona } from './nombres.js'
 
 const sufijo = String(Date.now()).slice(-7)
+const persona = sufijoDePersona(sufijo)
 const IMG = 'https://placehold.co/600x400?text=Pan'
 const PASSWORD = process.env.SEED_ADMIN_PASSWORD
 // PNG de 1×1 válido y uno falso (dice PNG pero no lo es)
@@ -71,13 +73,13 @@ function pruebas(nombre, overrides, ponerStock, { skip } = {}) {
     // ---- Clientes ----
 
     test('Clientes: crear, buscar sin tildes ni mayúsculas, y el genérico va primero', async () => {
-      const r = await api.post('/api/clientes', { nombre: `  José   Pérez ${sufijo} `, tipoDocumento: 'CC', numeroDocumento: `9${sufijo}` })
+      const r = await api.post('/api/clientes', { nombre: `  josé   PÉREZ ${persona} `, tipoDocumento: 'CC', numeroDocumento: `9${sufijo}` })
       assert.equal(r.status, 201)
       cliente = r.body
-      assert.equal(cliente.nombre, `José Pérez ${sufijo}`)
+      assert.equal(cliente.nombre, `José Pérez ${persona}`)
       assert.equal(cliente.generico, false)
 
-      const busqueda = await api.get(`/api/clientes?buscar=jose perez ${sufijo}`)
+      const busqueda = await api.get(`/api/clientes?buscar=${encodeURIComponent(`jose perez ${persona}`.toLowerCase())}`)
       assert.deepEqual(busqueda.body.map((c) => c.id), [cliente.id])
       const porDocumento = await api.get(`/api/clientes?buscar=9${sufijo}`)
       assert.ok(porDocumento.body.some((c) => c.id === cliente.id))
@@ -232,6 +234,6 @@ test.after(async () => {
     [patron]
   )
   await db.consulta('DELETE FROM tb_producto WHERE nombre LIKE $1', [patron])
-  await db.consulta('DELETE FROM tb_clientes WHERE nombre LIKE $1', [patron])
+  await db.consulta('DELETE FROM tb_clientes WHERE nombre LIKE $1', [`% ${persona}`])
   await db.cerrar()
 })

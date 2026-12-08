@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { fetchEmpleados } from '@features/empleados/services/empleadosService'
+// TEMPORAL (4.9): el encargado se asigna con el login real; mientras, empleados y usuarios simulados
+import { fetchEmpleados } from '@features/usuarios/services/empleadosSimulados'
 import { fetchUsuarios } from '@features/usuarios/services/usuariosService'
 
 import { PANADERO_ID } from '../utils/produccionHelpers'

@@ -51,9 +51,17 @@ export default function useEmpleados() {
     }
   }, [])
 
+  // Primera carga (los avisos de estado se ponen al responder, no dentro del efecto)
   useEffect(() => {
-    cargarEmpleados()
-  }, [cargarEmpleados])
+    let vigente = true
+    fetchEmpleados()
+      .then((lista) => vigente && setEmpleados(lista))
+      .catch((err) => vigente && setError(err.message || 'No fue posible cargar los empleados.'))
+      .finally(() => vigente && setLoading(false))
+    return () => {
+      vigente = false
+    }
+  }, [])
 
   // Indicadores generales, independientes de los filtros.
   const estadisticas = useMemo(() => {
@@ -114,12 +122,6 @@ export default function useEmpleados() {
 
     return empleadosFiltrados.slice(inicio, inicio + PAGE_SIZE)
   }, [empleadosFiltrados, paginaActual])
-
-  useEffect(() => {
-    if (page !== paginaActual) {
-      setPage(paginaActual)
-    }
-  }, [page, paginaActual])
 
   function cambiarBusqueda(valor) {
     setSearch(valor)

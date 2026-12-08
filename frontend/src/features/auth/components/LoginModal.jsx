@@ -1,5 +1,6 @@
 import { MENSAJE_VALIDACION } from '@shared/notifications/mensajesValidacion'
-import { buscarClientePorDocumento } from '../../clientes/services/clientesService'
+// TEMPORAL (4.9): el registro sigue siendo simulado
+import { buscarClientePorDocumento } from '../../usuarios/services/clientesSimulados'
 import { useEffect, useState } from 'react'
 import {
   Box,

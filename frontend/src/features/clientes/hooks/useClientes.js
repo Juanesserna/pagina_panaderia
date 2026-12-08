@@ -1,5 +1,5 @@
 import { filtrarBusquedaPorId } from '../../../shared/utils/busquedaPorId.js'
-﻿import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   fetchClientes,
   createCliente,
@@ -41,9 +41,17 @@ export default function useClientes() {
     }
   }, [])
 
+  // Primera carga (los avisos de estado se ponen al responder, no dentro del efecto)
   useEffect(() => {
-    cargarClientes()
-  }, [cargarClientes])
+    let vigente = true
+    fetchClientes()
+      .then((lista) => vigente && setClientes(lista))
+      .catch((err) => vigente && setError(err.message || 'No se pudieron cargar los clientes.'))
+      .finally(() => vigente && setLoading(false))
+    return () => {
+      vigente = false
+    }
+  }, [])
 
   // Indicadores generales, independientes de los filtros.
   const estadisticas = useMemo(() => {
@@ -90,10 +98,6 @@ export default function useClientes() {
 
     return clientesFiltrados.slice(inicio, inicio + PAGE_SIZE)
   }, [clientesFiltrados, paginaActual])
-
-  useEffect(() => {
-    setPage(prev => Math.min(prev, pageCount))
-  }, [pageCount])
 
   function cambiarBusqueda(valor) {
     setSearch(valor)

@@ -1,7 +1,7 @@
 import { errorEntradaDocumento, errorEntradaNombre, maximoDocumento, MAX_NOMBRE_COMPLETO, restringirPegado } from '../../auth/utils/authValidations'
 import { AVISO_EDICION } from '@shared/components/textosConfirmacion'
 import { validarNavegacion } from '../../../shared/utils/validarNavegacion.js'
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import {
   Box, Button, CircularProgress, Dialog, DialogTitle,
   DialogContent, DialogActions, Divider, MenuItem,
@@ -127,7 +127,7 @@ function Campo({ nombre, etiqueta, children }) {
   )
 }
 
-export default function ClienteFormDialog({
+function FormularioCliente({
   open,
   mode,
   initialData,
@@ -139,46 +139,34 @@ export default function ClienteFormDialog({
   const esCreacion = mode === 'create'
   const protegido = !esCreacion && esClienteGenerico(initialData)
 
-  const [form, setForm] = useState(EMPTY_FORM)
+  const [inicial] = useState(() =>
+    initialData
+      ? {
+          nombre: initialData.nombre ?? '',
+          tipoDocumento: initialData.tipoDocumento ?? EMPTY_FORM.tipoDocumento,
+          documento: initialData.documento ?? '',
+        }
+      : { ...EMPTY_FORM }
+  )
+  const [form, setForm] = useState(inicial)
   const [touched, setTouched] = useState({})
   const [confirmacion, setConfirmacion] = useState(null)
   const [erroresEntrada, setErroresEntrada] = useState({})
   const [errorGuardado, setErrorGuardado] = useState(null)
 
-  const inicial = useRef(EMPTY_FORM)
   const enviando = useRef(false)
   const formularioRef = useRef(null)
 
-  useEffect(() => {
-    if (!open) return
-
-    const valores = initialData
-      ? {
-          nombre: initialData.nombre ?? '',
-          tipoDocumento:
-            initialData.tipoDocumento ?? EMPTY_FORM.tipoDocumento,
-          documento: initialData.documento ?? '',
-        }
-      : { ...EMPTY_FORM }
-
-    inicial.current = valores
-    setForm(valores)
-    setTouched({})
-    setConfirmacion(null)
-    setErrorGuardado(null)
-    setErroresEntrada({})
-  }, [open, initialData, mode])
-
-  const errores = erroresCliente(normalizarDatos(form), initialData?.id)
+  const errores = erroresCliente(normalizarDatos(form))
   const esPasaporte = form.tipoDocumento === 'PAS'
   const esNIT = form.tipoDocumento === 'NIT'
 
   const hayCambios =
-    JSON.stringify(form) !== JSON.stringify(inicial.current)
+    JSON.stringify(form) !== JSON.stringify(inicial)
 
   const hayCambiosValidos =
     JSON.stringify(normalizarDatos(form)) !==
-    JSON.stringify(normalizarDatos(inicial.current))
+    JSON.stringify(normalizarDatos(inicial))
 
   function cambiar(campo, valor) {
     if (valor !== form[campo]) setErrorGuardado(prev => prev?.campo === campo ? null : prev)
@@ -317,7 +305,7 @@ export default function ClienteFormDialog({
     if (accion === 'salir') {
       onClose?.()
     } else if (accion === 'restaurar') {
-      setForm({ ...inicial.current })
+      setForm({ ...inicial })
       setErrorGuardado(null)
       setErroresEntrada({})
       setTouched({})
@@ -515,4 +503,16 @@ export default function ClienteFormDialog({
       </Box>
     </>
   )
+}
+
+// Cada vez que se abre, el formulario se monta de nuevo y arranca con los datos recibidos
+// (así no hace falta un efecto que reinicie el estado).
+export default function ClienteFormDialog(props) {
+  const [abiertoAntes, setAbiertoAntes] = useState(props.open)
+  const [apertura, setApertura] = useState(0)
+  if (props.open !== abiertoAntes) {
+    setAbiertoAntes(props.open)
+    if (props.open) setApertura((n) => n + 1)
+  }
+  return <FormularioCliente key={apertura} {...props} />
 }
