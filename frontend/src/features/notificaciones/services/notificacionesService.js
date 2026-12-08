@@ -72,11 +72,17 @@ function descripcionOrdenCreada(orden) {
   return `Se generó la orden automática ${orden.id} con ${cuantos}.`
 }
 
-// Nueva orden y orden terminada: compara cada cambio de las órdenes con el estado anterior
+// Nueva orden y orden terminada: compara cada cambio de las órdenes con el estado anterior.
+// La primera carga desde el backend solo toma la foto inicial: esas órdenes no son nuevas.
 function escucharProduccion() {
-  let estados = new Map(ordenesService.obtener().map((o) => [o.id, o.estado]))
+  const foto = () => new Map(ordenesService.obtener().map((o) => [o.id, o.estado]))
+  let estados = ordenesService.cargada() ? foto() : null
   return ordenesService.suscribir(() => {
     const ordenes = ordenesService.obtener()
+    if (!estados) {
+      estados = foto()
+      return
+    }
     for (const orden of ordenes) {
       const anterior = estados.get(orden.id)
       if (anterior === undefined) {

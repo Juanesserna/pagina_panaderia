@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { Box, Typography, Divider } from '@mui/material'
-import { esEncargadoDisponible, SIN_ENCARGADO } from '@features/produccion/utils/produccionHelpers'
 import { NotificacionesContainer, useNotificaciones } from '@shared/notifications'
 import { useOrdenes } from '@features/produccion/hooks/useOrdenes'
 import { useCatalogoProductos } from '@features/produccion/hooks/useCatalogoProductos'
@@ -21,12 +20,12 @@ import CambiarEstadoModal from '@features/produccion/components/modals/CambiarEs
 import EliminarOrdenModal from '@features/produccion/components/modals/EliminarOrdenModal'
 
 export default function ProduccionPage() {
-  const { ordenes, usuario, siguienteId, crearOrden, actualizarOrden, cambiarEstadoProducto, cancelarOrden, eliminarOrden } = useOrdenes()
-  const { catalogo, recetas, tiempos, unidades } = useCatalogoProductos()
+  const { ordenes, cargando, errorCarga, usuario, crearOrden, actualizarOrden, cambiarEstadoProducto, cancelarOrden, eliminarOrden } = useOrdenes()
+  const { catalogo, idsProductos, recetas, tiempos, unidades } = useCatalogoProductos()
   const ahora = useAhora()
-  const { empleados, panaderos } = useEmpleados()
+  const { empleados } = useEmpleados()
   const filtros = useOrdenesFiltros(ordenes, ahora)
-  const form = useOrdenForm(catalogo, tiempos, unidades)
+  const form = useOrdenForm(catalogo, tiempos, unidades, idsProductos)
   const { notificaciones, mostrarNotificacion } = useNotificaciones()
   const cambio = useCambioEstado({ cambiarEstadoProducto, cancelarOrden, mostrarNotificacion })
   const eliminacion = useEliminarOrden({ eliminarOrden, mostrarNotificacion })
@@ -44,20 +43,17 @@ export default function ProduccionPage() {
   // Desde una notificación (orden nueva o terminada): abre el detalle de esa orden
   useRegistroSolicitado({ registros: ordenes, abrir: handleVerDetalle })
 
-  const handleConfirmarOrden = () => {
-    if (form.items.length === 0) return
-    const encargado = form.encargado === SIN_ENCARGADO ? null : form.encargado
-    const existente = form.mode === 'nueva' ? null : ordenes.find(orden => orden.id === form.editingId)?.encargado
-    if (encargado && encargado !== existente && !esEncargadoDisponible(encargado)) {
-      mostrarNotificacion('error', 'El encargado ya no está disponible. Selecciona un panadero activo.')
-      return
+  // El backend revisa que alcancen los insumos y los descuenta; si no alcanzan, avisa cuáles faltan.
+  const handleConfirmarOrden = async () => {
+    const nueva = form.mode === 'nueva'
+    const res = await form.confirmar((items) =>
+      nueva ? crearOrden({ items }) : actualizarOrden(form.editingId, { items })
+    )
+    if (res.ok) {
+      mostrarNotificacion('exito', nueva ? 'Orden creada' : 'Orden actualizada', `Orden ${res.orden.id}: se descontaron los insumos de la receta`)
+    } else if (res.error) {
+      mostrarNotificacion('error', 'No se pudo guardar la orden', res.error)
     }
-    if (form.mode === 'nueva') {
-      crearOrden({ id: form.formId, fechaSolicitud: form.fechaSolicitud, items: form.items, encargado })
-    } else if (form.editingId) {
-      actualizarOrden(form.editingId, { items: form.items, encargado })
-    }
-    form.cerrar()
   }
 
   return (
@@ -68,13 +64,18 @@ export default function ProduccionPage() {
         <ProduccionToolbar
           search={filtros.search}
           onSearchChange={filtros.setSearch}
-          onNuevaOrden={() => form.abrirNueva(siguienteId())}
+          onNuevaOrden={form.abrirNueva}
           filtrosActivos={filtros.filtrosActivos}
           cantidadFiltrosActivos={filtros.cantidadFiltrosActivos}
           onToggleFiltros={() => setShowFiltros((v) => !v)}
         />
         <Divider />
         <ProduccionFiltros open={showFiltros} filtros={filtros} />
+        {(cargando || errorCarga) && (
+          <Typography variant="body2" sx={{ px: 2, py: 1.5, color: errorCarga ? 'error.main' : 'text.secondary' }}>
+            {errorCarga ?? 'Cargando órdenes…'}
+          </Typography>
+        )}
         <OrdenesTable
           ordenes={filtros.paginated}
           usuario={usuario}
@@ -102,7 +103,7 @@ export default function ProduccionPage() {
         onCambiarEstado={cambio.abrirProducto}
       />
 
-      <OrdenFormModal form={form} usuario={usuario} empleados={empleados} panaderos={panaderos} onConfirmar={handleConfirmarOrden} />
+      <OrdenFormModal form={form} onConfirmar={handleConfirmarOrden} />
 
       <CambiarEstadoModal cambio={cambio} />
 

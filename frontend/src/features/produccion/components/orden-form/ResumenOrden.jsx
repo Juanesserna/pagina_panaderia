@@ -4,7 +4,7 @@ import { Button } from '@shared/ui'
 import FilterLabel from '@features/produccion/components/common/FilterLabel'
 
 // Resumen (único lugar donde se modifica la cantidad)
-export default function ResumenOrden({ items, onQuitar, onActualizarCantidad, onConfirmar }) {
+export default function ResumenOrden({ items, onQuitar, onActualizarCantidad, onConfirmar, guardando = false }) {
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, minWidth: 0 }}>
       <FilterLabel>Resumen</FilterLabel>
@@ -20,7 +20,7 @@ export default function ResumenOrden({ items, onQuitar, onActualizarCantidad, on
             const completado = item.estadoActual === 'completado'
             return (
               <Box
-                key={item.nombre}
+                key={item.idProducto ?? item.nombre}
                 sx={{
                   display: 'flex',
                   flexDirection: 'column',
@@ -76,8 +76,8 @@ export default function ResumenOrden({ items, onQuitar, onActualizarCantidad, on
           })
         )}
       </Box>
-      <Button variant="primary" size="sm" fullWidth disabled={items.length === 0} onClick={onConfirmar}>
-        Ordenar
+      <Button variant="primary" size="sm" fullWidth disabled={items.length === 0 || guardando} onClick={onConfirmar}>
+        {guardando ? 'Guardando…' : 'Ordenar'}
       </Button>
     </Box>
   )

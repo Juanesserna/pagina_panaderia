@@ -1,0 +1,191 @@
+import bcrypt from 'bcryptjs'
+import { ConflictError, NotFoundError, ValidationError } from '../../domain/shared/errors.js'
+import {
+  calcularEstadoOrden,
+  calcularFechaPrevista,
+  esEstadoFinal,
+  esTransicionValida,
+  insumosDeProducto,
+  prepararItems,
+} from '../../domain/produccion/Orden.js'
+
+// Casos de uso de Producción. El repositorio de órdenes (memoria o Postgres) cumple:
+//   listar() · buscarPorId(id) · crear(datos) · actualizar(id, datos) · cambiarEstadoProducto(id, datos)
+//   · cancelar(id, datos) · eliminar(id)
+// Al crear o editar, el repositorio revisa que los insumos alcancen y los descuenta de los lotes
+// en la misma transacción; al cancelar o eliminar, los devuelve a esos mismos lotes.
+// Cada orden trae { id, automatica, idEmpleado, idEncargado, idPedido, fechaSolicitud, fechaPrevista,
+// fechaFabricacion, fechaEstado, historial: [{ estado, fecha }], items: [{ idProducto, nombre, unidad,
+// cantidadSolicitada, cantidadProducida, estado, fechaEstado }] }. Aquí se le suma el estado calculado.
+export function crearCasosProduccion({ ordenRepository: repo, productoRepository, usuarioRepository, reloj = () => new Date() }) {
+  const conEstado = (orden) => orden && { ...orden, estado: calcularEstadoOrden(orden.items, orden.historial) }
+
+  const obtenerExistente = async (id) => {
+    const orden = await repo.buscarPorId(id)
+    if (!orden) throw new NotFoundError(`La orden ${id} no existe`)
+    return conEstado(orden)
+  }
+
+  // Producto que se puede fabricar: activo (si se está agregando), que se produce y con receta
+  const cargarProducto = async (idProducto, { agregando }) => {
+    const producto = await productoRepository.buscarPorId(idProducto)
+    if (!producto) throw new ValidationError(`El producto ${idProducto} no existe.`)
+    if (agregando && producto.estado !== 'ACTIVO') throw new ValidationError(`"${producto.nombre}" está inactivo.`)
+    if (!producto.requiereProduccion) throw new ValidationError(`"${producto.nombre}" no se produce en la panadería.`)
+    if (producto.receta.length === 0) throw new ValidationError(`"${producto.nombre}" no tiene receta.`)
+    return producto
+  }
+
+  // Intermedios usados en las recetas (sus insumos reemplazan al intermedio)
+  const cargarIntermedios = async (productos) => {
+    const intermedios = new Map()
+    for (const p of productos) {
+      for (const linea of p.receta.filter((l) => l.origen === 'PRODUCTO')) {
+        if (intermedios.has(linea.idComponente)) continue
+        const intermedio = await productoRepository.buscarPorId(linea.idComponente)
+        if (!intermedio || intermedio.receta.length === 0) {
+          throw new ValidationError(`"${linea.nombre}" (en la receta de ${p.nombre}) no tiene receta.`)
+        }
+        intermedios.set(linea.idComponente, intermedio)
+      }
+    }
+    return intermedios
+  }
+
+  // Cada producto con lo que necesita de cada insumo para su cantidad
+  const conNecesidades = async (items, productos) => {
+    const intermedios = await cargarIntermedios(productos)
+    return items.map((item, i) => ({ ...item, necesidades: insumosDeProducto(productos[i], item.cantidad, intermedios) }))
+  }
+
+  const verificarPassword = async (usuario, password) => {
+    if (!password) throw new ValidationError('Ingresa tu contraseña de administrador.')
+    const cuenta = (await usuarioRepository.buscarPorId(usuario?.id)) ??
+      (await usuarioRepository.buscarPorId(Number(usuario?.id)))
+    // 400 (no 401): una contraseña mal escrita no debe cerrar la sesión
+    if (!cuenta || !(await bcrypt.compare(password, cuenta.passwordHash))) {
+      throw new ValidationError('La contraseña no es correcta.')
+    }
+  }
+
+  const exigirAbierta = (orden) => {
+    if (esEstadoFinal(orden.estado)) throw new ConflictError(`La orden ${orden.id} ya está "${orden.estado}".`)
+  }
+
+  return {
+    listar: async () => (await repo.listar()).map(conEstado),
+
+    obtener: async (id) => obtenerExistente(id),
+
+    // Productos que se pueden incluir en una orden, con su ficha y tiempo
+    async catalogo() {
+      const { datos } = await productoRepository.buscarConFiltros({ pagina: 1, limite: 100_000 })
+      return datos
+        .filter((p) => p.estado === 'ACTIVO' && p.requiereProduccion && p.receta.length > 0)
+        .map((p) => ({
+          id: p.id, nombre: p.nombre, tipo: p.tipo, unidad: p.unidadMedida, tiempoProduccion: p.tiempoProduccion,
+          cantMinimaProduccion: p.cantMinimaProduccion, cantMaximaProduccion: p.cantMaximaProduccion, receta: p.receta,
+        }))
+        .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
+    },
+
+    async crear(datos) {
+      const items = prepararItems(datos.items)
+      const productos = []
+      for (const item of items) productos.push(await cargarProducto(item.idProducto, { agregando: true }))
+      const ahora = reloj()
+      const fechaPrevista = calcularFechaPrevista(ahora, items.map((it, i) => ({ ...it, tiempoProduccion: productos[i].tiempoProduccion })))
+      const id = await repo.crear({
+        fechaSolicitud: ahora,
+        fechaPrevista,
+        items: await conNecesidades(items, productos),
+      })
+      return obtenerExistente(id)
+    },
+
+    // Los productos completados no se quitan ni cambian; los demás se reemplazan y sus insumos se recalculan
+    async actualizar(id, datos) {
+      const actual = await obtenerExistente(id)
+      exigirAbierta(actual)
+      const items = prepararItems(datos.items)
+      const pedido = new Map(items.map((i) => [i.idProducto, i]))
+
+      for (const hecho of actual.items.filter((i) => i.estado === 'completado')) {
+        if (pedido.get(hecho.idProducto)?.cantidad !== hecho.cantidadSolicitada) {
+          throw new ValidationError(`"${hecho.nombre}" ya está completado: no se puede quitar ni cambiar su cantidad.`)
+        }
+      }
+
+      const previos = new Map(actual.items.map((i) => [i.idProducto, i]))
+      const abiertos = items.filter((i) => previos.get(i.idProducto)?.estado !== 'completado')
+      const productosAbiertos = []
+      for (const item of abiertos) {
+        productosAbiertos.push(await cargarProducto(item.idProducto, { agregando: !previos.has(item.idProducto) }))
+      }
+      const tiempos = new Map(productosAbiertos.map((p) => [p.id, p.tiempoProduccion]))
+      for (const hecho of actual.items.filter((i) => i.estado === 'completado')) {
+        tiempos.set(hecho.idProducto, (await productoRepository.buscarPorId(hecho.idProducto))?.tiempoProduccion ?? 0)
+      }
+
+      const nuevos = (await conNecesidades(abiertos, productosAbiertos)).map((item) => ({
+        ...item,
+        estado: previos.get(item.idProducto)?.estado ?? 'pendiente',
+        fechaEstado: previos.get(item.idProducto)?.fechaEstado ?? null,
+      }))
+      const resultado = [
+        ...actual.items.filter((i) => i.estado === 'completado'),
+        ...nuevos.map((i) => ({ estado: i.estado })),
+      ]
+      const nuevoEstado = calcularEstadoOrden(resultado, actual.historial)
+
+      await repo.actualizar(actual.id, {
+        items: nuevos,
+        fechaPrevista: calcularFechaPrevista(actual.fechaSolicitud, items.map((i) => ({ ...i, tiempoProduccion: tiempos.get(i.idProducto) }))),
+        nuevoEstado: nuevoEstado !== actual.estado ? nuevoEstado : null,
+        ahora: reloj(),
+      })
+      return obtenerExistente(actual.id)
+    },
+
+    // Avanza un producto; al completarlo se registra lo producido y el stock del producto sube en esa cantidad
+    async cambiarEstadoProducto(id, idProducto, { estado, cantidadProducida }) {
+      const actual = await obtenerExistente(id)
+      exigirAbierta(actual)
+      const item = actual.items.find((i) => i.idProducto === Number(idProducto))
+      if (!item) throw new NotFoundError(`La orden ${actual.id} no tiene el producto ${idProducto}`)
+      if (!esTransicionValida(item.estado, estado)) {
+        throw new ConflictError(`"${item.nombre}" no puede pasar de "${item.estado}" a "${estado}".`)
+      }
+      const producida = estado === 'completado' ? cantidadProducida : null
+      if (estado === 'completado' && !(Number.isInteger(producida) && producida >= 0)) {
+        throw new ValidationError('La cantidad producida debe ser un entero igual o mayor a 0.')
+      }
+      const items = actual.items.map((i) => (i.idProducto === item.idProducto ? { ...i, estado } : i))
+      const nuevoEstado = calcularEstadoOrden(items, actual.historial)
+      await repo.cambiarEstadoProducto(actual.id, {
+        idProducto: item.idProducto, estado, cantidadProducida: producida,
+        nuevoEstado: nuevoEstado !== actual.estado ? nuevoEstado : null, ahora: reloj(),
+      })
+      return obtenerExistente(actual.id)
+    },
+
+    // Devuelve los insumos de los productos que no se completaron
+    async cancelar(id, { password }, usuario) {
+      const actual = await obtenerExistente(id)
+      exigirAbierta(actual)
+      await verificarPassword(usuario, password)
+      await repo.cancelar(actual.id, { ahora: reloj() })
+      return obtenerExistente(actual.id)
+    },
+
+    // Solo órdenes manuales, pendientes y sin pedido; devuelve todos sus insumos
+    async eliminar(id, { password }, usuario) {
+      const actual = await obtenerExistente(id)
+      if (actual.idPedido) throw new ConflictError(`La orden está asociada al pedido ${actual.idPedido}: cancélala en su lugar.`)
+      if (actual.automatica) throw new ConflictError('Las órdenes automáticas no se eliminan: cancélala en su lugar.')
+      if (actual.estado !== 'pendiente') throw new ConflictError('Solo se pueden eliminar órdenes en estado pendiente.')
+      await verificarPassword(usuario, password)
+      await repo.eliminar(actual.id)
+    },
+  }
+}

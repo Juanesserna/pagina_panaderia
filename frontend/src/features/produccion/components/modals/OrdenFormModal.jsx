@@ -1,14 +1,14 @@
 import { Box, Stack, Divider } from '@mui/material'
-import { Button, Modal, Select } from '@shared/ui'
-import { cap, documentoGenerador, nombreGenerador, nombreOrigen, opcionesEncargado } from '@features/produccion/utils/produccionHelpers'
+import { Button, Modal } from '@shared/ui'
+import { cap, documentoGenerador, nombreGenerador, nombreOrigen } from '@features/produccion/utils/produccionHelpers'
 import CampoEstatico from '@features/produccion/components/common/CampoEstatico'
-import FilterLabel from '@features/produccion/components/common/FilterLabel'
 import CatalogoProductos from '@features/produccion/components/orden-form/CatalogoProductos'
 import ResumenOrden from '@features/produccion/components/orden-form/ResumenOrden'
 
 // Modal Nueva orden / Editar (master-detail).
-// `form` es el objeto que devuelve useOrdenForm; `usuario` es el operador autenticado.
-export default function OrdenFormModal({ form, usuario, empleados, panaderos, onConfirmar }) {
+// `form` es el objeto que devuelve useOrdenForm.
+// TEMPORAL: el empleado que genera la orden llega con el login real (4.9) y el encargado con Empleados (4.8).
+export default function OrdenFormModal({ form, onConfirmar }) {
   const { open, mode, editingId, editingOrden } = form
   const estadoEditandoLabel = editingOrden ? cap(editingOrden.estado) : ''
 
@@ -32,14 +32,14 @@ export default function OrdenFormModal({ form, usuario, empleados, panaderos, on
         >
           {mode === 'nueva' && (
             <>
-              <CampoEstatico label="ID de orden" value={form.formId} />
+              <CampoEstatico label="ID de orden" value="Se asigna al guardar" />
               <CampoEstatico label="Origen" value="Manual" />
               <CampoEstatico label="Fecha solicitud" value={form.fechaSolicitud} />
               <CampoEstatico label="Fecha prevista" value={form.fechaPrevista} />
               <CampoEstatico label="Fecha fabricación" value="Por definir" />
               <CampoEstatico label="Estado" value="Pendiente" />
-              <CampoEstatico label="NIT/Cédula" value={usuario.nit} />
-              <CampoEstatico label="Generado por" value={usuario.nombre} />
+              <CampoEstatico label="NIT/Cédula" value={documentoGenerador({})} />
+              <CampoEstatico label="Generado por" value={nombreGenerador({})} />
             </>
           )}
 
@@ -61,14 +61,7 @@ export default function OrdenFormModal({ form, usuario, empleados, panaderos, on
               )}
             </>
           )}
-          <Box sx={{ minWidth: 0 }}>
-            <FilterLabel>Encargado</FilterLabel>
-            <Select
-              options={opcionesEncargado(panaderos, empleados, editingOrden?.encargado)}
-              value={form.encargado}
-              onChange={(e) => form.setEncargado(e.target.value)}
-            />
-          </Box>
+          <CampoEstatico label="Encargado" value="Sin asignar" />
         </Box>
 
         <Divider />
@@ -88,11 +81,12 @@ export default function OrdenFormModal({ form, usuario, empleados, panaderos, on
             onQuitar={form.quitarProducto}
             onActualizarCantidad={form.actualizarCantidad}
             onConfirmar={onConfirmar}
+            guardando={form.guardando}
           />
         </Box>
 
         <Stack direction="row" spacing={1} sx={{ justifyContent: 'flex-end' }}>
-          <Button variant="secondary" size="sm" onClick={form.cerrar}>
+          <Button variant="secondary" size="sm" disabled={form.guardando} onClick={form.cerrar}>
             Cancelar
           </Button>
         </Stack>

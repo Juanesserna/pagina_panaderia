@@ -3,11 +3,11 @@ import { ordenesService } from '@features/produccion/services/ordenesService'
 import { pedidosService } from '../services/pedidosService'
 import { calcularResumenFinanciero, motivosBloqueoOrden, textoEntrega } from '../utils/pedidosHelpers'
 
-// Modal "Generar orden": planifica la producción según la entrega del pedido y crea la orden.
-export function useGenerarOrden({ ordenDePedido, cambiarEstado, mostrarNotificacion }) {
+// Modal "Generar orden": muestra la planificación según la entrega del pedido. TEMPORAL (hasta 4.7): no crea la orden.
+export function useGenerarOrden({ ordenDePedido }) {
   const [pedido, setPedido] = useState(null)
   const [ahora, setAhora] = useState(null)
-  const [procesando, setProcesando] = useState(false)
+  const procesando = false
   const [error, setError] = useState(null)
 
   const abrir = (item) => {
@@ -22,37 +22,16 @@ export function useGenerarOrden({ ordenDePedido, cambiarEstado, mostrarNotificac
 
   const orden = pedido ? ordenDePedido(pedido.id) : undefined
   const motivos = pedido ? motivosBloqueoOrden(pedido, pedidosService.obtenerUsuarioActual()) : []
-  const sinTiempo = pedido ? ordenesService.productosSinTiempo(pedido.items ?? []) : []
-  if (sinTiempo.length > 0) motivos.push(`Sin tiempo de producción registrado: ${sinTiempo.join(', ')}.`)
+  // TEMPORAL: Pedidos todavía no está en la base de datos; generar su orden se habilita con la fase 4.7.
+  if (pedido) motivos.push('Generar la orden desde un pedido se habilitará cuando Pedidos se conecte a la base de datos. Por ahora crea la orden en Producción.')
 
   const entrega = pedido ? textoEntrega(pedido) : null
   const plan = pedido && entrega ? ordenesService.planificar(pedido.items ?? [], entrega, ahora) : null
 
+  // Con los motivos de arriba siempre hay un bloqueo: la orden se crea en Producción hasta la fase 4.7.
   const confirmar = async () => {
     if (orden || motivos.length > 0) return
-    setProcesando(true)
-    setError(null)
-    try {
-      // Primero el pedido: si no puede pasar a "en proceso", la orden no se crea.
-      if (pedido.estado !== 'en proceso') {
-        const cambio = await cambiarEstado(pedido.id, 'en proceso')
-        if (!cambio.ok) {
-          setError(cambio.error)
-          return
-        }
-      }
-      const res = ordenesService.crearDesdePedido({ idPedido: pedido.id, lineas: pedido.items, fechaEntrega: entrega })
-      if (res.ok) {
-        mostrarNotificacion('exito', 'Orden generada', `Se generó la orden ${res.orden.id} para el pedido ${pedido.id}`)
-        setPedido(null)
-      } else {
-        setError(res.error)
-      }
-    } catch {
-      setError('Ocurrió un error inesperado')
-    } finally {
-      setProcesando(false)
-    }
+    setError('Generar la orden desde un pedido todavía no está disponible.')
   }
 
   return {

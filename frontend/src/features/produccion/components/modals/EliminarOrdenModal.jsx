@@ -23,7 +23,7 @@ export default function EliminarOrdenModal({ eliminacion }) {
             disabled={procesando}
           />
         </Box>
-        {error && <Alert severity="error">No se pudo eliminar la orden: {error}. La orden se conserva.</Alert>}
+        {error && <Alert severity="error">No se pudo eliminar la orden: {error.replace(/\.$/, '')}. La orden se conserva.</Alert>}
         <Stack direction="row" spacing={1} sx={{ justifyContent: 'flex-end' }}>
           <Button variant="secondary" size="sm" disabled={procesando} onClick={cerrar}>
             Cancelar
