@@ -32,12 +32,13 @@ export default function CamposProducto({
     (c) => c.estado === 'Activa' && (c.tipo === 'Producto' || c.tipo === 'Ambos')
   )
 
-  const opcionesCategoria = categoriasFiltradas.map((c) => ({ value: c.nombre, label: c.nombre }))
+  // El valor del selector es el id de la categoría (como texto)
+  const opcionesCategoria = categoriasFiltradas.map((c) => ({ value: String(c.id), label: c.nombre }))
 
-  // Si el producto en edición tiene una categoría que no está entre las opciones,
+  // Si el producto en edición tiene una categoría que no está entre las opciones (p. ej. inactiva),
   // la agrega para que el selector no quede en blanco
-  if (formulario.categoria && !opcionesCategoria.some((o) => o.value === formulario.categoria)) {
-    opcionesCategoria.push({ value: formulario.categoria, label: formulario.categoria })
+  if (formulario.idCategoria && !opcionesCategoria.some((o) => o.value === formulario.idCategoria)) {
+    opcionesCategoria.push({ value: formulario.idCategoria, label: formulario.categoria || 'Categoría actual' })
   }
 
   // Muestra el error de un campo solo si fue tocado y hay error de validación
@@ -77,12 +78,12 @@ export default function CamposProducto({
         <Box>
           <FieldLabel required>CATEGORÍA</FieldLabel>
           <Select
-            value={formulario.categoria}
-            onChange={handleChange('categoria')}
-            onBlur={() => tocar('categoria')}
+            value={formulario.idCategoria}
+            onChange={handleChange('idCategoria')}
+            onBlur={() => tocar('idCategoria')}
             options={opcionesCategoria}
           />
-          {mensajeError('categoria')}
+          {mensajeError('idCategoria')}
         </Box>
 
         <Box>
@@ -156,26 +157,21 @@ export default function CamposProducto({
 
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 3 }}>
         <Box>
-          <FieldLabel required>{editando ? 'STOCK ACTUAL' : 'STOCK INICIAL'}</FieldLabel>
+          <FieldLabel>{editando ? 'STOCK ACTUAL' : 'STOCK INICIAL'}</FieldLabel>
           <TextField
             fullWidth
             size="small"
             type="number"
-            placeholder="0"
-            value={formulario.stockActual}
-            onChange={handleNumber('stockActual')}
-            onBlur={() => tocar('stockActual')}
-            disabled={editando}
+            value={editando ? formulario.stockActual : 0}
+            disabled
             variant="outlined"
-            slotProps={{ htmlInput: { inputMode: 'numeric', min: 0, step: '1' } }}
             sx={inputSx(theme)}
           />
-          {editando && (
-            <Typography variant="caption" sx={{ color: theme.palette.text.secondary, mt: 0.5, display: 'block' }}>
-              El stock lo modifican la producción y las ventas, no se edita aquí.
-            </Typography>
-          )}
-          {mensajeError('stockActual')}
+          <Typography variant="caption" sx={{ color: theme.palette.text.secondary, mt: 0.5, display: 'block' }}>
+            {editando
+              ? 'El stock lo modifican la producción y las ventas, no se edita aquí.'
+              : 'Todo producto inicia en 0: lo suben la producción y lo bajan las ventas.'}
+          </Typography>
         </Box>
 
         <Box>

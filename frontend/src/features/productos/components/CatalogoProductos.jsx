@@ -47,10 +47,8 @@ export default function CatalogoProductos({
   // Lee todas las categorías del contexto compartido
   const { allCategorias } = useCategorias()
 
-  // Filtra solo categorías activas de tipo Producto o Ambos
-  const categoriasFiltradas = allCategorias.filter(
-    (c) => c.estado === 'Activa' && (c.tipo === 'Producto' || c.tipo === 'Ambos')
-  )
+  // Categorías de productos (también las inactivas: puede haber productos en ellas)
+  const categoriasFiltradas = allCategorias.filter((c) => c.tipo === 'Producto' || c.tipo === 'Ambos')
 
   const handleFiltrarClick = () => {
     setMostrarFiltros((prev) => !prev)
@@ -121,7 +119,7 @@ export default function CatalogoProductos({
             <Select
               value={filtroCategoria || TODAS}
               onChange={(e) => onFiltroCategoriaChange?.(e.target.value === TODAS ? '' : e.target.value)}
-              options={[{ value: TODAS, label: 'Todas las categorías' }, ...categoriasFiltradas.map((c) => ({ value: c.nombre, label: c.nombre }))]}
+              options={[{ value: TODAS, label: 'Todas las categorías' }, ...categoriasFiltradas.map((c) => ({ value: String(c.id), label: c.nombre }))]}
             />
           </Box>
 

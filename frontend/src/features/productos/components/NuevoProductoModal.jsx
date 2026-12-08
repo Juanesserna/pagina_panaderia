@@ -14,11 +14,10 @@ import { useValidacionProducto } from '../hooks/useValidacionProducto'
 
 const VALORES_INICIALES = {
   nombre: '',
-  categoria: '',
+  idCategoria: '',
   tipo: 'TERMINADO',
   esVendible: true,
   precioVenta: '',
-  stockActual: '',
   stockMinimo: '',
   cantMinimaProduccion: '1',
   cantMaximaProduccion: '100',
@@ -82,7 +81,6 @@ export default function NuevoProductoModal({
         ...formulario,
         esVendible,
         precioVenta: esVendible ? Number(formulario.precioVenta) || 0 : 0,
-        stockActual: Number(formulario.stockActual) || 0,
         stockMinimo: Number(formulario.stockMinimo) || 0,
         cantMinimaProduccion: Number(formulario.cantMinimaProduccion) || 1,
         cantMaximaProduccion: Number(formulario.cantMaximaProduccion) || 1,

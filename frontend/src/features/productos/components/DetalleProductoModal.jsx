@@ -6,20 +6,18 @@ import { Modal, StatusBadge } from '@shared/ui'
 import { varianteEstadoProducto } from './comunes/opcionesProducto'
 import CampoDetalle from './detalle/CampoDetalle'
 import TarjetaDetalle from './detalle/TarjetaDetalle'
-import HistorialProducto from './detalle/HistorialProducto'
 import RecetaColapsable from './detalle/RecetaColapsable'
 import { gridCamposSx } from './detalle/estilos'
-import { historialEjemplo } from './detalle/datosEjemplo'
 import { filasDesdeApi } from './receta/recetaUtils'
-import { formatPrice } from '../services/productos.service'
+import { formatearMoneda } from '@shared/utils/moneda'
 
 export default function DetalleProductoModal({ open, onClose, producto }) {
   if (!open || !producto) return null
 
   const precioVenta = Number(producto?.precioVenta)
-  const precioVentaTexto = Number.isFinite(precioVenta) ? formatPrice(precioVenta) : '—'
+  const precioVentaTexto = Number.isFinite(precioVenta) ? formatearMoneda(precioVenta) : '—'
   const stock = producto?.stock ?? 0
-  const stockMinimo = producto?.stockMinimo ?? Math.max(5, Math.round(stock * 0.25))
+  const stockMinimo = producto?.stockMinimo ?? 0
   const cantMinimaProduccion = producto?.cantMinimaProduccion ?? 1
   const cantMaximaProduccion = producto?.cantMaximaProduccion ?? 100
   const unidad = producto?.unidadMedida ?? 'und'
@@ -29,7 +27,6 @@ export default function DetalleProductoModal({ open, onClose, producto }) {
   const estado = producto?.estado ?? 'Activo'
 
   const insumos = filasDesdeApi(producto?.receta)
-  const historial = Array.isArray(producto?.historial) ? producto.historial : historialEjemplo(producto?.estado)
 
   return (
     <Modal
@@ -110,7 +107,6 @@ export default function DetalleProductoModal({ open, onClose, producto }) {
             </Stack>
           </TarjetaDetalle>
 
-          <HistorialProducto eventos={historial} />
         </Box>
       </Box>
     </Modal>

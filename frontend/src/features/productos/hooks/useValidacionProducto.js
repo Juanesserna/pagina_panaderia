@@ -2,11 +2,10 @@ import { useState, useCallback } from 'react'
 
 const VALORES_INICIALES = {
   nombre: '',
-  categoria: '',
+  idCategoria: '',
   tipo: 'TERMINADO',
   esVendible: true,
   precioVenta: '',
-  stockActual: '',
   stockMinimo: '',
   cantMinimaProduccion: '1',
   cantMaximaProduccion: '100',
@@ -63,12 +62,12 @@ export function useValidacionProducto(valoresInicialesParam = VALORES_INICIALES)
 
     if (!valores.nombre?.trim()) {
       errores.nombre = 'El nombre es obligatorio'
-    } else if (valores.nombre.length > 100) {
-      errores.nombre = 'El nombre es demasiado largo (máx. 100)'
+    } else if (valores.nombre.trim().length > 120) {
+      errores.nombre = 'El nombre es demasiado largo (máx. 120)'
     }
 
-    if (!valores.categoria?.trim()) {
-      errores.categoria = 'Selecciona una categoría'
+    if (!valores.idCategoria) {
+      errores.idCategoria = 'Selecciona una categoría'
     }
 
     if (!['TERMINADO', 'INTERMEDIO'].includes(tipo)) {
@@ -81,10 +80,6 @@ export function useValidacionProducto(valoresInicialesParam = VALORES_INICIALES)
       if (valores.precioVenta === '' || valores.precioVenta == null || isNaN(precioNum) || precioNum <= 0) {
         errores.precioVenta = 'Ingresa un precio de venta mayor a 0'
       }
-    }
-
-    if (!esEnteroNoNegativo(valores.stockActual)) {
-      errores.stockActual = 'El stock debe ser un número entero (0 o más)'
     }
 
     if (valores.stockMinimo !== '' && valores.stockMinimo != null && !esEnteroNoNegativo(valores.stockMinimo)) {

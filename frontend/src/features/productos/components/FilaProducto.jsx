@@ -1,7 +1,7 @@
 import { TableRow, TableCell, Typography, Box, useTheme } from '@mui/material'
 import { alpha } from '@mui/material/styles'
 import { ImageWithFallback, StatusBadge } from '@shared/ui'
-import { formatPrice } from '../services/productos.service'
+import { formatearMoneda } from '@shared/utils/moneda'
 import { CELL_SX } from './comunes/tablaEstilos'
 import { etiquetaTipo } from './comunes/opcionesProducto'
 import EstadoProducto from './EstadoProducto'
@@ -90,7 +90,7 @@ export default function FilaProducto({ producto: p, index, onVer, onEdit, onElim
       </TableCell>
       <TableCell sx={{ ...CELL_SX, textAlign: 'right' }}>
         <Typography variant="subtitle1" sx={{ color: theme.palette.text.primary }}>
-          {esVendible ? formatPrice(p.precioVenta) : '—'}
+          {esVendible ? formatearMoneda(p.precioVenta) : '—'}
         </Typography>
       </TableCell>
       <TableCell sx={CELL_SX}>
