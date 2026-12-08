@@ -36,6 +36,8 @@ import { ProveedorRepositoryInMemory, ProveedorRepositoryPostgres } from '../inf
 import { crearCasosProveedores } from '../application/proveedores/casosProveedores.js'
 import { InsumoRepositoryInMemory, InsumoRepositoryPostgres } from '../infrastructure/insumos/InsumoRepositories.js'
 import { crearCasosInsumos } from '../application/insumos/casosInsumos.js'
+import { CompraRepositoryInMemory, CompraRepositoryPostgres } from '../infrastructure/compras/CompraRepositories.js'
+import { crearCasosCompras } from '../application/compras/casosCompras.js'
 
 // Un solo pool por proceso, aunque el contenedor se arme varias veces
 let dbCompartida
@@ -64,6 +66,12 @@ export async function buildContainer(overrides = {}) {
   const insumoRepository = overrides.insumoRepository ??
     (db ? new InsumoRepositoryPostgres({ db }) : new InsumoRepositoryInMemory({ categoriaRepository, catalogoRepository }))
   const insumos = overrides.insumos ?? crearCasosInsumos({ insumoRepository, categoriaRepository, catalogoRepository })
+
+  // Compras y lotes (fase 4.4). En memoria, los lotes se guardan en el repositorio de insumos.
+  const compraRepository = overrides.compraRepository ??
+    (db ? new CompraRepositoryPostgres({ db }) : new CompraRepositoryInMemory({ insumoRepository, proveedorRepository }))
+  const compras = overrides.compras ??
+    crearCasosCompras({ compraRepository, proveedorRepository, insumoRepository, hoy: overrides.hoy })
 
   const tokenService = overrides.tokenService ?? new JwtTokenService({
     secret: config.JWT_SECRET,
@@ -117,6 +125,7 @@ export async function buildContainer(overrides = {}) {
     categorias,
     proveedores,
     insumos,
+    compras,
     auth,
     tokenService,
     usuarioRepository,

@@ -148,14 +148,24 @@ export default function ComprasPage() {
         onConfirmar={crearCompra}
         onInvalido={() => notificar('advertencia', 'Datos incompletos', 'Revisa los campos marcados en rojo')}
         onCrearProveedor={async (datos) => {
-          const nuevo = await c.crearProveedor(datos)
-          notificar('exito', 'Proveedor creado', `${nuevo.nombre} agregado correctamente`)
-          return nuevo
+          try {
+            const nuevo = await c.crearProveedor(datos)
+            notificar('exito', 'Proveedor creado', `${nuevo.nombre} agregado correctamente`)
+            return nuevo
+          } catch (error) {
+            notificar('error', 'No se pudo crear el proveedor', error.message)
+            return null
+          }
         }}
         onCrearInsumo={async (datos) => {
-          const nuevo = await c.crearInsumo(datos)
-          notificar('exito', 'Insumo creado', `${nuevo.nombre} agregado correctamente`)
-          return nuevo
+          try {
+            const nuevo = await c.crearInsumo(datos)
+            notificar('exito', 'Insumo creado', `${nuevo.nombre} agregado correctamente`)
+            return nuevo
+          } catch (error) {
+            notificar('error', 'No se pudo crear el insumo', error.message)
+            return null
+          }
         }}
       />
 

@@ -53,7 +53,8 @@ function NuevaCompraForm({ compras, proveedores, insumos, categorias, unidades, 
     setErroresProveedor(errores)
     if (Object.keys(errores).length > 0) return
     const nuevo = await onCrearProveedor?.(formProveedor)
-    if (nuevo?.id) f.cambiarCampo('proveedorId', nuevo.id)
+    if (!nuevo?.id) return // el servidor lo rechazó (ej: NIT repetido): el aviso ya salió y el formulario sigue abierto
+    f.cambiarCampo('proveedorId', nuevo.id)
     setModalProveedor(false)
   }
 
@@ -71,7 +72,8 @@ function NuevaCompraForm({ compras, proveedores, insumos, categorias, unidades, 
     setErroresInsumo(errores)
     if (Object.keys(errores).length > 0) return
     const nuevo = await onCrearInsumo?.(formInsumo)
-    if (nuevo?.id && modalInsumo.idx !== null) f.cambiarItem(modalInsumo.idx, 'idInsumo', nuevo.id)
+    if (!nuevo?.id) return // el servidor lo rechazó (ej: nombre repetido): el aviso ya salió y el formulario sigue abierto
+    if (modalInsumo.idx !== null) f.cambiarItem(modalInsumo.idx, 'idInsumo', nuevo.id)
     setModalInsumo({ abierto: false, idx: null })
   }
 
@@ -93,7 +95,7 @@ function NuevaCompraForm({ compras, proveedores, insumos, categorias, unidades, 
               }}
             >
               <Campo label="ID de orden" ayuda="Generado automáticamente">
-                <Input value={f.meta.id} disabled rightIcon={<IconLock size={12} />} />
+                <Input value="Se asigna al guardar" disabled rightIcon={<IconLock size={12} />} />
               </Campo>
               <Campo label="Fecha" ayuda="Fecha del sistema">
                 <Input value={f.meta.fecha} disabled />
@@ -296,7 +298,7 @@ function NuevaCompraForm({ compras, proveedores, insumos, categorias, unidades, 
             </Box>
             <Campo label="Categoría" required error={erroresInsumo.idCategoria}>
               <Select
-                options={[{ value: '', label: 'Seleccionar categoría…' }, ...categorias.map((c) => ({ value: c.id, label: c.nombre }))]}
+                options={[{ value: '', label: 'Seleccionar categoría…' }, ...categorias.filter((c) => c.activa !== false).map((c) => ({ value: c.id, label: c.nombre }))]}
                 value={formInsumo.idCategoria}
                 onChange={(e) => setInsumo('idCategoria', e.target.value ? Number(e.target.value) : '')}
               />

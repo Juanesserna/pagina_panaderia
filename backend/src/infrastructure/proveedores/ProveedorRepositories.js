@@ -50,6 +50,11 @@ export class ProveedorRepositoryInMemory {
   async eliminar(id) {
     this.datos = this.datos.filter((x) => x.id !== Number(id))
   }
+
+  // Solo en memoria: en Postgres el conteo sale de tb_compras
+  sumarCompra(id) {
+    this.datos.find((x) => x.id === Number(id)).compras += 1
+  }
 }
 
 const campos = ({ nombre, nit, nombreContacto, telefono, email, direccion, activo }) =>

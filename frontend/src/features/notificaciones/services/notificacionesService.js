@@ -8,7 +8,7 @@
 //    Cada condición avisa una sola vez mientras siga vigente; si se corrige y vuelve a pasar, avisa de nuevo.
 //  - Producción: se observan las órdenes (nueva orden, orden terminada).
 import { crearAlmacen } from '@shared/utils/crearAlmacen'
-import { fetchInsumos, getUnidadesMedida } from '@features/insumos/mocks/insumosMockService'
+import { fetchInsumos } from '@features/insumos/services/insumosService'
 import { productosApi } from '@features/productos/api/productosApi'
 import { ordenesService } from '@features/produccion/services/ordenesService'
 import { INTERVALO_REVISION_MS, TIPO } from '../constants/notificaciones.constants'
@@ -38,9 +38,9 @@ function sincronizarAlertas(origen, alertas) {
 }
 
 async function revisarInsumos() {
-  const [insumos, unidades] = await Promise.all([fetchInsumos(), getUnidadesMedida()])
-  const abreviatura = (id) => unidades.find((u) => u.id === id)?.abreviatura ?? ''
-  sincronizarAlertas('insumos', insumos.flatMap((i) => alertasDeInsumo(i, { unidad: abreviatura(i.idUnidadMedida) })))
+  // Los insumos llegan del backend con su unidad, stock (calculado con los lotes) y lotes
+  const insumos = await fetchInsumos()
+  sincronizarAlertas('insumos', insumos.flatMap((i) => alertasDeInsumo(i, { unidad: i.unidad })))
 }
 
 async function revisarProductos() {
