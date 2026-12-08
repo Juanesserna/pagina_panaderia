@@ -23,6 +23,7 @@ const columna = { display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 
 function DetalleContenido({ orden, recetas, ahora, empleados, onCambiarEstado, onClose }) {
   const detalleItems = [
     { label: 'Origen', value: nombreOrigen(orden) },
+    ...(orden.franja ? [{ label: 'Franja', value: orden.franja }] : []),
     ...(orden.ventaId ? [{ label: 'Pedido relacionado', value: orden.ventaId }] : []),
     { label: 'Cantidad solicitada', value: textoCantidadTotal(orden) },
     { label: 'Fecha solicitud', value: orden.fechaSolicitud },

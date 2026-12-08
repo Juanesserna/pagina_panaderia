@@ -34,6 +34,9 @@ const schema = z
     JWT_EXPIRES_IN: z.string().default('15m'),
     SEED_ADMIN_EMAIL: z.string().email().default('admin@alhorno.local'),
     SEED_ADMIN_PASSWORD: z.string().min(8).default('cambiar_en_local'),
+
+    // on: genera la orden automática al iniciar cada franja · off: no la genera (ej: un segundo servidor)
+    PRODUCCION_AUTOMATICA: z.enum(['on', 'off']).default('on'),
   })
   .superRefine((c, ctx) => {
     if (c.NODE_ENV !== 'production') return

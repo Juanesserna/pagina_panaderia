@@ -5,6 +5,7 @@ import {
   calcularFechaPrevista,
   esEstadoFinal,
   esTransicionValida,
+  franjaEnCurso,
   insumosDeProducto,
   prepararItems,
 } from '../../domain/produccion/Orden.js'
@@ -17,7 +18,9 @@ import {
 // Cada orden trae { id, automatica, idEmpleado, idEncargado, idPedido, fechaSolicitud, fechaPrevista,
 // fechaFabricacion, fechaEstado, historial: [{ estado, fecha }], items: [{ idProducto, nombre, unidad,
 // cantidadSolicitada, cantidadProducida, estado, fechaEstado }] }. Aquí se le suma el estado calculado.
-export function crearCasosProduccion({ ordenRepository: repo, productoRepository, usuarioRepository, reloj = () => new Date() }) {
+export function crearCasosProduccion({
+  ordenRepository: repo, productoRepository, usuarioRepository, catalogoRepository, reloj = () => new Date(),
+}) {
   const conEstado = (orden) => orden && { ...orden, estado: calcularEstadoOrden(orden.items, orden.historial) }
 
   const obtenerExistente = async (id) => {
@@ -176,6 +179,53 @@ export function crearCasosProduccion({ ordenRepository: repo, productoRepository
       await verificarPassword(usuario, password)
       await repo.cancelar(actual.id, { ahora: reloj() })
       return obtenerExistente(actual.id)
+    },
+
+    // Franja que está corriendo ahora (hora de Colombia): { franja, fecha } o null
+    async franjaActual() {
+      const enCurso = franjaEnCurso(await catalogoRepository.franjas(), reloj())
+      return enCurso && { franja: enCurso.franja.nombre, fecha: enCurso.fecha }
+    },
+
+    // Orden automática de la franja en curso (una por franja y día). Lleva los productos activos con
+    // producción automática en esa franja, cada uno con su cantidad mínima, sin mirar el stock del producto.
+    // Un producto cuyos insumos no alcanzan (o sin ficha completa) se omite; si no queda ninguno, no se crea.
+    // Devuelve { orden, omitidos, franja, fecha } o { orden: null, motivo, ... }.
+    async generarAutomatica() {
+      const enCurso = franjaEnCurso(await catalogoRepository.franjas(), reloj())
+      if (!enCurso) return { orden: null, motivo: 'Todavía no empieza la primera franja del día.', omitidos: [] }
+      const { franja, fecha, inicio } = enCurso
+      const contexto = { franja: franja.nombre, fecha }
+      if (await repo.existeAutomatica(franja.id, fecha)) {
+        return { orden: null, motivo: 'La franja ya tiene su orden automática.', omitidos: [], ...contexto }
+      }
+
+      const { datos } = await productoRepository.buscarConFiltros({ pagina: 1, limite: 100_000 })
+      const candidatos = datos.filter((p) =>
+        p.estado === 'ACTIVO' && p.requiereProduccion && p.produccionAutomatica && p.receta.length > 0 &&
+        p.horariosProduccion.includes(franja.nombre) && p.cantMinimaProduccion > 0)
+
+      const items = []
+      const omitidos = []
+      for (const p of candidatos) {
+        try {
+          const [item] = await conNecesidades([{ idProducto: p.id, cantidad: p.cantMinimaProduccion }], [p])
+          items.push({ ...item, nombre: p.nombre, tiempoProduccion: p.tiempoProduccion })
+        } catch (err) {
+          if (!(err instanceof ValidationError)) throw err
+          omitidos.push({ idProducto: p.id, nombre: p.nombre, motivo: err.message })
+        }
+      }
+      if (items.length === 0) {
+        return { orden: null, motivo: 'No hay productos automáticos que se puedan producir en esta franja.', omitidos, ...contexto }
+      }
+
+      const res = await repo.crearAutomatica({ idHorario: franja.id, franja: franja.nombre, fechaFranja: fecha, fechaSolicitud: inicio, items })
+      omitidos.push(...res.omitidos)
+      if (!res.id) {
+        return { orden: null, motivo: res.motivo, omitidos, ...contexto }
+      }
+      return { orden: await obtenerExistente(res.id), omitidos, ...contexto }
     },
 
     // Solo órdenes manuales, pendientes y sin pedido; devuelve todos sus insumos

@@ -6,6 +6,9 @@ import { esEstadoFinal, esTransicionValida, motivoNoEliminable } from '@features
 // para crear, editar, cambiar estados, cancelar y eliminar.
 const USUARIO = { rol: 'admin' }
 
+// Cada minuto se vuelve a pedir la lista: el backend genera solo las órdenes automáticas de cada franja.
+const INTERVALO_RECARGA_MS = 60_000
+
 // Órdenes de producción y sus operaciones. Todas devuelven { ok, error } con el mensaje del backend;
 // si algo falla, la lista se conserva tal como estaba.
 export function useOrdenes() {
@@ -15,13 +18,17 @@ export function useOrdenes() {
 
   useEffect(() => {
     let vigente = true
-    ordenesService.cargar().then((res) => {
-      if (!vigente) return
-      setErrorCarga(res.ok ? null : res.error)
-      setCargando(false)
-    })
+    const cargar = () =>
+      ordenesService.cargar().then((res) => {
+        if (!vigente) return
+        setErrorCarga(res.ok ? null : res.error)
+        setCargando(false)
+      })
+    cargar()
+    const intervalo = setInterval(cargar, INTERVALO_RECARGA_MS)
     return () => {
       vigente = false
+      clearInterval(intervalo)
     }
   }, [])
 

@@ -115,9 +115,14 @@ export const notificacionesService = {
   iniciarMonitoreo: () => {
     usuarios += 1
     if (usuarios === 1) {
-      revisarInventario()
-      const intervalo = setInterval(revisarInventario, INTERVALO_REVISION_MS)
+      // Las órdenes también se vuelven a pedir: así se notan las automáticas que genera el backend
+      const revisar = () => {
+        revisarInventario()
+        ordenesService.cargar()
+      }
       const dejarDeEscuchar = escucharProduccion()
+      revisar()
+      const intervalo = setInterval(revisar, INTERVALO_REVISION_MS)
       detener = () => {
         clearInterval(intervalo)
         dejarDeEscuchar()
