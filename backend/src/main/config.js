@@ -35,6 +35,12 @@ const schema = z
     SEED_ADMIN_EMAIL: z.string().email().default('admin@alhorno.local'),
     SEED_ADMIN_PASSWORD: z.string().min(8).default('cambiar_en_local'),
 
+    // Comprobantes de pago en Supabase Storage (bucket PRIVADO). La llave de servicio solo vive aquí,
+    // nunca en el frontend. Sin estas variables, en desarrollo se guardan en backend/.archivos.
+    SUPABASE_URL: opcional(z.string().url('SUPABASE_URL debe ser una URL https://...')),
+    SUPABASE_SERVICE_ROLE_KEY: opcional(z.string().min(20)),
+    SUPABASE_BUCKET_COMPROBANTES: z.string().regex(/^[a-z0-9-]{3,63}$/).default('comprobantes'),
+
     // on: genera la orden automática al iniciar cada franja · off: no la genera (ej: un segundo servidor)
     PRODUCCION_AUTOMATICA: z.enum(['on', 'off']).default('on'),
   })
@@ -46,6 +52,9 @@ const schema = z
       falta('JWT_SECRET', 'En producción define un JWT_SECRET propio (no el de desarrollo)')
     }
     if (c.DATABASE_SSL === 'off') falta('DATABASE_SSL', 'En producción la conexión a la base debe ir cifrada')
+    if (!c.SUPABASE_URL || !c.SUPABASE_SERVICE_ROLE_KEY) {
+      falta('SUPABASE_URL', 'En producción los comprobantes van a Supabase Storage: define SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY')
+    }
   })
   .transform((c) => ({ ...c, JWT_SECRET: c.JWT_SECRET ?? JWT_SECRET_DESARROLLO }))
 

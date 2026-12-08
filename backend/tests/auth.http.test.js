@@ -70,19 +70,19 @@ test('cantidad: "abc" → 400', async () => {
   const app = await crearApp()
   const r = await request(app).post('/api/ventas')
     .set('Authorization', `Bearer ${firmarToken('admin')}`)
-    .send({ clienteNit: '123456789', metodo: 'efectivo', items: [{ nombre: 'Croissant', cantidad: 'abc' }] })
+    .send({ metodo: 'efectivo', items: [{ idProducto: 1, cantidad: 'abc' }] })
   assert.equal(r.status, 400)
   assert.equal(r.body.code, 'VALIDATION_ERROR')
 })
 
-test('?search[]=x → 400, no 500', async () => {
-  const r = await request(await crearApp()).get('/api/ventas?search[]=x')
+test('?buscar[]=x → 400, no 500', async () => {
+  const r = await request(await crearApp()).get('/api/clientes?buscar[]=x')
     .set('Authorization', `Bearer ${firmarToken('admin')}`)
   assert.equal(r.status, 400)
 })
 
-test('pageSize=99999 → 400', async () => {
-  const r = await request(await crearApp()).get('/api/ventas?pageSize=99999')
+test('limite=99999 → 400', async () => {
+  const r = await request(await crearApp()).get('/api/clientes?limite=99999')
     .set('Authorization', `Bearer ${firmarToken('admin')}`)
   assert.equal(r.status, 400)
 })

@@ -1,17 +1,8 @@
-// Única puerta de acceso a los datos de "ventas".
-// HOY: lee los mocks (síncrono). MAÑANA: llamará a la API (async) y los hooks
-// agregarán estados de carga/error. Ningún hook ni componente debe importar ../mocks directamente.
-//
-// Las ventas viven en un almacén compartido: así una compra hecha en la página (checkout) aparece
-// al instante en "Mis pedidos" del cliente y en el módulo Ventas del panel.
+// TEMPORAL (hasta el login real, 4.9): almacén LOCAL de las compras que hace el cliente en la página.
+// Solo lo usan el checkout y "Mis pedidos". El panel de Ventas ya lee la API (ventasPanelService):
+// estas compras locales no aparecen allí hasta que el checkout se conecte con un cliente autenticado.
 import { crearAlmacen } from '@shared/utils/crearAlmacen'
-import {
-  initialVentas,
-  usuarioAutenticado,
-  catalogoClientes,
-  catalogoPanaderia,
-  obtenerProductosVenta,
-} from '../mocks/ventasMockData'
+import { initialVentas, obtenerProductosVenta } from '../mocks/ventasMockData'
 import { notificacionesService } from '@features/notificaciones/services/notificacionesService'
 import { TIPO } from '@features/notificaciones/constants/notificaciones.constants'
 import { fechaHoyFormateada, horaActualFormateada, siguienteIdVenta } from '../utils/ventasHelpers'
@@ -23,12 +14,6 @@ const almacenAbonos = crearAlmacen([])
 export const ventasService = {
   listarVentas: () => almacen.obtener(),
   suscribir: almacen.suscribir,
-  actualizarVentas: almacen.actualizar,
-
-  listarClientes: () => catalogoClientes,
-  listarProductos: () => catalogoPanaderia,
-  // TODO: debe venir de features/auth
-  obtenerUsuarioActual: () => usuarioAutenticado,
   obtenerDetalleVenta: (venta) => obtenerProductosVenta(venta),
 
   // ---------- Compras del cliente en la página ----------

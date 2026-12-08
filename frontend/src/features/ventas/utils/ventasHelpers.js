@@ -43,6 +43,9 @@ export const obtenerNombreCliente = (venta) => {
   return 'No disponible'
 }
 
+// Texto con el que se muestra un cliente en el buscador de la venta
+export const etiquetaDeCliente = (c) => `${c.nit} — ${c.nombre}`
+
 // Las ventas por página las hace el cliente: solo las manuales tienen empleado asociado.
 export const tieneEmpleado = (venta) => venta.canal !== 'pagina'
 
@@ -74,10 +77,5 @@ export const horaActualFormateada = () => {
 // El comprobante solo se puede ver cuando la venta ya está cerrada
 export const puedeVerComprobante = (venta) => venta.estado === 'completado' || venta.estado === 'anulado'
 
-// Sin stock si el producto trae stock numérico <= 0.
-// TEMPORAL: mientras el mock no trae stock, "Pan francés" simula estar agotado.
-export const productoSinStock = (producto) => {
-  if (!producto) return false
-  if (typeof producto.stock === 'number') return producto.stock <= 0
-  return normalizarTexto(producto.nombre) === 'pan frances'
-}
+// Sin stock si el producto (del catálogo de ventas) no tiene unidades disponibles
+export const productoSinStock = (producto) => Boolean(producto) && !(producto.stock > 0)

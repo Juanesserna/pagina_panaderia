@@ -1,4 +1,4 @@
-import { Box, Divider } from '@mui/material'
+import { Box, Divider, Typography } from '@mui/material'
 import { NotificacionesContainer, useNotificaciones } from '@shared/notifications'
 import { useAbonos } from '../hooks/useAbonos'
 import { useCambiarEstado } from '../hooks/useCambiarEstado'
@@ -15,20 +15,21 @@ import VentasKPIs from '../components/VentasKPIs'
 import VentasTable from '../components/VentasTable'
 import VentasToolbar from '../components/VentasToolbar'
 import { useRegistroSolicitado } from '@shared/hooks/useRegistroSolicitado'
+import { ventasPanelService } from '../services/ventasPanelService'
 
 // La página solo compone: hooks (estado y lógica) + componentes (UI).
 export default function VentasPage() {
   const { notificaciones, mostrarNotificacion } = useNotificaciones()
-  const { ventas, cambiarEstado, marcarPagoParcial, agregarVenta } = useVentas()
+  const { ventas, cargando, errorCarga, cambiarEstado } = useVentas()
 
   const listado = useVentasFiltros(ventas)
   const estadoModal = useCambiarEstado({ cambiarEstado, mostrarNotificacion })
   const comprobante = useComprobante(ventas)
-  const pagos = useAbonos({ onPagoParcial: marcarPagoParcial })
-  const nuevaVenta = useNuevaVenta({ ventas, onVentaCreada: agregarVenta, mostrarNotificacion })
+  const pagos = useAbonos({ mostrarNotificacion })
+  const nuevaVenta = useNuevaVenta({ mostrarNotificacion })
 
   // Desde una notificación (compra en la página o comprobante): abre los pagos de esa venta
-  useRegistroSolicitado({ registros: ventas, abrir: pagos.abrir })
+  useRegistroSolicitado({ registros: ventas, obtener: ventasPanelService.obtener, abrir: pagos.abrir })
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
@@ -56,6 +57,11 @@ export default function VentasPage() {
           hayFiltrosActivos={listado.filtrosActivos}
         />
 
+        {(cargando || errorCarga) && (
+          <Typography variant="body2" sx={{ px: 2, py: 1.5, color: errorCarga ? 'error.main' : 'text.secondary' }}>
+            {errorCarga ?? 'Cargando ventas…'}
+          </Typography>
+        )}
         <VentasTable
           ventas={listado.paginadas}
           total={listado.total}
