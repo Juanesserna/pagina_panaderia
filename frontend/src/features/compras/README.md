@@ -1,6 +1,6 @@
 # features/compras
 
-Módulo de órdenes de compra. Sigue la misma base que `features/ventas` (constants / mocks / utils) y la
+Módulo de órdenes de compra. Sigue la misma base que `features/ventas` (constants / utils) y la
 estructura estándar de los módulos (pages / components / hooks / services).
 
 ```
@@ -15,9 +15,8 @@ compras/
 ├── hooks/
 │   ├── useCompras.js              carga, búsqueda, filtros, orden, paginación, KPIs y operaciones
 │   └── useNuevaCompraForm.js      estado del formulario "Nueva orden de compra"
-├── services/comprasService.js     acceso a datos (hoy simula una API con los mocks); lee proveedores e insumos de sus módulos
+├── services/comprasService.js     acceso a datos: backend /api/compras; lee y crea proveedores e insumos con los servicios de sus módulos
 ├── constants/compras.constants.js estados, variantes, categorías, PAGE_SIZE, filtros vacíos
-├── mocks/comprasMockData.js       datos de ejemplo (TEMPORAL: se borra al conectar la API)
 └── utils/comprasHelpers.js        funciones puras: reglas, fechas, dinero, filtros, orden, KPIs
 ```
 
@@ -25,10 +24,10 @@ compras/
 
 - Proveedores e insumos NO tienen copia aquí: se leen de `features/proveedores` y `features/insumos`.
   Una compra nueva solo ofrece los activos; los botones "+" los crean en su módulo.
-- Al registrar una compra, cada línea crea un lote en el insumo (`registrarLotesCompra`), suma la cantidad
-  al stock y sube el costo máximo si el costo neto por unidad lo supera.
-- Al anular, los lotes de la compra quedan en 0 y marcados como anulados (`anularLotesCompra`).
-  No se puede anular si ya se usó parte de alguno.
+- Al registrar una compra, el backend guarda todo junto (o nada): la compra, sus líneas y un lote por línea.
+  El lote suma su cantidad al stock del insumo y el costo máximo sube si el costo neto por unidad lo supera.
+- Una compra solo se registra o se anula: no se edita ni se elimina. Al anular, sus lotes quedan como historial
+  y dejan de contar en el stock (el costo máximo no baja). No se puede anular si ya se usó parte de algún lote.
 - IVA: solo hay IVA total (en pesos), el de la factura; lo escribe el empleado que registra la compra.
   Las líneas no llevan IVA.
   Total = subtotal (con descuentos por línea) − descuento general + IVA total.
@@ -39,7 +38,7 @@ compras/
 |---------------------------------------------|------------------------------------------------------|
 | Agregar/cambiar un estado o una categoría   | `constants/compras.constants.js`                     |
 | Cambiar una regla (transición de estado...) | `utils/comprasHelpers.js`                            |
-| Conectar la API real                        | `services/comprasService.js` (solo el cuerpo)        |
+| Cambiar cómo se habla con la API            | `services/comprasService.js`                         |
 | Cambiar cómo se ve una pieza                | el archivo de `components/` correspondiente          |
 | Agregar un filtro                           | `filtrosVacios` + `filtrarCompras` + `FiltrosComprasPanel` |
 

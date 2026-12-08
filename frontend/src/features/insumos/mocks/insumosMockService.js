@@ -1,4 +1,4 @@
-// TEMPORAL (fase 4.3): copia en memoria que todavía usan Compras y Notificaciones (fase 4.4) y las recetas de Productos (fase 4.5).
+// TEMPORAL (fase 4.3): copia en memoria que todavía usan las recetas de Productos (hasta la fase 4.5).
 // La pantalla de este módulo ya trabaja con el backend; esto se borra cuando ellos se conecten.
 // Llamadas a "API" del feature Insumos.
 // Por ahora son mocks en memoria con delay simulado; cuando exista el

@@ -45,13 +45,17 @@ export const fechaHora = (fechaISO) => {
 // Cada alerta trae una "clave" única: mientras la condición siga, no se vuelve a notificar.
 
 // Insumo activo: agotado / stock bajo, y por cada lote con existencias: vencido / por vencer.
+// "Agotado" solo si ya se compró alguna vez (tiene lotes de compras no anuladas) y se acabó:
+// un insumo que nunca se ha comprado no avisa (decidido el 2026-12-08).
 export const alertasDeInsumo = (insumo, { unidad = '', hoy = new Date() } = {}) => {
   if (insumo.estado === false) return []
   const alertas = []
   const stock = `${insumo.stockActual} ${unidad}`.trim()
 
+  const yaSeCompro = (insumo.lotes ?? []).some((l) => !l.anulado)
+
   if (insumo.stockActual <= 0) {
-    alertas.push({ tipo: TIPO.AGOTADO, clave: `insumo-agotado-${insumo.id}`, idInsumo: insumo.id, descripcion: `${insumo.nombre} se agotó.` })
+    if (yaSeCompro) alertas.push({ tipo: TIPO.AGOTADO, clave: `insumo-agotado-${insumo.id}`, idInsumo: insumo.id, descripcion: `${insumo.nombre} se agotó.` })
   } else if (insumo.stockActual <= insumo.stockMinimo) {
     alertas.push({
       tipo: TIPO.STOCK_BAJO,

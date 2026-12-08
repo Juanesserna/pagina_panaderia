@@ -75,6 +75,30 @@ export class InsumoRepositoryInMemory {
   async eliminar(id) {
     this.datos = this.datos.filter((x) => x.id !== Number(id))
   }
+
+  // ---- Solo en memoria: lo que en Postgres hace CompraRepositoryPostgres con tb_lote ----
+
+  // Crea el lote de una línea de compra, suma la compra y sube el costo máximo si hace falta
+  agregarLote(idInsumo, { idCompra, cantidad, fechaFactura, fechaVencimiento, costoNeto }) {
+    const insumo = this.datos.find((x) => x.id === Number(idInsumo))
+    const id = Math.max(0, ...this.datos.flatMap((i) => i.lotes.map((l) => l.id))) + 1
+    const lote = {
+      id, idCompra, codigoLote: `LT-${fechaFactura.replaceAll('-', '')}-${String(id).padStart(5, '0')}`,
+      cantidadRecibida: cantidad, cantidadDisponible: cantidad, fechaRecepcion: fechaFactura, fechaVencimiento,
+      anulado: false,
+    }
+    insumo.lotes.push(lote)
+    insumo.compras += 1
+    insumo.costoMaximo = Math.max(insumo.costoMaximo ?? 0, costoNeto)
+    return { ...lote }
+  }
+
+  // Los lotes de una compra anulada quedan como historial y dejan de contar en el stock
+  anularLotes(idCompra) {
+    for (const insumo of this.datos) {
+      for (const lote of insumo.lotes) if (lote.idCompra === idCompra) lote.anulado = true
+    }
+  }
 }
 
 // El código del lote se arma con la fecha de la factura y el id del lote: LT-20261130-00001
