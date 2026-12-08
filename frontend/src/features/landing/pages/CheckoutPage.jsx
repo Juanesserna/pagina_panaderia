@@ -222,8 +222,7 @@ export default function CheckoutPage() {
                 </Typography>
               </Box>
               {[
-                ['Banco', DATOS_TRANSFERENCIA.banco],
-                ['Cuenta', `${DATOS_TRANSFERENCIA.tipoCuenta} · ${DATOS_TRANSFERENCIA.numero}`],
+                [DATOS_TRANSFERENCIA.medio, DATOS_TRANSFERENCIA.numero],
                 ['Titular', DATOS_TRANSFERENCIA.titular],
               ].map(([etiqueta, valor]) => (
                 <Box key={etiqueta} sx={{ display: 'flex', justifyContent: 'space-between', gap: 2, py: 0.25 }}>
