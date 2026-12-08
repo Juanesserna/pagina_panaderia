@@ -1,5 +1,6 @@
-import { Box, Card } from '@mui/material'
-import { Pagination } from '@shared/ui'
+import { Box, Card, Stack, Typography } from '@mui/material'
+import { Button, Pagination } from '@shared/ui'
+import { NotificacionesContainer, useNotificaciones } from '@shared/notifications'
 import CatalogoCategorias from '../components/CatalogoCategorias'
 import CategoriasTable from '../components/CategoriasTable'
 import ResumenCategorias from '../components/ResumenCategorias'
@@ -11,6 +12,9 @@ export default function CategoriasPage() {
   const {
     categorias,
     allCategorias,
+    cargando,
+    error,
+    recargar,
     searchTerm,
     handleSearch,
     filtros,
@@ -22,14 +26,18 @@ export default function CategoriasPage() {
     handlePageChange,
     crear,
     editar,
+    cambiarEstado,
     eliminar,
   } = useCategorias()
+  const { notificaciones, mostrarNotificacion, cerrarNotificacion } = useNotificaciones()
 
   const gestion = useGestionCategorias({
     allCategorias,
     crear,
     editar,
+    cambiarEstado,
     eliminar,
+    notificar: mostrarNotificacion,
   })
 
   return (
@@ -65,6 +73,18 @@ export default function CategoriasPage() {
           onFiltrosChange={aplicarFiltros}
         />
 
+        {cargando || error ? (
+          <Stack spacing={1.5} sx={{ alignItems: 'center', py: 6, px: 2, textAlign: 'center' }}>
+            <Typography variant="body2" color={error ? 'error' : 'text.secondary'}>
+              {cargando ? 'Cargando categorías...' : `No se pudieron cargar las categorías: ${error}`}
+            </Typography>
+            {error && !cargando && (
+              <Button variant="secondary" size="sm" onClick={recargar}>
+                Reintentar
+              </Button>
+            )}
+          </Stack>
+        ) : (
         <CategoriasTable
           categorias={categorias}
           totalCategorias={allCategorias.length}
@@ -74,6 +94,7 @@ export default function CategoriasPage() {
           onCrear={gestion.abrirNueva}
           onLimpiarFiltros={limpiarFiltros}
         />
+        )}
 
         <Pagination
           page={paginaActual}
@@ -84,6 +105,7 @@ export default function CategoriasPage() {
       </Card>
 
       <ModalesCategorias gestion={gestion} />
+      <NotificacionesContainer notificaciones={notificaciones} onClose={cerrarNotificacion} />
     </Box>
   )
 }

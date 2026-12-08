@@ -7,7 +7,7 @@ const OPCIONES_ESTADO = ESTADOS_CATEGORIA.map((estado) => ({ value: estado, labe
 
 // Modal para cambiar el estado de una categoría desde el listado.
 // Se monta solo cuando hay una categoría seleccionada; la key reinicia el valor por categoría.
-export default function CambiarEstadoCategoriaModal({ categoria, onClose, onConfirmar }) {
+export default function CambiarEstadoCategoriaModal({ categoria, onClose, onConfirmar, procesando }) {
   const [estado, setEstado] = useState(categoria.estado)
 
   return (
@@ -27,8 +27,8 @@ export default function CambiarEstadoCategoriaModal({ categoria, onClose, onConf
           <Button variant="secondary" size="sm" onClick={onClose}>
             Cancelar
           </Button>
-          <Button variant="primary" size="sm" onClick={() => onConfirmar(estado)}>
-            Guardar
+          <Button variant="primary" size="sm" onClick={() => onConfirmar(estado)} disabled={procesando}>
+            {procesando ? 'Guardando...' : 'Guardar'}
           </Button>
         </Stack>
       </Box>

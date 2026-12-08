@@ -2,7 +2,7 @@ import { DomainError } from '../../domain/shared/errors.js'
 
 const STATUS = {
   VALIDATION_ERROR: 400, AUTH_ERROR: 401, TOKEN_EXPIRED: 401, TOKEN_INVALID: 401,
-  FORBIDDEN: 403, NOT_FOUND: 404, TRANSICION_INVALIDA: 409, SIN_STOCK: 409,
+  FORBIDDEN: 403, NOT_FOUND: 404, TRANSICION_INVALIDA: 409, SIN_STOCK: 409, CONFLICTO: 409,
 }
 
 export function errorHandler(err, _req, res, _next) {
