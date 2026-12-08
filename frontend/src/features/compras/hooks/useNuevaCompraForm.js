@@ -8,7 +8,6 @@ import {
   esValida,
   fechaHoyFormateada,
   siguienteIdCompra,
-  sumarIva,
   validarCompra,
 } from '../utils/comprasHelpers'
 
@@ -26,10 +25,8 @@ export function useNuevaCompraForm({ compras, proveedores, insumos }) {
     fechaFactura: '',
     horaFacturacion: '',
     descuento: 0,
-    // IVA total: se calcula sumando el IVA de cada insumo, pero se puede ajustar a mano
-    // (transporte, facturas con el IVA sobre el total...). ivaManual = true cuando se ajustó.
+    // IVA total de la factura: lo escribe el empleado que registra la compra
     ivaTotal: 0,
-    ivaManual: false,
     notas: '',
     items: [crearItemVacio()],
   }))
@@ -68,16 +65,11 @@ export function useNuevaCompraForm({ compras, proveedores, insumos }) {
 
   const alternarLote = (clave) => setLotesAbiertos((prev) => ({ ...prev, [clave]: !prev[clave] }))
 
-  // IVA
-  const ivaCalculado = sumarIva(form.items)
-  const ivaTotal = form.ivaManual ? form.ivaTotal : ivaCalculado
-  const cambiarIvaTotal = (valor) => setForm((prev) => ({ ...prev, ivaTotal: valor, ivaManual: true }))
-  const usarIvaCalculado = () => setForm((prev) => ({ ...prev, ivaManual: false }))
-
   // Totales
   const subtotalBruto = form.items.reduce((suma, i) => suma + (Number(i.cantidad) || 0) * (Number(i.valorUnitario) || 0), 0)
   const subtotal = calcularSubtotal(form.items)
   const descuento = form.descuento || 0
+  const ivaTotal = form.ivaTotal || 0
   const total = calcularTotal({ subtotal, descuento, ivaTotal })
   // Monto total descontado: descuentos por línea + descuento general
   const totalDescontado = subtotalBruto - Math.round(subtotal * (1 - descuento / 100))
@@ -94,7 +86,7 @@ export function useNuevaCompraForm({ compras, proveedores, insumos }) {
       setLotesAbiertos((prev) => ({ ...prev, ...Object.fromEntries(conError.map((c) => [c, true])) }))
       return null
     }
-    return construirCompra({ ...meta, ...form, ivaTotal, insumos })
+    return construirCompra({ ...meta, ...form, insumos })
   }
 
   return {
@@ -103,7 +95,6 @@ export function useNuevaCompraForm({ compras, proveedores, insumos }) {
     lotesAbiertos,
     subtotal,
     ivaTotal,
-    ivaCalculado,
     total,
     totalDescontado,
     errores: intentado ? errores : { general: {}, items: {} },
@@ -112,8 +103,6 @@ export function useNuevaCompraForm({ compras, proveedores, insumos }) {
     agregarItem,
     quitarItem,
     alternarLote,
-    cambiarIvaTotal,
-    usarIvaCalculado,
     construir,
   }
 }

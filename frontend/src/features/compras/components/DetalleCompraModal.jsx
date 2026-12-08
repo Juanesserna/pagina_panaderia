@@ -4,13 +4,12 @@ import { estadoVariant } from '../constants/compras.constants'
 import { formatearFechaISO, formatearMoneda, nombreProveedor } from '../utils/comprasHelpers'
 import { Campo } from './Campo'
 
-const COLUMNAS_DETALLE = 'minmax(160px, 1.6fr) 0.7fr 0.9fr 0.6fr 0.8fr 0.9fr 1.3fr 0.9fr'
+const COLUMNAS_DETALLE = 'minmax(160px, 1.6fr) 0.7fr 0.9fr 0.6fr 0.9fr 1.3fr 0.9fr'
 const ENCABEZADOS = [
   ['Insumo', 'left'],
   ['Cant.', 'right'],
   ['Valor unit.', 'right'],
   ['Desc.', 'right'],
-  ['IVA', 'right'],
   ['Subtotal', 'right'],
   ['Lote', 'left'],
   ['Vence', 'left'],
@@ -96,9 +95,6 @@ export function DetalleCompraModal({ open, compra, proveedores, onClose }) {
                     </Typography>
                     <Typography variant="body2" sx={{ textAlign: 'right' }}>
                       {item.descuento ? `${item.descuento}%` : '—'}
-                    </Typography>
-                    <Typography variant="body2" sx={{ textAlign: 'right' }}>
-                      {formatearMoneda(item.iva)}
                     </Typography>
                     <Typography variant="body2" sx={{ textAlign: 'right' }}>
                       {formatearMoneda(item.subtotal)}

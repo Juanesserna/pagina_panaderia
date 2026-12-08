@@ -47,16 +47,13 @@ export const opcionesEstadoParaFila = (actual) => estadoOptions.filter((o) => es
 
 // ---------- Cálculos ----------
 
-// Subtotal de una línea: cantidad × valor unitario menos su descuento (%). El IVA va aparte.
+// Subtotal de una línea: cantidad × valor unitario menos su descuento (%). El IVA va en el total de la compra.
 export const subtotalLinea = (item) =>
   Math.round((Number(item.cantidad) || 0) * (Number(item.valorUnitario) || 0) * (1 - (Number(item.descuento) || 0) / 100))
 
 export const calcularSubtotal = (items) => items.reduce((suma, i) => suma + subtotalLinea(i), 0)
 
-// IVA sugerido: la suma del IVA escrito en cada insumo
-export const sumarIva = (items) => items.reduce((suma, i) => suma + (Number(i.iva) || 0), 0)
-
-// Total = subtotal − descuento general (%) + IVA total
+// Total = subtotal − descuento general (%) + IVA total (el que escribe el empleado, tomado de la factura)
 export const calcularTotal = ({ subtotal, descuento = 0, ivaTotal = 0 }) =>
   Math.round(subtotal * (1 - descuento / 100)) + (Number(ivaTotal) || 0)
 
@@ -100,7 +97,6 @@ export const crearItemVacio = () => ({
   cantidad: 1,
   valorUnitario: 0,
   descuento: 0,
-  iva: 0,
   fechaVencimiento: '',
 })
 
@@ -158,7 +154,6 @@ export const construirCompra = ({ id, fecha, proveedorId, estado, numeroFactura,
         cantidad: Number(i.cantidad),
         valorUnitario: Number(i.valorUnitario),
         descuento: Number(i.descuento) || 0,
-        iva: Number(i.iva) || 0,
         subtotal: subtotalLinea(i),
         fechaVencimiento: i.fechaVencimiento,
       }

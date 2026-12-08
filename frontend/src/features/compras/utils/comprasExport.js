@@ -76,7 +76,6 @@ export async function exportarComprasExcel(
       'Unidad': d.unidad,
       'Valor unitario': d.valorUnitario || 0,
       'Descuento (%)': d.descuento || 0,
-      'IVA': d.iva || 0,
       'Subtotal (sin IVA)': d.subtotal,
       'Lote': d.codigoLote || '',
       'Fecha vencimiento': formatearFechaISO(d.fechaVencimiento),
