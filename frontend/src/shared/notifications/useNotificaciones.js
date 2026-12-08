@@ -14,9 +14,9 @@ export function useNotificaciones() {
   const timersRef = useRef({})
 
   const mostrarNotificacion = useCallback((tipoOrObj, titulo, mensaje) => {
-    let rawTipo = 'exito'
-    let rawTitulo = ''
-    let rawMensaje = ''
+    let rawTipo
+    let rawTitulo
+    let rawMensaje
 
     if (typeof tipoOrObj === 'object' && tipoOrObj !== null) {
       rawTipo = tipoOrObj.tipo || tipoOrObj.severity || 'exito'

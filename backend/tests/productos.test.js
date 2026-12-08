@@ -159,6 +159,20 @@ test('Intermedio no vendible se crea sin precio ni código (solo id) → 201', a
   assert.equal(r.body.esVendible, false)
   assert.equal(typeof r.body.id, 'number')
   assert.equal(r.body.codigo, undefined)
+  // Aunque se envíe imagen, un no vendible la guarda en null
+  assert.equal(r.body.imagen, null)
+})
+
+test('Un Intermedio que deja de ser vendible pierde la imagen', async () => {
+  const app = await crearApp()
+  const { body } = await loginAdmin(app)
+  const masa = await crearProd(app, body.token, { nombre: 'Masa venta', tipo: 'INTERMEDIO', esVendible: true, precio: 8000 })
+  assert.equal(masa.body.imagen, IMG)
+  const r = await request(app).put(`/api/productos/${masa.body.id}`)
+    .set('Authorization', `Bearer ${body.token}`)
+    .send({ esVendible: false, precio: 0 })
+  assert.equal(r.status, 200)
+  assert.equal(r.body.imagen, null)
 })
 
 test('Terminado no vendible → 400', async () => {

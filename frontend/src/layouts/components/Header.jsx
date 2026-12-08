@@ -6,7 +6,7 @@ import {
 } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import { User, ChevronDown, LogOut, Sun, Moon } from "lucide-react";
-import { useColorMode } from "@app/providers/ThemeProvider";
+import { useColorMode } from "@app/providers/colorMode";
 import { cerrarSesion } from '@features/auth/services/authService'
 import { CampanaNotificaciones } from '@features/notificaciones/components/CampanaNotificaciones'
 

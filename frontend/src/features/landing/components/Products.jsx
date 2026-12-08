@@ -4,12 +4,9 @@ import { Box, Typography, Button } from '@mui/material'
 import { IconCirclePlus } from '@tabler/icons-react'
 import { fonts } from '@app/theme/colors'
 import { useProductosLanding } from '@features/landing/hooks/useProductosLanding'
+import { formatPrice } from '@features/landing/utils/formatPrice'
 
 /* ───────────── Helpers ───────────── */
-
-export function formatPrice(p) {
-  return `$${p.toLocaleString('es-CO')}`
-}
 
 const ADDED_FEEDBACK_MS = 900
 

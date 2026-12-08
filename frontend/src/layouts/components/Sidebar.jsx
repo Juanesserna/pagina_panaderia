@@ -9,7 +9,7 @@ import {
   Package, Users, UserRound, UserCog, Shield,
   Settings, ClipboardList, Bell, ChevronLeft, ChevronRight, ChevronDown,
 } from "lucide-react";
-import { useColorMode } from "@app/providers/ThemeProvider";
+import { useColorMode } from "@app/providers/colorMode";
 import { getModuleIcon } from "@shared/utils/moduleIcons";
 import logoOscuro from "@assets/img/logo_oscuro.webp";
 import logoClaro from "@assets/img/logo_claro.webp";

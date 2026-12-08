@@ -29,7 +29,8 @@ export class Producto {
     this.cantMaximaProduccion = Number(cantMaximaProduccion)
     this.estado = estado // guardado: ACTIVO | INACTIVO. "Agotado" y "Stock bajo" se calculan
     this.receta = receta // líneas: { origen, idComponente, nombre, cantidad, unidad }
-    this.imagen = imagen
+    // Solo los vendibles llevan imagen (se muestran en la tienda); los demás quedan en null, como en la BD
+    this.imagen = esVendible ? imagen : null
     this.unidadMedida = unidadMedida
     this.requiereProduccion = requiereProduccion
     // Minutos por unidad; solo aplica si el producto se fabrica

@@ -1,7 +1,7 @@
 // src/features/landing/context/CartContext.jsx
-import { createContext, useContext, useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { CartContext } from './useCart'
 
-const CartContext = createContext(null)
 const KEY = 'alhorno-cart'
 
 export function CartProvider({ children }) {
@@ -42,10 +42,4 @@ export function CartProvider({ children }) {
   }, [items, isOpen])
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>
-}
-
-export function useCart() {
-  const ctx = useContext(CartContext)
-  if (!ctx) throw new Error('useCart debe usarse dentro de <CartProvider>')
-  return ctx
 }

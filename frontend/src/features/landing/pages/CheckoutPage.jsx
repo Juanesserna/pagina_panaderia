@@ -4,8 +4,8 @@ import { Link as RouterLink, useNavigate, useOutletContext } from 'react-router-
 import { Box, Typography, Button, IconButton } from '@mui/material'
 import { IconInfoCircle, IconTrash, IconBuildingStore, IconBuildingBank } from '@tabler/icons-react'
 import { fonts } from '@app/theme/colors'
-import { formatPrice } from '../components/Products'
-import { useCart } from '../context/CartContext'
+import { formatPrice } from '../utils/formatPrice'
+import { useCart } from '../context/useCart'
 import { ROUTES } from '@app/router/routes' // ← ajusta esta ruta
 import { estaAutenticado, obtenerClienteActual, suscribirAuth } from '@features/auth/services/authService'
 import { ventasService } from '@features/ventas/services/ventasService'

@@ -4,11 +4,12 @@
 // Para cambiar qué caracteres o longitudes se aceptan, se edita SOLO este archivo.
 import { esEmailValido } from './proveedoresHelpers'
 
-const NOMBRE_INVALIDO = /[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9\s.,&'()\-]/ // S.A.S., Ltda., Cía.
-const NIT_INVALIDO = /[^0-9.\-]/ // 900.123.456-7
-const CONTACTO_INVALIDO = /[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ\s.'\-]/ // solo nombre de persona
-const TELEFONO_INVALIDO = /[^0-9\s+()\-]/ // +57 310 234 5678
-const DIRECCION_INVALIDA = /[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9\s.,#°ºª()\-\/]/ // Calle 10 # 43A-55
+// El "-" va al final del grupo para no tener que escaparlo
+const NOMBRE_INVALIDO = /[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9\s.,&'()-]/ // S.A.S., Ltda., Cía.
+const NIT_INVALIDO = /[^0-9.-]/ // 900.123.456-7
+const CONTACTO_INVALIDO = /[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ\s.'-]/ // solo nombre de persona
+const TELEFONO_INVALIDO = /[^0-9\s+()-]/ // +57 310 234 5678
+const DIRECCION_INVALIDA = /[^A-Za-zÁÉÍÓÚÜÑáéíóúüñ0-9\s.,#°ºª()/-]/ // Calle 10 # 43A-55
 
 const NIT_MIN_DIGITOS = 5
 const TELEFONO_MIN_DIGITOS = 7
