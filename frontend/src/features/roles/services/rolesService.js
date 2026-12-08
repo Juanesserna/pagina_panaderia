@@ -23,6 +23,7 @@ export const PRIVILEGIOS_POR_MODULO = {
     { id: 'filtrar', nombre: 'Filtrar' },
     { id: 'registrar_captura_pago', nombre: 'Registrar captura de pago' },
     { id: 'ver_comprobante', nombre: 'Ver comprobante' },
+    { id: 'cambiar_estado', nombre: 'Cambiar estado' },
     { id: 'anular', nombre: 'Anular venta' },
   ],
   Pedidos: [
@@ -196,7 +197,7 @@ let roles = [
       Clientes: [...CONSULTA, 'crear', 'editar'],
       Pedidos: [...CONSULTA, 'ver_abonos', 'ver_comprobante'],
       // Todo Ventas menos anular (lo hace el Gerente con su contraseña)
-      Ventas: ['buscar', 'crear', 'filtrar', 'registrar_captura_pago', 'ver_comprobante'],
+      Ventas: ['buscar', 'crear', 'filtrar', 'registrar_captura_pago', 'ver_comprobante', 'cambiar_estado'],
       Notificaciones: ['ver_notificaciones'],
     },
   },
