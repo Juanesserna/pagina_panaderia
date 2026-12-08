@@ -14,9 +14,7 @@ export function FiltrosProveedoresPanel({ filtrosActivos, onChange, onLimpiar })
   return (
     <Stack
       direction="row"
-      flexWrap="wrap"
-      alignItems="flex-end"
-      sx={{ gap: 2.5, px: 2.5, py: 2, borderBottom: '1px solid', borderColor: 'divider', bgcolor: 'action.hover' }}
+      sx={{ flexWrap: 'wrap', alignItems: 'flex-end', gap: 2.5, px: 2.5, py: 2, borderBottom: '1px solid', borderColor: 'divider', bgcolor: 'action.hover' }}
     >
       <Box sx={{ flex: '1 1 130px', minWidth: 110 }}>
         <Campo label="Estado">

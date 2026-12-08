@@ -3,10 +3,9 @@ import { Box, Divider } from '@mui/material'
 import { Pagination } from '@shared/ui'
 import { PAGE_SIZE, ESTADO } from '../constants/compras.constants'
 import { useCompras } from '../hooks/useCompras'
-import { useNotificaciones } from '../hooks/useNotificaciones'
+import { NotificacionesContainer, useNotificaciones } from '@shared/notifications'
 import { exportarComprasExcel, exportarComprasPDF } from '../utils/comprasExport'
 import { CambiarEstadoModal } from '../components/CambiarEstadoModal'
-import { CompraNotificaciones } from '../components/CompraNotificaciones'
 import { ComprasKpis } from '../components/ComprasKpis'
 import { ComprasTable } from '../components/ComprasTable'
 import { ComprasToolbar } from '../components/ComprasToolbar'
@@ -19,7 +18,7 @@ import { NuevaCompraModal } from '../components/NuevaCompraModal'
 // los datos en services/ y cada bloque visual en components/.
 export default function ComprasPage() {
   const c = useCompras()
-  const { notificaciones, notificar } = useNotificaciones()
+  const { notificaciones, mostrarNotificacion: notificar, cerrarNotificacion } = useNotificaciones()
 
   const [mostrarFiltros, setMostrarFiltros] = useState(false)
   const [exportarAbierto, setExportarAbierto] = useState(false)
@@ -96,7 +95,7 @@ export default function ComprasPage() {
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-      <CompraNotificaciones notificaciones={notificaciones} />
+      <NotificacionesContainer notificaciones={notificaciones} onClose={cerrarNotificacion} />
 
       <ComprasKpis kpis={c.kpis} />
 

@@ -14,7 +14,7 @@ export const normalizarTexto = (s) =>
     .replace(/[̀-ͯ]/g, '')
 
 // 45000 → "$45.000"
-export const formatearMoneda = (valor) => `$${(Number(valor) || 0).toLocaleString('es-CO')}`
+export { formatearMoneda } from '@shared/utils/moneda'
 
 // ---------- Catálogos (vienen de los módulos de Proveedores e Insumos) ----------
 

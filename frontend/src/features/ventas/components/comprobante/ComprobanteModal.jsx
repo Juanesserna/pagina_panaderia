@@ -25,7 +25,7 @@ export default function ComprobanteModal({ abierto, venta, productos, onCerrar }
             </Button>
           </Box>
 
-          <Stack direction="row" justifyContent="flex-end" spacing={1} sx={{ width: '100%' }}>
+          <Stack direction="row" spacing={1} sx={{ justifyContent: 'flex-end', width: '100%' }}>
             <Button variant="secondary" size="sm" onClick={onCerrar}>
               Cerrar
             </Button>

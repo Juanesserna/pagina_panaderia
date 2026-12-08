@@ -98,7 +98,7 @@ function Encabezado({ icon: Icon, titulo, descripcion }) {
         <Icon size={19} aria-hidden="true" />
       </Box>
       <Box component="span" sx={{ display: 'grid', gap: 0.25 }}>
-        <Typography component="span" variant="body1" fontWeight={700}>
+        <Typography component="span" variant="body1">
           {titulo}
         </Typography>
         {descripcion && (
@@ -113,7 +113,7 @@ function Encabezado({ icon: Icon, titulo, descripcion }) {
 
 function Seccion({ children }) {
   return (
-    <Typography component="h3" variant="body2" fontWeight={700}>
+    <Typography component="h3" variant="body2">
       {children}
     </Typography>
   )
@@ -536,7 +536,7 @@ export default function UsuarioFormDialog({
               {!esCreacion && perfilSeleccionado && (
                 <Box sx={{ bgcolor: 'action.hover', borderRadius: 1.5, px: 1.25, py: 0.75 }}>
                   <Typography variant="caption" color="text.secondary">Perfil asociado · Solo lectura</Typography>
-                  <Typography variant="body2" fontWeight={600} sx={{ overflowWrap: 'anywhere' }}>{perfilSeleccionado.nombre}</Typography>
+                  <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>{perfilSeleccionado.nombre}</Typography>
                   <Typography sx={{ fontSize: 11, color: 'text.secondary' }}>
                     {form.tipoPerfil} · {perfilSeleccionado.tipoDocumento} · {perfilSeleccionado.documento}
                   </Typography>

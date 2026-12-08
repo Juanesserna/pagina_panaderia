@@ -211,7 +211,7 @@ function PrivilegiosPorModulo({ modulos }) {
                   <Box component="span" sx={{ display: 'flex', color: seleccionadoActual ? 'primary.main' : 'text.secondary' }}>
                     <Icono size={17} aria-hidden="true" />
                   </Box>
-                  <Typography component="span" fontSize={13} fontWeight={seleccionadoActual ? 700 : 500}
+                  <Typography component="span"
                     sx={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
                     {nombre}
                   </Typography>
@@ -240,7 +240,7 @@ function PrivilegiosPorModulo({ modulos }) {
       >
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, color: 'primary.main' }}>
           <IconoSeleccionado size={19} aria-hidden="true" />
-          <Typography id={tituloPanel} component="h3" color="text.primary" fontSize={14} fontWeight={700} aria-live="polite">
+          <Typography id={tituloPanel} component="h3" color="text.primary" aria-live="polite">
             {seleccionado.nombre}
           </Typography>
         </Box>
@@ -250,7 +250,7 @@ function PrivilegiosPorModulo({ modulos }) {
               <Box component="span" sx={{ color: 'success.main', display: 'flex', flexShrink: 0 }}>
                 <Check size={16} aria-hidden="true" />
               </Box>
-              <Typography component="span" fontSize={13}>{nombre}</Typography>
+              <Typography component="span">{nombre}</Typography>
             </ListItem>
           ))}
         </List>
@@ -284,7 +284,7 @@ function ModulosDisponibles({ usuario }) {
       [escritorioConAltura]: { display: 'flex', flexDirection: 'column', minHeight: 0 },
     }}>
       <Box sx={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', gap: 0.75, mb: 0.75, flexShrink: 0 }}>
-        <Typography component="h3" variant="body2" fontWeight={700}>
+        <Typography component="h3" variant="body2">
           Privilegios heredados
         </Typography>
         <Typography variant="caption" color="text.secondary">
@@ -345,7 +345,7 @@ export default function UsuarioDetailDialog({
           <UserRound size={20} aria-hidden="true" />
         </Box>
         <Box component="span" sx={{ display: 'grid', gap: 0.25, minWidth: 0 }}>
-          <Typography component="span" variant="body1" fontWeight={700}>Detalles del usuario</Typography>
+          <Typography component="span" variant="body1">Detalles del usuario</Typography>
           <Typography component="span" variant="caption" color="text.secondary">
             Información de la cuenta y accesos asignados.
           </Typography>

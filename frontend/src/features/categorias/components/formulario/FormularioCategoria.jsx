@@ -7,7 +7,7 @@ export default function FormularioCategoria({ valores, onCambio, onSubmit, onCan
     <form onSubmit={onSubmit}>
       <Stack spacing={3}>
         <CamposCategoria valores={valores} onCambio={onCambio} errorUrl={errorUrl} errorDuplicado={errorDuplicado} onTocarUrl={onTocarUrl} />
-        <Stack direction="row" justifyContent="flex-end" spacing={1}>
+        <Stack sx={{ justifyContent: 'flex-end' }} direction="row" spacing={1}>
           <Button variant="secondary" onClick={onCancelar}>
             Cancelar
           </Button>

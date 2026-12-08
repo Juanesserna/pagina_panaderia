@@ -146,7 +146,7 @@ export default function ModulosGrid({
           flexWrap: 'wrap', columnGap: 1.25, rowGap: 0.5, mb: 0.75,
         }}>
           <Box>
-            <Typography component="h3" fontWeight={700} fontSize={14}>
+            <Typography component="h3">
               Módulos y privilegios
             </Typography>
             <Typography variant="caption" color="text.secondary">
@@ -209,7 +209,7 @@ export default function ModulosGrid({
                 sx={checkboxSx}
               />
             }
-            label={<Typography variant="body2" fontWeight={600}>{bloqueado ? 'Módulo protegido' : 'Seleccionar módulo'}</Typography>}
+            label={<Typography variant="body2">{bloqueado ? 'Módulo protegido' : 'Seleccionar módulo'}</Typography>}
           />
 
           <Box sx={{
@@ -232,7 +232,7 @@ export default function ModulosGrid({
                   }
                   label={
                     <Box component="span" sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                      <Typography component="span" variant="body2" fontWeight={500}
+                      <Typography component="span" variant="body2"
                         color={disabled || protegido ? 'text.disabled' : 'text.primary'}
                         sx={{ overflowWrap: 'anywhere' }}>
                         {nombre}

@@ -33,7 +33,7 @@ export function EliminarProveedorDialog({ open, proveedor, onClose, onConfirmar 
             </Typography>
           </Box>
 
-          <Stack direction="row" justifyContent="flex-end" spacing={1}>
+          <Stack sx={{ justifyContent: 'flex-end' }} direction="row" spacing={1}>
             <Button variant="secondary" size="sm" onClick={onClose}>
               Cancelar
             </Button>
@@ -58,13 +58,13 @@ export function CambiarEstadoProveedorDialog({ open, proveedor, onClose, onCambi
         <Typography variant="body1">
           Está a punto de cambiar el estado de <b>{proveedor.nombre}</b> de {actual} a {nuevo}. ¿Desea continuar?
         </Typography>
-        <Stack direction="row" spacing={1} alignItems="center" sx={{ bgcolor: 'action.hover', p: 1.5, borderRadius: 2 }}>
+        <Stack direction="row" spacing={1} sx={{ alignItems: 'center', bgcolor: 'action.hover', p: 1.5, borderRadius: 2 }}>
           <StatusBadge variant={estadoVisualVariant[actual]}>{actual}</StatusBadge>
           <Typography variant="caption">→</Typography>
           <StatusBadge variant={estadoVisualVariant[nuevo]}>{nuevo}</StatusBadge>
         </Stack>
 
-        <Stack direction="row" justifyContent="flex-end" spacing={1}>
+        <Stack sx={{ justifyContent: 'flex-end' }} direction="row" spacing={1}>
           <Button variant="secondary" size="sm" onClick={onClose}>
             Cancelar
           </Button>

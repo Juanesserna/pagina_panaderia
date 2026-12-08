@@ -1,5 +1,5 @@
 import { Box, IconButton, Stack, Typography } from '@mui/material'
-import { IconEye, IconTrash } from '@tabler/icons-react'
+import { IconEye, IconToggleRight, IconTrash } from '@tabler/icons-react'
 import { DataTable, StatusBadge } from '@shared/ui'
 import { ESTADO, estadoVariant } from '../constants/compras.constants'
 import { formatearMoneda, nombreProveedor } from '../utils/comprasHelpers'
@@ -80,15 +80,23 @@ export function ComprasTable({
       accessor: (r) => {
         const bloqueado = r.estado === ESTADO.ANULADO
         return (
-          <Box
-            onClick={() => !bloqueado && onCambiarEstado(r)}
-            title={bloqueado ? MENSAJE_ANULADA : 'Cambiar estado'}
-            sx={{ display: 'inline-flex', cursor: bloqueado ? 'not-allowed' : 'pointer', opacity: bloqueado ? 0.5 : 1 }}
-          >
+          <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
             <StatusBadge variant={estadoVariant[r.estado]} dot>
               {r.estado}
             </StatusBadge>
-          </Box>
+            {/* span: el title se ve aunque el botón esté deshabilitado */}
+            <Box component="span" title={bloqueado ? MENSAJE_ANULADA : 'Cambiar estado'}>
+              <IconButton
+                size="small"
+                aria-label={`Cambiar estado de la orden ${r.id}`}
+                disabled={bloqueado}
+                onClick={() => onCambiarEstado(r)}
+                sx={{ color: 'text.secondary' }}
+              >
+                <IconToggleRight size={16} />
+              </IconButton>
+            </Box>
+          </Stack>
         )
       },
     },

@@ -15,7 +15,7 @@ export function CartDrawer({ isOpen, onClose, items, onRemove, onUpdateQty, onCh
       anchor="right"
       open={isOpen}
       onClose={onClose}
-      PaperProps={{
+      slotProps={{ paper: {
         sx: {
           width: 'min(420px, 100vw)',
           borderRadius: 0,
@@ -25,7 +25,7 @@ export function CartDrawer({ isOpen, onClose, items, onRemove, onUpdateQty, onCh
           display: 'flex',
           flexDirection: 'column',
         },
-      }}
+      } }}
     >
       {/* Header */}
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', px: 3, py: 2.5, borderBottom: '1px solid rgba(192,133,82,0.2)' }}>

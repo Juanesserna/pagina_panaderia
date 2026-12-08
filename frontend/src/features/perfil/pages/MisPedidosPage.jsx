@@ -232,7 +232,7 @@ export default function MisPedidosPage() {
                 )}
 
                 {/* Buscador + filtro */}
-                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} alignItems={{ xs: 'stretch', sm: 'center' }} sx={{ mb: 2 }}>
+                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ alignItems: { xs: 'stretch', sm: 'center' }, mb: 2 }}>
                     <OutlinedInput
                         placeholder="Buscar por número de pedido…"
                         value={search}
@@ -295,7 +295,7 @@ export default function MisPedidosPage() {
                             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={{ xs: 2, sm: 4 }}>
                                 <Box sx={{ flex: 1 }}>
                                     <FilterLabel>Estado</FilterLabel>
-                                    <Stack direction="row" flexWrap="wrap" gap={1}>
+                                    <Stack sx={{ flexWrap: 'wrap', gap: 1 }} direction="row">
                                         <FilterChip active={!estadoFilter} onClick={() => { setEstadoFilter(''); setPage(1) }} accent={dark} textOn="#FAF5EE">Todos</FilterChip>
                                         {estadoOptionsFiltro.map((o) => (
                                             <FilterChip key={o.value} active={estadoFilter === o.value} onClick={() => { setEstadoFilter(o.value); setPage(1) }} accent={dark} textOn="#FAF5EE">
@@ -306,7 +306,7 @@ export default function MisPedidosPage() {
                                 </Box>
                                 <Box sx={{ flex: 1 }}>
                                     <FilterLabel>Método de pago</FilterLabel>
-                                    <Stack direction="row" flexWrap="wrap" gap={1}>
+                                    <Stack sx={{ flexWrap: 'wrap', gap: 1 }} direction="row">
                                         <FilterChip active={!metodoFilter} onClick={() => { setMetodoFilter(''); setPage(1) }} accent={dark} textOn="#FAF5EE">Todos</FilterChip>
                                         {metodoOptions.map((o) => (
                                             <FilterChip key={o.value} active={metodoFilter === o.value} onClick={() => { setMetodoFilter(o.value); setPage(1) }} accent={dark} textOn="#FAF5EE">
@@ -319,7 +319,7 @@ export default function MisPedidosPage() {
 
                             <Box sx={{ borderTop: '1px dashed', borderColor: isDark ? 'rgba(192,133,82,0.2)' : '#EEE3D6', pt: 2 }}>
                                 <FilterLabel>Rango de fechas</FilterLabel>
-                                <Stack direction="row" flexWrap="wrap" gap={2} alignItems="flex-end">
+                                <Stack sx={{ flexWrap: 'wrap', gap: 2, alignItems: 'flex-end' }} direction="row">
                                     <Box sx={{ width: 160 }}>
                                         <Typography sx={{ fontSize: 11, color: 'text.secondary', mb: 0.5 }}>Desde</Typography>
                                         <Input type="date" value={fechaDesde} onChange={(e) => { setFechaDesde(e.target.value); setPage(1) }} />
@@ -373,8 +373,8 @@ export default function MisPedidosPage() {
                                 }}
                             >
                                 {/* Encabezado: identidad del pedido + estado, siempre visibles primero */}
-                                <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ xs: 'flex-start', sm: 'center' }} spacing={1.5}>
-                                    <Stack direction="row" spacing={2} alignItems="center">
+                                <Stack sx={{ justifyContent: 'space-between', alignItems: { xs: 'flex-start', sm: 'center' } }} direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
+                                    <Stack sx={{ alignItems: 'center' }} direction="row" spacing={2}>
                                         <Box
                                             sx={{
                                                 width: 42, height: 42, borderRadius: '50%',
@@ -416,15 +416,10 @@ export default function MisPedidosPage() {
                                 {/* Datos del pedido agrupados: artículos, método y total, con la misma jerarquía visual */}
                                 <Stack
                                     direction="row"
-                                    flexWrap="wrap"
-                                    justifyContent="space-between"
-                                    alignItems="center"
-                                    columnGap={3}
-                                    rowGap={1.5}
-                                    sx={{ mt: 2, pt: 2, borderTop: '1px dashed', borderColor: isDark ? 'rgba(192,133,82,0.2)' : '#EEE3D6' }}
+                                    sx={{ flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', columnGap: 3, rowGap: 1.5, mt: 2, pt: 2, borderTop: '1px dashed', borderColor: isDark ? 'rgba(192,133,82,0.2)' : '#EEE3D6' }}
                                 >
-                                    <Stack direction="row" spacing={9} alignItems="center">
-                                        <Stack direction="row" spacing={0.5} alignItems="center">
+                                    <Stack sx={{ alignItems: 'center' }} direction="row" spacing={9}>
+                                        <Stack sx={{ alignItems: 'center' }} direction="row" spacing={0.5}>
                                             <IconButton
                                                 size="small"
                                                 onClick={() => toggleExpandirPedido(r.id)}
@@ -465,7 +460,7 @@ export default function MisPedidosPage() {
                                         </Box>
                                     </Stack>
 
-                                    <Stack direction="row" spacing={1} alignItems="center"sx={{ mt: 1, ml: 5 }}>
+                                    <Stack direction="row" spacing={1}sx={{ alignItems: 'center', mt: 1, ml: 5 }}>
                                         <Button
                                             variant="ghost"
                                             size="sm"
@@ -508,7 +503,7 @@ export default function MisPedidosPage() {
                                         }}
                                     >
                                         {obtenerProductosVenta(r).map((p, idx) => (
-                                            <Stack key={idx} direction="row" justifyContent="space-between" sx={{ fontSize: 12.5 }}>
+                                            <Stack key={idx} direction="row" sx={{ justifyContent: 'space-between', fontSize: 12.5 }}>
                                                 <Typography sx={{ fontSize: 12.5, color: isDark ? '#F3E9DC' : '#2E1810' }}>
                                                     {p.cantidad}x {p.nombre}
                                                 </Typography>
@@ -590,7 +585,7 @@ export default function MisPedidosPage() {
                             </Button>
                         </Box>
 
-                        <Stack direction="row" justifyContent="flex-end" spacing={1} sx={{ width: '100%' }}>
+                        <Stack direction="row" spacing={1} sx={{ justifyContent: 'flex-end', width: '100%' }}>
                             <Button variant="secondary" size="sm" onClick={() => setShowModal(false)}>Cerrar</Button>
                         </Stack>
                     </Box>
@@ -635,7 +630,7 @@ export default function MisPedidosPage() {
                                         onClick={() => window.open(comprobanteDeVenta.urlComprobante, '_blank')}
                                         style={{ width: '100%', height: 160, borderRadius: 10, border: `1px solid ${theme.palette.divider}`, objectFit: 'cover', cursor: 'pointer' }}
                                     />
-                                    <Stack direction="row" justifyContent="space-between" alignItems="center">
+                                    <Stack sx={{ justifyContent: 'space-between', alignItems: 'center' }} direction="row">
                                         <Typography sx={{ fontSize: 11, color: 'text.dim' }}>{comprobanteDeVenta.fecha}</Typography>
                                         <Button variant="ghost" size="sm" leftIcon={<IconUpload size={12} />} onClick={handleClickSubirComprobante}>
                                             Reemplazar
@@ -654,7 +649,7 @@ export default function MisPedidosPage() {
                             )}
                         </Box>
 
-                        <Stack direction="row" justifyContent="flex-end" spacing={1} sx={{ pt: 1 }}>
+                        <Stack direction="row" spacing={1} sx={{ justifyContent: 'flex-end', pt: 1 }}>
                             <Button variant="secondary" size="sm" onClick={cerrarModalAbono}>Cerrar</Button>
                         </Stack>
                     </Box>

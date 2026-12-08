@@ -40,13 +40,12 @@ export function TrustBar() {
         }}
       >
         {items.map((item, i) => (
-          <Stack
+          <Stack sx={{ alignItems: 'center' }}
             key={item.label}
             direction="row"
-            alignItems="center"
             spacing={{ xs: 1.5, md: 4 }}
           >
-            <Stack direction="row" spacing={1.5} alignItems="center">
+            <Stack sx={{ alignItems: 'center' }} direction="row" spacing={1.5}>
               <Box sx={{ color: '#C08552', display: 'flex' }}>
                 {item.icon}
               </Box>

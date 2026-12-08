@@ -20,9 +20,7 @@ export default function VentasFiltros({ abierto, filtros, onChange, onLimpiar, h
     <Collapse in={abierto}>
       <Stack
         direction="row"
-        flexWrap="wrap"
-        alignItems="flex-end"
-        sx={{ gap: 2.5, px: 2.5, py: 2, borderBottom: '1px solid', borderColor: 'divider', bgcolor: 'action.hover' }}
+        sx={{ flexWrap: 'wrap', alignItems: 'flex-end', gap: 2.5, px: 2.5, py: 2, borderBottom: '1px solid', borderColor: 'divider', bgcolor: 'action.hover' }}
       >
         <Box sx={{ width: 130 }}>
           <FilterLabel>Estado</FilterLabel>

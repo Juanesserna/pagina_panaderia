@@ -17,7 +17,7 @@ export default function PagoSlotPedido({ slot, cantidadPagos, montoPorPago, abon
         bgcolor: 'background.paper',
       }}
     >
-      <Stack direction="row" justifyContent="space-between" alignItems="center">
+      <Stack sx={{ justifyContent: 'space-between', alignItems: 'center' }} direction="row">
         <Typography variant="subtitle2">
           Abono {slot} ({Math.round(100 / cantidadPagos)}%)
         </Typography>
@@ -46,7 +46,7 @@ export default function PagoSlotPedido({ slot, cantidadPagos, montoPorPago, abon
               style={{ width: '100%', height: 140, objectFit: 'cover', display: 'block' }}
             />
           </Box>
-          <Stack direction="row" justifyContent="space-between" alignItems="center">
+          <Stack sx={{ justifyContent: 'space-between', alignItems: 'center' }} direction="row">
             <Typography variant="caption" sx={{ color: 'text.secondary' }}>
               {abono.fecha}
             </Typography>

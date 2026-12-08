@@ -18,7 +18,7 @@ export function DetalleProveedor({ open, proveedor, onEditar, onCerrar }) {
   return (
     <Modal open={open} onClose={onCerrar} title={proveedor.nombre} size="lg" showDivider>
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3, mt: 1 }}>
-        <Stack direction="row" alignItems="center" justifyContent="space-between">
+        <Stack sx={{ alignItems: 'center', justifyContent: 'space-between' }} direction="row">
           <Typography variant="subtitle1">Estado</Typography>
           <StatusBadge variant={estadoVisualVariant[estadoVisual]}>{estadoVisual}</StatusBadge>
         </Stack>
@@ -42,7 +42,7 @@ export function DetalleProveedor({ open, proveedor, onEditar, onCerrar }) {
           </Box>
         </Box>
 
-        <Stack direction="row" justifyContent="flex-end" spacing={1}>
+        <Stack sx={{ justifyContent: 'flex-end' }} direction="row" spacing={1}>
           <Button variant="ghost" size="sm" onClick={onCerrar}>
             Cerrar
           </Button>

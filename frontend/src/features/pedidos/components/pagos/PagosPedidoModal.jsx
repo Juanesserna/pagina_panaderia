@@ -92,7 +92,7 @@ export default function PagosPedidoModal({ pagos }) {
             ))}
           </Box>
 
-          <Stack direction="row" justifyContent="flex-end" spacing={1} sx={{ pt: 1 }}>
+          <Stack direction="row" spacing={1} sx={{ justifyContent: 'flex-end', pt: 1 }}>
             <Button variant="secondary" size="sm" onClick={cerrar}>
               Cerrar
             </Button>

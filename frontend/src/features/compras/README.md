@@ -10,12 +10,11 @@ compras/
 ├── components/                    piezas visuales; todo viene de '@shared/ui', nada de copias locales
 │   ├── ComprasKpis · ComprasToolbar · FiltrosComprasPanel · ComprasTable
 │   ├── NuevaCompraModal (+ ItemCompraForm) · DetalleCompraModal
-│   ├── CambiarEstadoModal · ExportarComprasModal · EliminarCompraModal
-│   └── Campo (etiqueta + control) · CompraNotificaciones (toasts)
+│   ├── CambiarEstadoModal · ExportarComprasModal
+│   └── Campo (etiqueta + control)   (los toasts son los compartidos: @shared/notifications)
 ├── hooks/
 │   ├── useCompras.js              carga, búsqueda, filtros, orden, paginación, KPIs y operaciones
-│   ├── useNuevaCompraForm.js      estado del formulario "Nueva orden de compra"
-│   └── useNotificaciones.js       toasts que se cierran solos
+│   └── useNuevaCompraForm.js      estado del formulario "Nueva orden de compra"
 ├── services/comprasService.js     acceso a datos (hoy simula una API con los mocks); lee proveedores e insumos de sus módulos
 ├── constants/compras.constants.js estados, variantes, categorías, PAGE_SIZE, filtros vacíos
 ├── mocks/comprasMockData.js       datos de ejemplo (TEMPORAL: se borra al conectar la API)

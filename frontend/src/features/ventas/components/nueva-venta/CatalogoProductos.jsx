@@ -3,6 +3,7 @@ import { IconPlus, IconSearch } from '@tabler/icons-react'
 import { Button, ImageWithFallback, Input } from '@shared/ui'
 import { productoSinStock } from '../../utils/ventasHelpers'
 import FilterLabel from '../FilterLabel'
+import { formatearMoneda } from '@shared/utils/moneda'
 
 // Catálogo (grilla de productos) + buscador debajo.
 export default function CatalogoProductos({ productos, busqueda, onBusquedaChange, onAgregar, onAgregarPrimero }) {
@@ -61,7 +62,7 @@ export default function CatalogoProductos({ productos, busqueda, onBusquedaChang
                 </Box>
               )}
               <Typography variant="body1">{p.nombre}</Typography>
-              <Typography variant="subtitle2">${p.precio.toFixed(2)}</Typography>
+              <Typography variant="subtitle2">{formatearMoneda(p.precio)}</Typography>
             </Box>
           )
         })}

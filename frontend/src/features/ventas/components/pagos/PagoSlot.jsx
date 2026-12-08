@@ -1,6 +1,7 @@
 import { Box, Stack, Typography } from '@mui/material'
 import { IconUpload } from '@tabler/icons-react'
 import { Button, ImageWithFallback } from '@shared/ui'
+import { formatearMoneda } from '@shared/utils/moneda'
 
 // Un comprobante de pago (porcentaje + monto) con su imagen o botón para subirla.
 export default function PagoSlot({ slot, cantidadPagos, montoPorPago, abono, onSubir }) {
@@ -17,7 +18,7 @@ export default function PagoSlot({ slot, cantidadPagos, montoPorPago, abono, onS
         p: 1.25,
       }}
     >
-      <Typography variant="body2">{100 / cantidadPagos}% · ${montoPorPago.toFixed(2)}</Typography>
+      <Typography variant="body2">{100 / cantidadPagos}% · {formatearMoneda(montoPorPago)}</Typography>
 
       {abono ? (
         <>
@@ -31,7 +32,7 @@ export default function PagoSlot({ slot, cantidadPagos, montoPorPago, abono, onS
               style={{ width: '100%', height: 130, objectFit: 'cover', display: 'block' }}
             />
           </Box>
-          <Stack direction="row" justifyContent="space-between" alignItems="center">
+          <Stack sx={{ justifyContent: 'space-between', alignItems: 'center' }} direction="row">
             <Typography variant="caption" sx={{ color: 'text.dim' }}>{abono.fecha}</Typography>
             <Button variant="ghost" size="sm" leftIcon={<IconUpload size={12} />} onClick={() => onSubir(slot)}>
               Reemplazar

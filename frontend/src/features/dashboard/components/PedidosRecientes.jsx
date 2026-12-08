@@ -9,7 +9,7 @@ const columns = [
     header: 'Pedido',
     accessor: (r) => (
       <Typography variant="mono" sx={{ color: 'text.primary' }}>
-        #{r.id}
+        {r.id}
       </Typography>
     ),
   },

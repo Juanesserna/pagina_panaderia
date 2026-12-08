@@ -16,14 +16,14 @@ export function Modal({ open, onClose, title, size = 'md', children, sx, content
       onClose={onClose}
       maxWidth={maxWidthBySize[size] || 'sm'}
       fullWidth
-      PaperProps={{
+      slotProps={{ paper: {
         sx: {
           borderRadius: 2.5,
           bgcolor: 'background.paper',
           overflow: 'hidden',
           ...sx,
         },
-      }}
+      } }}
     >
       <DialogTitle sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', pr: 1.5, flexShrink: 0 }}>
         <Box component="span" sx={{ typography: 'h6', color: 'text.primary' }}>

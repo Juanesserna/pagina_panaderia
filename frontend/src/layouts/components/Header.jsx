@@ -83,14 +83,14 @@ export function Header({ page }) {
           onClose={() => setUserAnchor(null)}
           anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
           transformOrigin={{ vertical: "top", horizontal: "right" }}
-          PaperProps={{
+          slotProps={{ paper: {
             sx: {
               width: 260,
               mt: 1,
               bgcolor: theme.palette.background.paper,
               border: `1px solid ${theme.palette.divider}`,
             },
-          }}
+          } }}
         >
           <Box sx={{ px: 2, py: 1.5, borderBottom: `1px solid ${theme.palette.divider}` }}>
             <Typography sx={{ fontSize: 14, fontWeight: 600 }}>{usuario?.nombre || "Mi perfil"}</Typography>

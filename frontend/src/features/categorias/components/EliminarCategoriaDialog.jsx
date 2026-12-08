@@ -8,7 +8,7 @@ export default function EliminarCategoriaDialog({ open, onClose, onConfirm, nomb
         <Typography variant="body1">
           ¿Seguro que deseas eliminar "{nombreCategoria}"? Esta acción no se puede deshacer.
         </Typography>
-        <Stack direction="row" justifyContent="flex-end" spacing={1}>
+        <Stack sx={{ justifyContent: 'flex-end' }} direction="row" spacing={1}>
           <Button variant="ghost" onClick={onClose}>
             Cancelar
           </Button>

@@ -67,7 +67,7 @@ export function InsumosPage() {
       <InsumosKpis kpis={kpis} />
 
       <Box sx={{ borderRadius: 2.5, overflow: 'hidden', bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider' }}>
-        <Stack direction="row" flexWrap="wrap" alignItems="center" sx={{ px: 2.5, py: 2 }}>
+        <Stack direction="row" sx={{ flexWrap: 'wrap', alignItems: 'center', px: 2.5, py: 2 }}>
           <Typography variant="h6" sx={{ mr: 'auto' }}>
             Registro de insumos
           </Typography>

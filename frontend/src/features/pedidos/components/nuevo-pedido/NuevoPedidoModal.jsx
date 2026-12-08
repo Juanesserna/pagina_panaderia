@@ -64,7 +64,7 @@ export default function NuevoPedidoModal({ nuevoPedido: np }) {
           />
         </Box>
 
-        <Stack direction="row" justifyContent="flex-end" spacing={1}>
+        <Stack sx={{ justifyContent: 'flex-end' }} direction="row" spacing={1}>
           <Button variant="secondary" size="sm" onClick={np.cerrar}>
             Cancelar
           </Button>

@@ -45,7 +45,7 @@ export function getPedidosColumns({ ordenDePedido, onCambiarEstado, onPagos, onV
         // Tarea 4: Bloqueo estricto si está Anulado
         const bloqueado = r.estado === 'anulado'
         return (
-          <Stack direction="row" alignItems="center" spacing={0.75}>
+          <Stack sx={{ alignItems: 'center' }} direction="row" spacing={0.75}>
             <StatusBadge variant={estadoVariant[r.estado]} dot>
               {cap(r.estado)}
             </StatusBadge>

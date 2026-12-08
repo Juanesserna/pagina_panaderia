@@ -14,7 +14,7 @@ import {
 export const capitalizar = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : '')
 
 // 319330 → "$319.330"
-export const formatearMoneda = (valor) => `$${(Number(valor) || 0).toLocaleString('es-CO')}`
+export { formatearMoneda } from '@shared/utils/moneda'
 
 // ---------- Fechas ----------
 

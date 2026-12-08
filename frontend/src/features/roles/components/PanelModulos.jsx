@@ -57,7 +57,7 @@ export default function PanelModulos({
                 </Box>
                 <Box component="span" sx={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap',
                   columnGap: 0.75, rowGap: 0.125, minWidth: 0, textAlign: 'left' }}>
-                  <Typography component="span" variant="body2" fontWeight={seleccionado ? 700 : 600}
+                  <Typography component="span" variant="body2"
                     color={disabled ? 'text.disabled' : 'text.primary'} sx={{ overflowWrap: 'anywhere', lineHeight: 1.3 }}>
                     {nombre}
                   </Typography>
@@ -83,7 +83,7 @@ export default function PanelModulos({
         <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 0.5, color: 'primary.main', mb: 0.25 }}>
           <IconoActivo size={18} aria-hidden="true" />
           <Typography id={idPanel + '-titulo'} component="h4" variant="body2" color="text.primary"
-            fontWeight={700} aria-live="polite">
+ aria-live="polite">
             {activo}
           </Typography>
         </Box>

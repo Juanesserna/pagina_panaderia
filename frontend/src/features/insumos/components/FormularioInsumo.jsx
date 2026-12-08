@@ -124,7 +124,7 @@ function CuerpoFormulario({ modo, insumo, onGuardar, onCancelar }) {
         )}
       </Box>
 
-      <Stack direction="row" justifyContent="flex-end" spacing={1}>
+      <Stack sx={{ justifyContent: 'flex-end' }} direction="row" spacing={1}>
         <Button variant="ghost" size="sm" onClick={onCancelar}>
           Cancelar
         </Button>

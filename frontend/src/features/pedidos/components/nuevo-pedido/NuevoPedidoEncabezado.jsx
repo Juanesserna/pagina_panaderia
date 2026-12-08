@@ -64,14 +64,14 @@ export default function NuevoPedidoEncabezado({
               {...params}
               placeholder="Buscar cliente…"
               sx={autocompleteSx}
-              InputProps={{
+              slotProps={{ input: {
                 ...(params.InputProps || {}),
                 startAdornment: (
                   <InputAdornment position="start" sx={{ pl: 1, color: 'text.secondary' }}>
                     <IconSearch size={18} />
                   </InputAdornment>
                 ),
-              }}
+              } }}
             />
           )}
         />
