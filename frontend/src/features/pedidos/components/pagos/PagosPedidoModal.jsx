@@ -1,5 +1,6 @@
 import { Alert, Box, Stack, Typography } from '@mui/material'
 import { Button, Modal } from '@shared/ui'
+import { formatearMoneda } from '@shared/utils/moneda'
 import { motivoBloqueoPago, obtenerNombreCliente } from '../../utils/pedidosHelpers'
 import FilterLabel from '../FilterLabel'
 import PagoSlotPedido from './PagoSlotPedido'
@@ -15,6 +16,7 @@ export default function PagosPedidoModal({ pagos }) {
     comprobanteDeSlot,
     cantidadPagos,
     slots,
+    subiendo,
     montoPorPago,
     totalPedido,
     totalPagado,
@@ -25,7 +27,7 @@ export default function PagosPedidoModal({ pagos }) {
     <Modal open={abierto} onClose={cerrar} title="Comprobantes y abonos del pedido" size="md" showDivider>
       {pedido && (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.75 }}>
-          <input ref={inputRef} type="file" accept="image/*" hidden onChange={handleImagenSeleccionada} />
+          <input ref={inputRef} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={handleImagenSeleccionada} />
 
           <Typography variant="body2">
             Pedido <b>{pedido.id}</b> · {obtenerNombreCliente(pedido)}
@@ -46,12 +48,12 @@ export default function PagosPedidoModal({ pagos }) {
           >
             <Box>
               <FilterLabel>Total pedido</FilterLabel>
-              <Typography variant="subtitle1">${totalPedido.toFixed(2)}</Typography>
+              <Typography variant="subtitle1">{formatearMoneda(totalPedido)}</Typography>
             </Box>
             <Box>
               <FilterLabel>Total pagado</FilterLabel>
               <Typography variant="subtitle1" sx={{ color: totalPagado > 0 ? 'success.main' : 'text.primary' }}>
-                ${totalPagado.toFixed(2)}
+                {formatearMoneda(totalPagado)}
               </Typography>
             </Box>
             <Box>
@@ -60,14 +62,14 @@ export default function PagosPedidoModal({ pagos }) {
                 variant="subtitle1"
                 sx={{ color: diferenciaPorPagar <= 0 ? 'success.main' : 'warning.main' }}
               >
-                ${diferenciaPorPagar.toFixed(2)}
+                {formatearMoneda(diferenciaPorPagar)}
               </Typography>
             </Box>
           </Box>
 
           {pedido.estado !== 'anulado' && (
             <Alert severity={motivoBloqueoPago(pedido) ? 'warning' : 'success'}>
-              {motivoBloqueoPago(pedido) ?? 'El pago mínimo está cubierto: se puede iniciar la producción'}.
+              {motivoBloqueoPago(pedido) ?? 'El pago mínimo está cubierto: se puede iniciar la producción y entregar'}.
             </Alert>
           )}
 
@@ -87,6 +89,7 @@ export default function PagosPedidoModal({ pagos }) {
                 cantidadPagos={cantidadPagos}
                 montoPorPago={montoPorPago}
                 abono={comprobanteDeSlot(slot)}
+                bloqueado={pedido.estado === 'anulado' || subiendo || (slot === 2 && !comprobanteDeSlot(1))}
                 onSubir={solicitarComprobante}
               />
             ))}

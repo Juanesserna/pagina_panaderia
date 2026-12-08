@@ -1,3 +1,4 @@
+import { formatearMoneda } from '@shared/utils/moneda'
 import { estadoOptions } from '../constants/pedidos.constants'
 
 const pad = (n) => String(n).padStart(2, '0')
@@ -10,7 +11,6 @@ export const normalizarTexto = (s) =>
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
 
-export const contieneCaracterEspecial = (texto) => /[^a-zA-Z0-9À-ÿ\s]/.test(texto || '')
 
 // Comprobantes / pagos permitidos (pagoUnico = true -> 1 pago 100%, false -> 2 abonos 50%)
 export const pagosPermitidos = (pedido) => (pedido?.pagoUnico === false ? 2 : 1)
@@ -21,8 +21,8 @@ export const pagosPermitidos = (pedido) => (pedido?.pagoUnico === false ? 2 : 1)
 export const textoEntrega = (pedido) =>
   pedido?.fechaEntrega ? `${pedido.fechaEntrega} ${pedido.horaEntrega || '00:00'}` : null
 
-// De los campos del formulario ("YYYY-MM-DD", "HH:mm") a Date, o null si faltan.
-export const entregaDesdeCampos = (fecha, hora) => (fecha && hora ? new Date(`${fecha}T${hora}:00`) : null)
+// De los campos del formulario ("YYYY-MM-DD", "HH:mm", hora de Colombia: UTC−5 todo el año) a Date, o null si faltan.
+export const entregaDesdeCampos = (fecha, hora) => (fecha && hora ? new Date(`${fecha}T${hora}:00-05:00`) : null)
 
 // "YYYY-MM-DD" -> "DD/MM/YYYY"
 export const fechaDesdeCampo = (fecha) => fecha.split('-').reverse().join('/')
@@ -37,14 +37,6 @@ export const errorEntrega = (fecha, hora, ahora = Date.now()) => {
 // ---------- Seguridad ----------
 
 export const esAdministrador = (usuario) => ['admin', 'gerente'].includes((usuario?.rol || '').toLowerCase())
-
-// Validación para anular: devuelve el error, o null si es correcta.
-// TEMPORAL: sin backend no hay contra qué comparar la contraseña; solo se exige que no esté vacía.
-export const errorSeguridadAnulacion = (usuario, password) => {
-  if (!esAdministrador(usuario)) return 'Solo el Administrador o Gerente puede anular pedidos'
-  if (!password?.trim()) return 'Debe ingresar la contraseña de administrador'
-  return null
-}
 
 // Tarea 4: Bloqueo estricto si está Anulado
 export const esTransicionValida = (estadoActual, nuevoEstado) => {
@@ -64,14 +56,6 @@ export const obtenerNombreCliente = (pedido) => {
   return pedido.usuario || 'Cliente general'
 }
 
-export const siguienteIdPedido = (pedidos = []) => {
-  const maxNum = pedidos.reduce((max, p) => {
-    const n = parseInt(String(p.id || '').replace(/\D/g, ''), 10) || 0
-    return Math.max(max, n)
-  }, 100)
-  return String(maxNum + 1)
-}
-
 export const fechaHoyFormateada = () => {
   const ahora = new Date()
   return `${pad(ahora.getDate())}/${pad(ahora.getMonth() + 1)}/${ahora.getFullYear()}`
@@ -80,12 +64,6 @@ export const fechaHoyFormateada = () => {
 export const horaActualFormateada = () => {
   const ahora = new Date()
   return `${pad(ahora.getHours())}:${pad(ahora.getMinutes())}`
-}
-
-export const productoSinStock = (producto) => {
-  if (!producto) return false
-  if (typeof producto.stock === 'number') return producto.stock <= 0
-  return normalizarTexto(producto.nombre) === 'pan frances'
 }
 
 // Tarea 5: Visualizar resumen financiero del pedido
@@ -140,7 +118,7 @@ export const motivoBloqueoPago = (pedido) => {
   if (totalPagado > 0 && totalPagado >= totalPedido * PAGO_MINIMO) return null
   const requisito =
     pagosPermitidos(pedido) === 1 ? 'la captura del pago único (100%)' : 'al menos la primera captura (50%)'
-  return `Para iniciar la producción se requiere ${requisito}. Saldo pendiente: $${diferenciaPorPagar.toFixed(2)}`
+  return `Para iniciar la producción o entregar se requiere ${requisito}. Saldo pendiente: ${formatearMoneda(diferenciaPorPagar)}`
 }
 
 export const estaCerrado = (pedido) => pedido.estado === 'anulado' || pedido.estado === 'completado'

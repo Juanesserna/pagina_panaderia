@@ -1,11 +1,12 @@
 import { Alert, Box, Divider, Stack } from '@mui/material'
 import { formatDuracion } from '@features/produccion/utils/produccionHelpers'
+import CatalogoProductos from '@features/ventas/components/nueva-venta/CatalogoProductos'
+import ResumenVenta from '@features/ventas/components/nueva-venta/ResumenVenta'
 import { Button, Modal } from '@shared/ui'
-import CatalogoProductos from './CatalogoProductos'
 import NuevoPedidoEncabezado from './NuevoPedidoEncabezado'
-import ResumenPedido from './ResumenPedido'
 
-// Modal master-detail: catálogo (izquierda) + resumen (derecha), idéntico al de Ventas.
+// Modal master-detail: catálogo (izquierda) + resumen (derecha), el mismo de Ventas.
+// En un pedido el catálogo no se limita al stock: se descuenta al completarlo.
 // `nuevoPedido` es lo que devuelve useNuevoPedido().
 export default function NuevoPedidoModal({ nuevoPedido: np }) {
   return (
@@ -13,19 +14,15 @@ export default function NuevoPedidoModal({ nuevoPedido: np }) {
       open={np.abierto}
       onClose={np.cerrar}
       title="Nuevo pedido"
-      size="lg"
+      size="xl"
       showDivider
-      sx={{ width: '100%', maxWidth: 1100, minHeight: 600 }}
+      contentSx={{ maxHeight: '85vh' }}
     >
-      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5, mt: '20px' }}>
+      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5, mt: 1.5 }}>
         <NuevoPedidoEncabezado
-          id={np.id}
           fecha={np.fecha}
           hora={np.hora}
-          clientes={np.clientes}
-          cliente={np.cliente}
-          onClienteChange={np.setCliente}
-          onClienteInputChange={np.onClienteInputChange}
+          buscador={np.buscador}
           metodo={np.metodo}
           onMetodoChange={np.setMetodo}
           pagoDividido={np.pagoDividido}
@@ -49,15 +46,19 @@ export default function NuevoPedidoModal({ nuevoPedido: np }) {
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1.15fr 1fr' }, gap: 2.5, alignItems: 'stretch' }}>
           <CatalogoProductos
             productos={np.productosFiltrados}
+            cargando={np.cargandoCatalogo}
+            limitarAlStock={false}
             busqueda={np.busqueda}
             onBusquedaChange={np.onBusquedaChange}
             onAgregar={np.agregarProducto}
             onAgregarPrimero={np.agregarPrimeraCoincidencia}
           />
-          <ResumenPedido
+          <ResumenVenta
             items={np.items}
             total={np.total}
             puedeRegistrar={np.puedeRegistrar}
+            guardando={np.guardando}
+            textoBoton="Registrar pedido"
             onCantidad={np.actualizarCantidad}
             onQuitar={np.quitarProducto}
             onRegistrar={np.confirmar}

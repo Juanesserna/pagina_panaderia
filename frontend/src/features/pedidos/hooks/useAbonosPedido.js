@@ -1,69 +1,86 @@
-import { useState, useRef } from 'react'
+import { useRef, useState } from 'react'
+import { pedidosService } from '../services/pedidosService'
 import { calcularResumenFinanciero, pagosPermitidos } from '../utils/pedidosHelpers'
 
-export function useAbonosPedido({ onRegistrarAbono } = {}) {
-  const [pedido, setPedido] = useState(null)
-  const [slotActivo, setSlotActivo] = useState(null)
-  const inputRef = useRef(null)
+const MAX_BYTES = 2 * 1024 * 1024
+const TIPOS = ['image/png', 'image/jpeg', 'image/webp']
 
-  const abrir = (item) => {
+const leerComoDataUrl = (file) =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(reader.result)
+    reader.onerror = () => reject(new Error('No se pudo leer la imagen'))
+    reader.readAsDataURL(file)
+  })
+
+// Comprobantes de un pedido: 1 (100 %) o 2 (50 % c/u). Al abrir se pide el detalle, que trae los enlaces
+// de las imágenes (vencen a los pocos minutos). El backend pasa el pedido a "pago parcial" si aún falta saldo.
+export function useAbonosPedido({ mostrarNotificacion }) {
+  const [pedido, setPedido] = useState(null)
+  const [subiendo, setSubiendo] = useState(false)
+  const inputRef = useRef(null)
+  const slotRef = useRef(null)
+
+  const abrir = async (item) => {
     setPedido(item)
-    setSlotActivo(null)
+    const detalle = await pedidosService.detalle(item.id)
+    if (detalle) setPedido((actual) => (actual?.id === detalle.id ? detalle : actual))
   }
 
   const cerrar = () => {
     setPedido(null)
-    setSlotActivo(null)
+    slotRef.current = null
   }
 
   const solicitarComprobante = (slot) => {
-    setSlotActivo(slot)
+    slotRef.current = slot
     inputRef.current?.click()
   }
 
-  const handleImagenSeleccionada = (e) => {
+  const handleImagenSeleccionada = async (e) => {
     const file = e.target.files?.[0]
-    if (!file || !pedido || !slotActivo) return
-
-    const reader = new FileReader()
-    reader.onload = async () => {
-      const url = reader.result
-      await onRegistrarAbono?.(pedido.id, slotActivo, url)
-      // Actualiza referencia local del pedido
-      setPedido((prev) => {
-        if (!prev) return null
-        const abonos = prev.abonos ? [...prev.abonos] : []
-        const idx = abonos.findIndex((a) => a.slot === slotActivo)
-        const nuevoAbono = {
-          id: `AB-${String(prev.id).replace(/\D/g, '') || prev.id}-${slotActivo}`,
-          slot: slotActivo,
-          monto: prev.total / (prev.pagoUnico ? 1 : 2),
-          urlComprobante: url,
-          fecha: new Date().toLocaleString(),
-        }
-        if (idx >= 0) abonos[idx] = nuevoAbono
-        else abonos.push(nuevoAbono)
-        return { ...prev, abonos }
-      })
-    }
-    reader.readAsDataURL(file)
+    const slot = slotRef.current
     e.target.value = ''
+    slotRef.current = null
+    if (!file || !slot || !pedido) return
+    if (!TIPOS.includes(file.type)) {
+      mostrarNotificacion('error', 'Formato no permitido', 'El comprobante debe ser una imagen PNG, JPG o WEBP')
+      return
+    }
+    if (file.size > MAX_BYTES) {
+      mostrarNotificacion('error', 'Imagen muy pesada', 'El comprobante no puede pasar de 2 MB')
+      return
+    }
+
+    setSubiendo(true)
+    try {
+      const res = await pedidosService.subirComprobante(pedido.id, slot, await leerComoDataUrl(file))
+      if (!res.ok) {
+        mostrarNotificacion('error', 'No se guardó el comprobante', res.error)
+        return
+      }
+      setPedido(res.pedido)
+      mostrarNotificacion('exito', 'Comprobante guardado', `Se guardó el comprobante del pedido ${pedido.id}`)
+    } catch (error) {
+      mostrarNotificacion('error', 'No se guardó el comprobante', error.message)
+    } finally {
+      setSubiendo(false)
+    }
   }
 
-  const comprobanteDeSlot = (slot) => {
-    return pedido?.abonos?.find((a) => a.slot === slot) || null
-  }
+  const comprobanteDeSlot = (slot) => pedido?.abonos?.find((a) => a.slot === slot) ?? null
 
   const resumen = calcularResumenFinanciero(pedido)
   const cantidadPagos = pagosPermitidos(pedido)
   const slots = Array.from({ length: cantidadPagos }, (_, i) => i + 1)
-  const montoPorPago = cantidadPagos > 0 ? (pedido?.total || 0) / cantidadPagos : (pedido?.total || 0)
+  const montoPorPago = (pedido?.total || 0) / cantidadPagos
 
   return {
     abierto: Boolean(pedido),
     pedido,
     abrir,
     cerrar,
+    subiendo,
     inputRef,
     solicitarComprobante,
     handleImagenSeleccionada,
@@ -77,4 +94,3 @@ export function useAbonosPedido({ onRegistrarAbono } = {}) {
     porcentajePagado: resumen.porcentajePagado,
   }
 }
-

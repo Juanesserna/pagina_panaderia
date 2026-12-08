@@ -2,7 +2,6 @@ import { Box, Divider, Stack } from '@mui/material'
 import { Button, Modal } from '@shared/ui'
 import CatalogoProductos from './CatalogoProductos'
 import NuevaVentaEncabezado from './NuevaVentaEncabezado'
-import NuevoClienteModal from './NuevoClienteModal'
 import ResumenVenta from './ResumenVenta'
 
 // Modal master-detail: catálogo (izquierda) + resumen (derecha).
@@ -21,12 +20,7 @@ export default function NuevaVentaModal({ nuevaVenta: nv }) {
         <NuevaVentaEncabezado
           fecha={nv.fecha}
           hora={nv.hora}
-          clientes={nv.clientes}
-          cliente={nv.cliente}
-          textoCliente={nv.textoCliente}
-          onClienteChange={nv.setCliente}
-          onClienteInputChange={nv.onClienteInputChange}
-          onCrearCliente={nv.abrirNuevoCliente}
+          buscador={nv.buscador}
           metodo={nv.metodo}
           onMetodoChange={nv.setMetodo}
         />
@@ -59,13 +53,6 @@ export default function NuevaVentaModal({ nuevaVenta: nv }) {
           </Button>
         </Stack>
       </Box>
-
-      <NuevoClienteModal
-        datos={nv.nuevoCliente}
-        onCambiar={nv.cambiarNuevoCliente}
-        onCancelar={nv.cancelarNuevoCliente}
-        onGuardar={nv.guardarNuevoCliente}
-      />
     </Modal>
   )
 }

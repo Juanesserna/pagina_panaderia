@@ -1,6 +1,7 @@
 import { Box, IconButton, Stack, Typography } from '@mui/material'
 import { IconReceipt, IconToggleRight, IconToolsKitchen2 } from '@tabler/icons-react'
 import { Button, StatusBadge } from '@shared/ui'
+import { formatearMoneda } from '@shared/utils/moneda'
 import { estadoVariant } from '../constants/pedidos.constants'
 import { cap, estaCerrado, obtenerNombreCliente, textoEntrega } from '../utils/pedidosHelpers'
 
@@ -36,7 +37,7 @@ export function getPedidosColumns({ ordenDePedido, onCambiarEstado, onPagos, onV
       header: 'Total',
       align: 'right',
       sortable: true,
-      accessor: (r) => <Typography variant="subtitle2">${r.total?.toFixed(2)}</Typography>,
+      accessor: (r) => <Typography variant="subtitle2">{formatearMoneda(r.total ?? 0)}</Typography>,
     },
     {
       key: 'estado',

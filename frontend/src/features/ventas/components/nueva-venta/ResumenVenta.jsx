@@ -5,7 +5,9 @@ import FilterLabel from '../FilterLabel'
 import { formatearMoneda } from '@shared/utils/moneda'
 
 // Resumen de la venta: único lugar donde se modifica la cantidad.
-export default function ResumenVenta({ items, total, puedeRegistrar, guardando, onCantidad, onQuitar, onRegistrar }) {
+export default function ResumenVenta({
+  items, total, puedeRegistrar, guardando, onCantidad, onQuitar, onRegistrar, textoBoton = 'Registrar venta',
+}) {
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.25, minWidth: 0, width: '100%' }}>
       <FilterLabel>Resumen</FilterLabel>
@@ -40,7 +42,7 @@ export default function ResumenVenta({ items, total, puedeRegistrar, guardando, 
       </Box>
 
       <Button variant="primary" size="sm" fullWidth disabled={!puedeRegistrar} onClick={onRegistrar}>
-        {guardando ? 'Registrando…' : 'Registrar venta'}
+        {guardando ? 'Registrando…' : textoBoton}
       </Button>
     </Box>
   )

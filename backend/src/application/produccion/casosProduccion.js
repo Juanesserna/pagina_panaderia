@@ -92,7 +92,8 @@ export function crearCasosProduccion({
         .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
     },
 
-    async crear(datos) {
+    // idPedido: la orden se genera desde ese pedido y queda ligada a él (una activa por pedido)
+    async crear(datos, { idPedido = null } = {}) {
       const items = prepararItems(datos.items)
       const productos = []
       for (const item of items) productos.push(await cargarProducto(item.idProducto, { agregando: true }))
@@ -102,6 +103,7 @@ export function crearCasosProduccion({
         fechaSolicitud: ahora,
         fechaPrevista,
         items: await conNecesidades(items, productos),
+        idPedido,
       })
       return obtenerExistente(id)
     },

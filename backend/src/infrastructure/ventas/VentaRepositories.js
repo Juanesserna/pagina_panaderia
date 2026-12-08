@@ -1,21 +1,25 @@
 import { ConflictError } from '../../domain/shared/errors.js'
-import { ESTADO_ANULADO, validarStock } from '../../domain/ventas/Venta.js'
+import { validarStock } from '../../domain/ventas/Venta.js'
+import { cancelarOrdenEnTx } from '../produccion/OrdenRepositories.js'
 
 // Ventas en memoria (tests o desarrollo sin DATABASE_URL) y en PostgreSQL
 // (tb_ventas + tb_ventas_detalle + tb_historial_venta). Ambos devuelven { id, fecha, canal, estado, metodo,
 // pagoUnico, fechaEntrega, cliente: { id, nombre, tipoDocumento, numeroDocumento, generico },
 // items: [{ idProducto, nombre, cantidad, precioUnitario }], comprobantes: [{ slot, fecha, ruta }],
 // historial: [{ estado, fecha, motivo }] } con las fechas en ISO.
-// Stock: al crear se revisa que alcance para toda la venta y se descuenta; al anular se devuelve.
+// Stock: crear(descontarStock) y cambiarEstado(stock: 'descontar' | 'devolver') revisan que alcance para
+// toda la venta antes de tocar nada. cambiarEstado exige que la venta siga en estadoActual (si otra persona
+// la cambió mientras tanto → 409) y puede cancelar órdenes de producción en la misma transacción.
 
 const iso = (fecha) => (fecha ? new Date(fecha).toISOString() : null)
-const YA_ANULADA = 'La venta ya está anulada.'
+const CAMBIADA = 'El registro cambió de estado mientras tanto. Recarga e intenta de nuevo.'
 
 export class VentaRepositoryInMemory {
   // El stock vive en el repositorio de productos y los clientes en el suyo
-  constructor({ productoRepository, clienteRepository }) {
+  constructor({ productoRepository, clienteRepository, ordenRepository = null }) {
     this.productos = productoRepository
     this.clientes = clienteRepository
+    this.ordenes = ordenRepository
     this.datos = []
     this.siguienteId = 1
   }
@@ -43,25 +47,36 @@ export class VentaRepositoryInMemory {
     return this.completar(this.datos.find((v) => v.id === Number(id)))
   }
 
-  async crear({ fecha, canal, metodo, pagoUnico, idCliente, lineas }) {
-    validarStock(lineas, new Map(lineas.map((l) => {
+  stockDe(lineas) {
+    return new Map(lineas.map((l) => {
       const p = this.producto(l.idProducto)
       return [l.idProducto, { nombre: p?.nombre, stock: p?.stock ?? 0 }]
-    })))
-    for (const l of lineas) this.producto(l.idProducto).stock -= l.cantidad
+    }))
+  }
+
+  async crear({ fecha, canal, metodo, pagoUnico, fechaEntrega = null, idCliente, lineas, descontarStock = true }) {
+    if (descontarStock) {
+      validarStock(lineas, this.stockDe(lineas))
+      for (const l of lineas) this.producto(l.idProducto).stock -= l.cantidad
+    }
     const id = this.siguienteId++
     this.datos.push({
-      id, fecha: iso(fecha), canal, estado: 'pendiente', metodo, pagoUnico, fechaEntrega: null, idCliente,
+      id, fecha: iso(fecha), canal, estado: 'pendiente', metodo, pagoUnico, fechaEntrega: iso(fechaEntrega), idCliente,
       lineas: lineas.map(({ idProducto, cantidad, precioUnitario }) => ({ idProducto, cantidad, precioUnitario })),
       comprobantes: [], historial: [{ estado: 'pendiente', fecha: iso(fecha), motivo: null }],
     })
     return id
   }
 
-  async cambiarEstado(id, { estado, motivo, ahora, devolverStock }) {
+  async cambiarEstado(id, { estadoActual, estado, motivo, ahora, stock = null, cancelarOrdenes = [] }) {
     const venta = this.datos.find((v) => v.id === Number(id))
-    if (venta.estado === ESTADO_ANULADO) throw new ConflictError(YA_ANULADA)
-    if (devolverStock) for (const l of venta.lineas) this.producto(l.idProducto).stock += l.cantidad
+    if (venta.estado !== estadoActual) throw new ConflictError(CAMBIADA)
+    if (stock === 'descontar') {
+      validarStock(venta.lineas, this.stockDe(venta.lineas))
+      for (const l of venta.lineas) this.producto(l.idProducto).stock -= l.cantidad
+    }
+    if (stock === 'devolver') for (const l of venta.lineas) this.producto(l.idProducto).stock += l.cantidad
+    for (const idOrden of cancelarOrdenes) await this.ordenes.cancelar(idOrden, { ahora })
     venta.estado = estado
     venta.historial.push({ estado, fecha: iso(ahora), motivo })
   }
@@ -124,6 +139,19 @@ const registrarEstado = (tx, idVenta, estado, fecha, motivo, idUsuario) =>
     [idVenta, estado, fecha, motivo, idUsuario]
   )
 
+// Bloquea los productos (nadie más vende ese stock mientras tanto), revisa que alcance y lo descuenta
+async function descontar(tx, lineas) {
+  const { rows: productos } = await tx.query(
+    `SELECT id_producto, nombre, stock_actual FROM tb_producto WHERE id_producto = ANY($1::int[])
+     ORDER BY id_producto FOR UPDATE`,
+    [lineas.map((l) => l.idProducto)]
+  )
+  validarStock(lineas, new Map(productos.map((p) => [p.id_producto, { nombre: p.nombre, stock: Number(p.stock_actual) }])))
+  for (const l of lineas) {
+    await tx.query('UPDATE tb_producto SET stock_actual = stock_actual - $2 WHERE id_producto = $1', [l.idProducto, l.cantidad])
+  }
+}
+
 export class VentaRepositoryPostgres {
   constructor({ db }) {
     this.db = db
@@ -139,22 +167,13 @@ export class VentaRepositoryPostgres {
     return rows[0] ? desdeFila(rows[0]) : null
   }
 
-  // Bloquea los productos (nadie más vende ese stock mientras tanto), revisa que alcance y lo descuenta
-  async crear({ fecha, canal, metodo, pagoUnico, idCliente, idUsuario, lineas }) {
+  async crear({ fecha, canal, metodo, pagoUnico, fechaEntrega = null, idCliente, idUsuario, lineas, descontarStock = true }) {
     return this.db.conTransaccion(async (tx) => {
-      const { rows: productos } = await tx.query(
-        `SELECT id_producto, nombre, stock_actual FROM tb_producto WHERE id_producto = ANY($1::int[])
-         ORDER BY id_producto FOR UPDATE`,
-        [lineas.map((l) => l.idProducto)]
-      )
-      validarStock(lineas, new Map(productos.map((p) => [p.id_producto, { nombre: p.nombre, stock: Number(p.stock_actual) }])))
-      for (const l of lineas) {
-        await tx.query('UPDATE tb_producto SET stock_actual = stock_actual - $2 WHERE id_producto = $1', [l.idProducto, l.cantidad])
-      }
+      if (descontarStock) await descontar(tx, lineas)
       const { rows } = await tx.query(
-        `INSERT INTO tb_ventas (fecha, estado, id_cliente, metodo_pago, canal, pago_unico)
-         VALUES ($1, 'pendiente', $2, $3, $4, $5) RETURNING id_venta`,
-        [fecha, idCliente, metodo, canal, pagoUnico]
+        `INSERT INTO tb_ventas (fecha, fecha_entrega, estado, id_cliente, metodo_pago, canal, pago_unico)
+         VALUES ($1, $2, 'pendiente', $3, $4, $5, $6) RETURNING id_venta`,
+        [fecha, fechaEntrega, idCliente, metodo, canal, pagoUnico]
       )
       const id = rows[0].id_venta
       for (const l of lineas) {
@@ -168,14 +187,19 @@ export class VentaRepositoryPostgres {
     })
   }
 
-  // La condición "no anulada" evita devolver el stock dos veces si dos personas anulan a la vez
-  async cambiarEstado(id, { estado, motivo, idUsuario, ahora, devolverStock }) {
+  // La condición "sigue en estadoActual" evita mover el stock dos veces si dos personas cambian el estado a la vez
+  async cambiarEstado(id, { estadoActual, estado, motivo, idUsuario, ahora, stock = null, cancelarOrdenes = [] }) {
     await this.db.conTransaccion(async (tx) => {
       const { rowCount } = await tx.query(
-        `UPDATE tb_ventas SET estado = $2 WHERE id_venta = $1 AND estado <> '${ESTADO_ANULADO}'`, [id, estado]
+        'UPDATE tb_ventas SET estado = $2 WHERE id_venta = $1 AND estado = $3', [id, estado, estadoActual]
       )
-      if (rowCount === 0) throw new ConflictError(YA_ANULADA)
-      if (devolverStock) {
+      if (rowCount === 0) throw new ConflictError(CAMBIADA)
+      if (stock === 'descontar') {
+        const { rows } = await tx.query('SELECT id_producto AS "idProducto", cantidad FROM tb_ventas_detalle WHERE id_venta = $1', [id])
+        await descontar(tx, rows)
+      }
+      for (const idOrden of cancelarOrdenes) await cancelarOrdenEnTx(tx, idOrden, ahora)
+      if (stock === 'devolver') {
         await tx.query(
           `UPDATE tb_producto p SET stock_actual = p.stock_actual + d.cantidad
            FROM tb_ventas_detalle d WHERE d.id_venta = $1 AND d.id_producto = p.id_producto`,

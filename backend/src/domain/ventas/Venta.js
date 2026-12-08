@@ -1,7 +1,6 @@
 import { ConflictError, ValidationError } from '../shared/errors.js'
 
-// Ventas (tb_ventas). Un pedido es una venta con canal "encargo" (fase 4.7b); aquí se manejan
-// las del panel (presencial) y las de la página.
+// Ventas (tb_ventas): presenciales, de la página y pedidos (canal "encargo", ver abajo).
 // Estados: pendiente → pago parcial → en proceso → completado. "anulado" es final; una venta
 // completada solo puede anularse. El stock del producto se descuenta al registrar la venta y vuelve al anularla.
 export const ESTADOS_VENTA = ['pendiente', 'pago parcial', 'en proceso', 'completado', 'anulado']
@@ -54,4 +53,28 @@ export function validarStock(lineas, stock) {
     const texto = faltantes.map((f) => `${f.nombre} (hay ${f.disponible}, se piden ${f.pedido})`).join(', ')
     throw new ConflictError(`No hay stock suficiente: ${texto}.`, faltantes)
   }
+}
+
+// ---------- Pedidos (canal "encargo") ----------
+// No descuentan stock al crearse: se fabrican por encargo. El stock se revisa y descuenta al pasar a
+// "completado" (entrega) y vuelve si se anula un pedido completado.
+
+export const ESTADOS_CON_PAGO_MINIMO = ['en proceso', 'completado']
+export const MAX_DIAS_ENTREGA = 180
+
+// Pago mínimo para producir o entregar: el primer comprobante (100 % en pago único, 50 % en pago dividido)
+export const tienePagoMinimo = (venta) => venta.comprobantes.some((c) => c.slot === 1)
+
+export const motivoSinPagoMinimo = (venta) =>
+  `El pedido ${venta.id} necesita ${venta.pagoUnico ? 'el comprobante del pago (100 %)' : 'al menos el primer comprobante (50 %)'} antes de producirse o entregarse.`
+
+// Fecha de entrega: posterior a este momento y dentro de los próximos MAX_DIAS_ENTREGA días
+export function validarEntrega(fechaEntrega, ahora) {
+  const entrega = new Date(fechaEntrega)
+  if (Number.isNaN(entrega.getTime())) throw new ValidationError('La fecha de entrega no es válida.')
+  if (entrega <= ahora) throw new ValidationError('La entrega debe ser posterior a este momento.')
+  if (entrega - ahora > MAX_DIAS_ENTREGA * 86_400_000) {
+    throw new ValidationError(`La entrega no puede ser a más de ${MAX_DIAS_ENTREGA} días.`)
+  }
+  return entrega
 }

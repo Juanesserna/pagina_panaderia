@@ -14,11 +14,16 @@ import { calcularFechaPrevista, repartirEnLotes, sumarNecesidades, validarDispon
 //
 // Orden automática (crearAutomatica): una por franja y día. Cada producto se agrega solo si sus insumos
 // alcanzan; los que no, se omiten. Si no queda ninguno, la orden no se crea.
+//
+// Orden de un pedido (crear con idPedido): queda ligada en tb_pedidos_ordenes. Un pedido tiene a lo sumo
+// una orden activa (no cancelada); se revisa con el pedido bloqueado para que dos personas no la dupliquen.
 
 const iso = (fecha) => (fecha ? new Date(fecha).toISOString() : null)
 const aMilesimas = (cantidad) => Math.round(Number(cantidad) * 1000)
 const YA_EXISTE = 'La franja ya tiene su orden automática.'
 const SIN_INSUMOS = 'No alcanzan los insumos para ningún producto automático de la franja.'
+const ultimoEstado = (orden) => orden.historial.at(-1)?.estado
+const yaTieneOrden = (idPedido, idOrden) => new ConflictError(`El pedido ${idPedido} ya tiene la orden ${idOrden}.`)
 
 export class OrdenRepositoryInMemory {
   // Los lotes viven en el repositorio de insumos y el stock en el de productos (como en Compras)
@@ -117,8 +122,13 @@ export class OrdenRepositoryInMemory {
     }
   }
 
-  async crear({ fechaSolicitud, fechaPrevista, items }) {
+  async crear({ fechaSolicitud, fechaPrevista, items, idPedido = null }) {
+    if (idPedido) {
+      const activa = this.ordenes.find((o) => o.idPedido === idPedido && ultimoEstado(o) !== 'cancelado')
+      if (activa) throw yaTieneOrden(idPedido, activa.id)
+    }
     const orden = await this.nuevaOrden({ fechaSolicitud, fechaPrevista, items })
+    orden.idPedido = idPedido
     this.consumir(orden, items) // si no alcanza, lanza antes de guardar la orden
     this.siguienteId++
     this.ordenes.push(orden)
@@ -253,8 +263,18 @@ export class OrdenRepositoryPostgres {
     return rows[0] ? desdeFila(rows[0]) : null
   }
 
-  async crear({ fechaSolicitud, fechaPrevista, items }) {
+  async crear({ fechaSolicitud, fechaPrevista, items, idPedido = null }) {
     return this.db.conTransaccion(async (tx) => {
+      if (idPedido) {
+        await tx.query('SELECT 1 FROM tb_ventas WHERE id_venta = $1 FOR UPDATE', [idPedido])
+        const { rows: activas } = await tx.query(
+          `SELECT po.id_orden FROM tb_pedidos_ordenes po
+           WHERE po.id_venta = $1 AND (SELECT h.estado FROM tb_historial h WHERE h.id_orden = po.id_orden
+                                       ORDER BY h.fecha_estado DESC, h.id_historial DESC LIMIT 1) <> 'cancelado'`,
+          [idPedido]
+        )
+        if (activas.length > 0) throw yaTieneOrden(idPedido, activas[0].id_orden)
+      }
       const { rows } = await tx.query(
         `INSERT INTO tb_ordenes_prod (automatica, fecha_solicitud, fecha_prevista, fecha_estado)
          VALUES (false, $1, $2, $1) RETURNING id_orden`,
@@ -264,6 +284,7 @@ export class OrdenRepositoryPostgres {
       await tx.query(`INSERT INTO tb_historial (id_orden, estado, fecha_estado) VALUES ($1, 'pendiente', $2)`, [id, fechaSolicitud])
       await insertarItems(tx, id, items.map((i) => ({ ...i, estado: 'pendiente', fechaEstado: fechaSolicitud })))
       await consumir(tx, id, items)
+      if (idPedido) await tx.query('INSERT INTO tb_pedidos_ordenes (id_venta, id_orden) VALUES ($1, $2)', [idPedido, id])
       return id
     })
   }
@@ -344,13 +365,7 @@ export class OrdenRepositoryPostgres {
   }
 
   async cancelar(id, { ahora }) {
-    await this.db.conTransaccion(async (tx) => {
-      const { rows } = await tx.query(
-        `SELECT id_producto FROM tb_ordenes_detalle WHERE id_orden = $1 AND estado_actual <> 'completado'`, [id]
-      )
-      await devolver(tx, id, rows.map((r) => r.id_producto))
-      await aplicarEstado(tx, id, 'cancelado', ahora)
-    })
+    await this.db.conTransaccion((tx) => cancelarOrdenEnTx(tx, id, ahora))
   }
 
   async eliminar(id) {
@@ -432,6 +447,15 @@ async function devolver(tx, idOrden, idProductos) {
     'DELETE FROM tb_consumo_lote WHERE id_orden = $1 AND ($2::int[] IS NULL OR id_producto = ANY($2::int[]))',
     [idOrden, idProductos]
   )
+}
+
+// Cancela dentro de una transacción ajena (al anular un pedido): devuelve los insumos de lo no completado
+export async function cancelarOrdenEnTx(tx, idOrden, ahora) {
+  const { rows } = await tx.query(
+    `SELECT id_producto FROM tb_ordenes_detalle WHERE id_orden = $1 AND estado_actual <> 'completado'`, [idOrden]
+  )
+  await devolver(tx, idOrden, rows.map((r) => r.id_producto))
+  await aplicarEstado(tx, idOrden, 'cancelado', ahora)
 }
 
 async function aplicarEstado(tx, idOrden, nuevoEstado, ahora) {
