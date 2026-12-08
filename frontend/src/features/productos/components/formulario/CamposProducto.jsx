@@ -227,39 +227,42 @@ export default function CamposProducto({
         mensajeError={mensajeError}
       />
 
-      <Box>
-        <FieldLabel required={esVendible} helperText={esVendible ? undefined : 'Opcional'}>
-          IMAGEN DEL PRODUCTO
-        </FieldLabel>
-        <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 2 }}>
-          <Input
-            placeholder="https://ejemplo.com/imagen.jpg"
-            value={formulario.imagen}
-            onChange={handleChange('imagen')}
-            onBlur={() => tocar('imagen')}
-          />
-          <Box sx={imagePreviewSx(theme)}>
-            {formulario.imagen ? (
-              <Box
-                component="img"
-                src={formulario.imagen}
-                alt="preview"
-                sx={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                onError={(e) => {
-                  e.currentTarget.style.display = 'none'
-                  e.currentTarget.parentElement.querySelector('svg').style.display = 'block'
-                }}
-              />
-            ) : null}
-            <IconPhoto
-              size={24}
-              color={theme.palette.text.secondary}
-              style={{ display: formulario.imagen ? 'none' : 'block' }}
+      {/* Solo los vendibles llevan imagen: se muestra en la tienda */}
+      {esVendible && (
+        <Box>
+          <FieldLabel required>
+            IMAGEN DEL PRODUCTO
+          </FieldLabel>
+          <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 2 }}>
+            <Input
+              placeholder="https://ejemplo.com/imagen.jpg"
+              value={formulario.imagen}
+              onChange={handleChange('imagen')}
+              onBlur={() => tocar('imagen')}
             />
+            <Box sx={imagePreviewSx(theme)}>
+              {formulario.imagen ? (
+                <Box
+                  component="img"
+                  src={formulario.imagen}
+                  alt="preview"
+                  sx={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                  onError={(e) => {
+                    e.currentTarget.style.display = 'none'
+                    e.currentTarget.parentElement.querySelector('svg').style.display = 'block'
+                  }}
+                />
+              ) : null}
+              <IconPhoto
+                size={24}
+                color={theme.palette.text.secondary}
+                style={{ display: formulario.imagen ? 'none' : 'block' }}
+              />
+            </Box>
           </Box>
+          {mensajeError('imagen')}
         </Box>
-        {mensajeError('imagen')}
-      </Box>
+      )}
 
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
         <FieldLabel required={false}>ESTADO</FieldLabel>
