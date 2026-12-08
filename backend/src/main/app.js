@@ -13,6 +13,7 @@ import { proveedoresRouter } from '../presentation/http/proveedores.routes.js'
 import { insumosRouter } from '../presentation/http/insumos.routes.js'
 import { comprasRouter } from '../presentation/http/compras.routes.js'
 import { produccionRouter } from '../presentation/http/produccion.routes.js'
+import { clientesRouter } from '../presentation/http/clientes.routes.js'
 import { requireAuth } from '../presentation/http/auth.middleware.js'
 import { errorHandler } from '../presentation/http/errorHandler.js'
 
@@ -24,7 +25,7 @@ export async function createApp(container) {
   app.use(cors({ origin: config.CORS_ORIGIN.split(',').map((s) => s.trim()) }))
 
   // Solo la ruta de comprobantes admite cuerpos grandes (imágenes base64); el resto, 100kb
-  app.use('/api/ventas/:id/pagos', express.json({ limit: '3mb' }))
+  app.use('/api/ventas/:id/comprobantes', express.json({ limit: '3mb' }))
   app.use('/api/pedidos/:id/pagos', express.json({ limit: '3mb' }))
   app.use(express.json({ limit: '100kb' }))
 
@@ -53,6 +54,7 @@ export async function createApp(container) {
   app.use('/api/insumos', insumosRouter(c.insumos))
   app.use('/api/compras', comprasRouter(c.compras))
   app.use('/api/produccion', produccionRouter(c.produccion))
+  app.use('/api/clientes', clientesRouter(c.clientes))
   app.use('/api/ventas', ventasRouter(c.ventas))
   app.use('/api/pedidos', pedidosRouter(c.pedidos))
   app.use('/api/productos', productosRouter(c.productos))

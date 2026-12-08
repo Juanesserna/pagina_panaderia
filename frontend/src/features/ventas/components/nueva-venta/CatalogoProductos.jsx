@@ -6,7 +6,7 @@ import FilterLabel from '../FilterLabel'
 import { formatearMoneda } from '@shared/utils/moneda'
 
 // Catálogo (grilla de productos) + buscador debajo.
-export default function CatalogoProductos({ productos, busqueda, onBusquedaChange, onAgregar, onAgregarPrimero }) {
+export default function CatalogoProductos({ productos, cargando, busqueda, onBusquedaChange, onAgregar, onAgregarPrimero }) {
   const puedeAgregarPrimero = Boolean(busqueda.trim()) && productos.length > 0
 
   return (
@@ -30,7 +30,7 @@ export default function CatalogoProductos({ productos, busqueda, onBusquedaChang
           const sinStock = productoSinStock(p)
           return (
             <Box
-              key={p.nombre}
+              key={p.id}
               component="button"
               type="button"
               onClick={() => onAgregar(p)}
@@ -63,13 +63,16 @@ export default function CatalogoProductos({ productos, busqueda, onBusquedaChang
               )}
               <Typography variant="body1">{p.nombre}</Typography>
               <Typography variant="subtitle2">{formatearMoneda(p.precio)}</Typography>
+              <Typography variant="caption" sx={{ color: sinStock ? 'error.main' : 'text.secondary' }}>
+                {sinStock ? 'Agotado' : `Stock: ${p.stock}`}
+              </Typography>
             </Box>
           )
         })}
         {productos.length === 0 && (
           <Box sx={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'center', justifyContent: 'center', py: 5 }}>
             <Typography variant="body1" sx={{ color: 'text.secondary' }}>
-              Sin productos que coincidan
+              {cargando ? 'Cargando catálogo…' : 'Sin productos que coincidan'}
             </Typography>
           </Box>
         )}

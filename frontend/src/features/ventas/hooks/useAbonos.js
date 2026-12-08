@@ -1,22 +1,34 @@
-import { useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { ventasService } from '../services/ventasService'
-import { pagosPermitidos } from '../utils/ventasHelpers'
+import { useMemo, useRef, useState } from 'react'
+import { ventasPanelService } from '../services/ventasPanelService'
 import { calcularResumenPagos } from '../utils/ventasPagos'
 
+const MAX_BYTES = 2 * 1024 * 1024
+const TIPOS = ['image/png', 'image/jpeg', 'image/webp']
+
+const leerComoDataUrl = (file) =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(reader.result)
+    reader.onerror = () => reject(new Error('No se pudo leer la imagen'))
+    reader.readAsDataURL(file)
+  })
+
 // Pagos de una venta: 1 comprobante (100%) o 2 (50% c/u) si es encargo.
-// Abono: { id, idVenta, slot (1 | 2), fecha, urlComprobante }
-// onPagoParcial(idVenta): se llama cuando, tras subir un comprobante, aún queda saldo por pagar.
-export function useAbonos({ onPagoParcial }) {
-  // Los comprobantes viven en el servicio: así se ven también los que sube el cliente en "Mis pedidos"
-  const abonos = useSyncExternalStore(ventasService.suscribirAbonos, ventasService.listarAbonos)
+// Al abrir se pide el detalle: trae los enlaces de las imágenes, que vencen a los pocos minutos.
+// El backend pasa la venta a "pago parcial" si con el comprobante aún falta saldo.
+export function useAbonos({ mostrarNotificacion }) {
   const [abierto, setAbierto] = useState(false)
   const [venta, setVenta] = useState(null)
+  const [subiendo, setSubiendo] = useState(false)
   const inputRef = useRef(null)
   const slotRef = useRef(null)
 
-  const abrir = (v) => {
+  const abrir = async (v) => {
     setVenta(v)
     setAbierto(true)
+    const detalle = await ventasPanelService.obtener(v.id)
+    // Solo si el modal sigue mostrando esa venta
+    if (detalle) setVenta((actual) => (actual?.id === detalle.id ? detalle : actual))
   }
 
   const cerrar = () => {
@@ -31,37 +43,47 @@ export function useAbonos({ onPagoParcial }) {
     inputRef.current?.click()
   }
 
-  const handleImagenSeleccionada = (e) => {
+  const handleImagenSeleccionada = async (e) => {
     const file = e.target.files?.[0]
     const slot = slotRef.current
     e.target.value = ''
     slotRef.current = null
-    if (!file || !slot || !venta || !file.type.startsWith('image/')) return
-
-    const idVenta = venta.id
-    // ¿Con este comprobante queda cubierto el 100% de la venta?
-    const otrosComprobantes = abonos.filter((a) => a.idVenta === idVenta && a.slot !== slot).length
-    const pagoCompleto = otrosComprobantes + 1 >= pagosPermitidos(venta)
-
-    const reader = new FileReader()
-    reader.onload = () => {
-      ventasService.registrarComprobante(idVenta, slot, reader.result)
-
-      // Al subir una captura la venta pasa a "pago parcial" mientras aún quede saldo por pagar
-      if (!pagoCompleto) onPagoParcial(idVenta)
+    if (!file || !slot || !venta) return
+    if (!TIPOS.includes(file.type)) {
+      mostrarNotificacion('error', 'Formato no permitido', 'El comprobante debe ser una imagen PNG, JPG o WEBP')
+      return
     }
-    reader.readAsDataURL(file)
+    if (file.size > MAX_BYTES) {
+      mostrarNotificacion('error', 'Imagen muy pesada', 'El comprobante no puede pasar de 2 MB')
+      return
+    }
+
+    setSubiendo(true)
+    try {
+      const res = await ventasPanelService.subirComprobante(venta.id, slot, await leerComoDataUrl(file))
+      if (!res.ok) {
+        mostrarNotificacion('error', 'No se guardó el comprobante', res.error)
+        return
+      }
+      setVenta(res.venta)
+      mostrarNotificacion('exito', 'Comprobante guardado', `Se guardó el comprobante de la venta ${venta.id}`)
+    } catch (error) {
+      mostrarNotificacion('error', 'No se guardó el comprobante', error.message)
+    } finally {
+      setSubiendo(false)
+    }
   }
 
-  const abonosDeVenta = useMemo(() => (venta ? abonos.filter((a) => a.idVenta === venta.id) : []), [abonos, venta])
-  const resumen = useMemo(() => calcularResumenPagos(venta, abonosDeVenta), [venta, abonosDeVenta])
-  const comprobanteDeSlot = (slot) => abonosDeVenta.find((a) => a.slot === slot)
+  const comprobantes = useMemo(() => venta?.comprobantes ?? [], [venta])
+  const resumen = useMemo(() => calcularResumenPagos(venta, comprobantes), [venta, comprobantes])
+  const comprobanteDeSlot = (slot) => comprobantes.find((c) => c.slot === slot)
 
   return {
     abierto,
     venta,
     abrir,
     cerrar,
+    subiendo,
     inputRef,
     solicitarComprobante,
     handleImagenSeleccionada,

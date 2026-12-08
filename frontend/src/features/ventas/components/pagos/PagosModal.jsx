@@ -9,14 +9,16 @@ import { formatearMoneda } from '@shared/utils/moneda'
 export default function PagosModal({ pagos }) {
   const {
     abierto, venta, cerrar, inputRef, handleImagenSeleccionada, solicitarComprobante, comprobanteDeSlot,
-    cantidadPagos, slots, montoPorPago,
+    cantidadPagos, slots, montoPorPago, subiendo,
   } = pagos
+  // Una venta anulada ya no recibe comprobantes; el segundo pago necesita el primero
+  const anulada = venta?.estado === 'anulado'
 
   return (
     <Modal open={abierto} onClose={cerrar} title="Captura de pagos" size="md" showDivider>
       {venta && (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.75 }}>
-          <input ref={inputRef} type="file" accept="image/*" hidden onChange={handleImagenSeleccionada} />
+          <input ref={inputRef} type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={handleImagenSeleccionada} />
 
           <Typography variant="body2">
             Venta <b>{venta.id}</b> · {obtenerNombreCliente(venta)}
@@ -51,6 +53,7 @@ export default function PagosModal({ pagos }) {
                 cantidadPagos={cantidadPagos}
                 montoPorPago={montoPorPago}
                 abono={comprobanteDeSlot(slot)}
+                bloqueado={anulada || subiendo || (slot === 2 && !comprobanteDeSlot(1))}
                 onSubir={solicitarComprobante}
               />
             ))}

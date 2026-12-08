@@ -1,43 +1,42 @@
-import { useSyncExternalStore } from 'react'
-import { ventasService } from '../services/ventasService'
+import { useEffect, useState, useSyncExternalStore } from 'react'
+import { ventasPanelService } from '../services/ventasPanelService'
 import { esTransicionValida } from '../utils/ventasHelpers'
 
-// Fuente de verdad del listado de ventas y de sus mutaciones.
+// Cada minuto se vuelve a pedir la lista: otras cajas también registran ventas.
+const INTERVALO_RECARGA_MS = 60_000
+
+// Ventas del panel (presenciales y de la página) y sus operaciones.
+// Las operaciones devuelven { ok, error } con el mensaje del backend; si algo falla, la lista no cambia.
 export function useVentas() {
-  // Las ventas viven en el almacén del servicio (también las crea el checkout de la página)
-  const ventas = useSyncExternalStore(ventasService.suscribir, ventasService.listarVentas)
-  const setVentas = ventasService.actualizarVentas
+  const ventas = useSyncExternalStore(ventasPanelService.suscribir, ventasPanelService.listar)
+  const [cargando, setCargando] = useState(true)
+  const [errorCarga, setErrorCarga] = useState(null)
 
-  // Solo aplica el cambio si la transición de estado es válida y cuenta con permisos
-  const cambiarEstado = async (id, nuevoEstado, options = {}) => {
-    const ventaActual = ventas.find((v) => v.id === id)
-    if (!ventaActual) return { ok: false, error: 'Venta no encontrada' }
-
-    if (!esTransicionValida(ventaActual.estado, nuevoEstado)) {
-      return { ok: false, error: `No se puede pasar de "${ventaActual.estado}" a "${nuevoEstado}"` }
+  useEffect(() => {
+    let vigente = true
+    const cargar = () =>
+      ventasPanelService.cargar().then((res) => {
+        if (!vigente) return
+        setErrorCarga(res.ok ? null : res.error)
+        setCargando(false)
+      })
+    cargar()
+    const intervalo = setInterval(cargar, INTERVALO_RECARGA_MS)
+    return () => {
+      vigente = false
+      clearInterval(intervalo)
     }
+  }, [])
 
-    if (nuevoEstado === 'anulado') {
-      const usuario = ventasService.obtenerUsuarioActual()
-      const rol = (usuario?.rol || '').toLowerCase()
-      const esAdmin = rol === 'admin' || rol === 'gerente'
-      if (!esAdmin) {
-        return { ok: false, error: 'Solo el Administrador o Gerente tiene permisos para anular ventas' }
-      }
-      if (!options.password || options.password.trim().length === 0) {
-        return { ok: false, error: 'Debe ingresar la contraseña de administrador' }
-      }
+  // Anular exige la contraseña del administrador (la valida el backend, igual que el rol)
+  const cambiarEstado = async (id, nuevoEstado, { password, motivo } = {}) => {
+    const venta = ventas.find((v) => v.id === id)
+    if (!venta) return { ok: false, error: 'La venta ya no existe' }
+    if (!esTransicionValida(venta.estado, nuevoEstado)) {
+      return { ok: false, error: `No se puede pasar de "${venta.estado}" a "${nuevoEstado}"` }
     }
-
-    setVentas((prev) =>
-      prev.map((v) => (v.id !== id ? v : { ...v, estado: nuevoEstado }))
-    )
-    return { ok: true }
+    return ventasPanelService.cambiarEstado(id, { estado: nuevoEstado, password, motivo })
   }
 
-  const marcarPagoParcial = (id) => cambiarEstado(id, 'pago parcial')
-
-  const agregarVenta = (venta) => setVentas((prev) => [venta, ...prev])
-
-  return { ventas, cambiarEstado, marcarPagoParcial, agregarVenta }
+  return { ventas, cargando, errorCarga, cambiarEstado }
 }

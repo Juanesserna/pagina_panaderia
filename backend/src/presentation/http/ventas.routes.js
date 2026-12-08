@@ -1,67 +1,55 @@
 import { Router } from 'express'
-import bcrypt from 'bcryptjs'
-import { presentarVenta } from './ventaPresenter.js'
+import { z } from 'zod'
 import { validar } from './validar.js'
 import { requireRol } from './auth.middleware.js'
-import { AuthError, ForbiddenError } from '../../domain/shared/errors.js'
-import {
-  listarQuery, idParam, crearBody, estadoBody, abonoParams, abonoBody,
-} from './schemas/ventas.schemas.js'
+import { MAX_LINEAS_VENTA } from '../../domain/ventas/Venta.js'
 
-const normalizarId = (p) => (p.startsWith('#') ? p : `#${p}`)
+// API de ventas del panel (presenciales y de la página).
+// Respuesta: { id, fecha, canal, estado, metodo, pagoUnico, pagosPermitidos, total, productos,
+//              cliente: { id, nombre, tipoDocumento, numeroDocumento, generico },
+//              items: [{ idProducto, nombre, cantidad, precioUnitario, subtotal }],
+//              comprobantes: [{ slot, fecha, url? }], historial: [{ estado, fecha, motivo }] }
+// En el listado los comprobantes no traen enlace; en el detalle sí (vence en minutos).
+const idParam = z.object({ id: z.coerce.number().int().positive() })
+const comprobanteParams = z.object({ id: z.coerce.number().int().positive(), slot: z.coerce.number().int().min(1).max(2) })
 
-export function ventasRouter({ listarVentas, obtenerVenta, crearVenta, cambiarEstadoVenta, registrarAbono, usuarioRepository }) {
+// Formatos y rangos los revisa el dominio; aquí solo tipos
+const crearBody = z.object({
+  idCliente: z.number().int().positive().nullable().optional(),
+  metodo: z.string().max(20),
+  items: z.array(z.object({ idProducto: z.number().int(), cantidad: z.number() }).strict()).min(1).max(MAX_LINEAS_VENTA),
+}).strict()
+const estadoBody = z.object({
+  estado: z.string().max(20),
+  password: z.string().max(200).optional(),
+  motivo: z.string().max(300).nullable().optional(),
+}).strict()
+const comprobanteBody = z.object({ imagen: z.string().max(3_000_000) }).strict()
+
+export function ventasRouter(casos) {
   const r = Router()
   const wrap = (fn) => (req, res, next) => fn(req, res).catch(next)
+  const vende = requireRol('admin', 'vendedor')
 
-  r.get('/', validar(listarQuery, 'query'), wrap(async (req, res) => {
-    const { items, ...meta } = await listarVentas.execute(req.query)
-    res.json({ ...meta, items: items.map((v) => presentarVenta(v)) })
+  r.get('/', wrap(async (_req, res) => res.json(await casos.listar())))
+
+  r.get('/catalogo', wrap(async (_req, res) => res.json(await casos.catalogo())))
+
+  r.get('/:id', validar(idParam, 'params'), wrap(async (req, res) => res.json(await casos.obtener(req.params.id))))
+
+  r.post('/', vende, validar(crearBody), wrap(async (req, res) => {
+    res.status(201).json(await casos.crear(req.body, req.usuario))
   }))
 
-  r.get('/:id', validar(idParam, 'params'), wrap(async (req, res) => {
-    const venta = await obtenerVenta.execute({ id: normalizarId(req.params.id) })
-    res.json(presentarVenta(venta, { detalle: true }))
+  // Anular exige rol admin y su contraseña (lo revisa el caso de uso)
+  r.patch('/:id/estado', vende, validar(idParam, 'params'), validar(estadoBody), wrap(async (req, res) => {
+    res.json(await casos.cambiarEstado(req.params.id, req.body, req.usuario))
   }))
 
-  r.post('/', validar(crearBody), wrap(async (req, res) => {
-    const venta = await crearVenta.execute({ ...req.body, usuario: req.usuario })
-    res.status(201).json(presentarVenta(venta, { detalle: true }))
+  // Imagen como data URL (PNG, JPG o WEBP, máximo 2 MB)
+  r.put('/:id/comprobantes/:slot', vende, validar(comprobanteParams, 'params'), validar(comprobanteBody), wrap(async (req, res) => {
+    res.json(await casos.subirComprobante(req.params.id, req.params.slot, req.body, req.usuario))
   }))
-
-  r.patch('/:id/estado',
-    requireRol('admin', 'vendedor'),
-    validar(idParam, 'params'),
-    validar(estadoBody),
-    wrap(async (req, res) => {
-      const { estado, password } = req.body
-      if (estado === 'anulado' || estado === 'cancelado') {
-        if (req.usuario?.rol !== 'admin') {
-          throw new ForbiddenError('Solo el rol admin puede anular ventas')
-        }
-        if (usuarioRepository && password) {
-          const usuario = await usuarioRepository.buscarPorId(req.usuario.id)
-          if (!usuario || !(await bcrypt.compare(password, usuario.passwordHash))) {
-            throw new AuthError('Contraseña incorrecta')
-          }
-        }
-      }
-      const venta = await cambiarEstadoVenta.execute({ id: normalizarId(req.params.id), estado })
-      res.json(presentarVenta(venta, { detalle: true }))
-    }))
-
-  // TODO: pasar a multipart/form-data (subida real de archivo) en vez de data-URL.
-  r.put('/:id/pagos/:slot',
-    validar(abonoParams, 'params'),
-    validar(abonoBody),
-    wrap(async (req, res) => {
-      const venta = await registrarAbono.execute({
-        id: normalizarId(req.params.id),
-        slot: req.params.slot, // ya es número: zod lo convirtió con z.coerce
-        urlComprobante: req.body.urlComprobante,
-      })
-      res.json(presentarVenta(venta, { detalle: true }))
-    }))
 
   return r
 }

@@ -1,87 +1,57 @@
-// Entidad/agregado Venta. Contiene las reglas de negocio que antes estaban en
-// utils/ventasHelpers.js, utils/ventasPagos.js y hooks/useVentas.js del frontend.
-import { ESTADOS, METODOS, CANALES } from './constants.js'
-import { TransicionInvalidaError, ValidationError } from '../shared/errors.js'
+import { ConflictError, ValidationError } from '../shared/errors.js'
 
-export class Venta {
-  constructor({ id, usuario, cliente = null, nit, origen, canal, pagoUnico = true, items = [], productos, total, estado = ESTADOS.PENDIENTE, metodo, fechaHora, abonos = [] }) {
-    Object.assign(this, { id, usuario, cliente, nit, origen, canal, pagoUnico, items, productos, total, estado, metodo, fechaHora, abonos })
-  }
+// Ventas (tb_ventas). Un pedido es una venta con canal "encargo" (fase 4.7b); aquí se manejan
+// las del panel (presencial) y las de la página.
+// Estados: pendiente → pago parcial → en proceso → completado. "anulado" es final; una venta
+// completada solo puede anularse. El stock del producto se descuenta al registrar la venta y vuelve al anularla.
+export const ESTADOS_VENTA = ['pendiente', 'pago parcial', 'en proceso', 'completado', 'anulado']
+export const ESTADO_ANULADO = 'anulado'
+export const METODOS_PAGO = ['efectivo', 'tarjeta', 'transferencia']
+export const CANALES = Object.freeze({ PAGINA: 'pagina', PRESENCIAL: 'presencial', ENCARGO: 'encargo' })
+export const MAX_LINEAS_VENTA = 50
+export const MAX_CANTIDAD_VENTA = 10_000
 
-  // Venta presencial registrada a mano (antes: confirmar() en useNuevaVenta).
-  static crear({ id, usuario, cliente, nit, items, metodo, pagoDividido = false, fechaHora }) {
-    if (!Array.isArray(items) || items.length === 0) throw new ValidationError('La venta debe tener al menos un producto')
-    if (!Object.values(METODOS).includes(metodo)) throw new ValidationError('Método de pago inválido')
-    for (const i of items) {
-      if (!Number.isInteger(i.cantidad) || i.cantidad <= 0) throw new ValidationError(`Cantidad inválida para ${i.nombre}`)
+export const esTransicionValida = (actual, nuevo) => {
+  if (!ESTADOS_VENTA.includes(nuevo) || actual === nuevo || actual === ESTADO_ANULADO) return false
+  if (actual === 'completado') return nuevo === ESTADO_ANULADO
+  return true
+}
+
+// Comprobantes: un pago del 100 % o dos del 50 % (pago dividido, solo en pedidos)
+export const pagosPermitidos = (venta) => (venta.pagoUnico ? 1 : 2)
+
+// Productos vendidos: [{ idProducto, cantidad }] sin repetir, con cantidades enteras > 0
+export function prepararLineas(items) {
+  if (!Array.isArray(items) || items.length === 0) throw new ValidationError('La venta necesita al menos un producto.')
+  if (items.length > MAX_LINEAS_VENTA) throw new ValidationError(`Una venta admite máximo ${MAX_LINEAS_VENTA} productos.`)
+  const vistos = new Set()
+  return items.map(({ idProducto, cantidad }) => {
+    const id = Number(idProducto)
+    const n = Number(cantidad)
+    if (!Number.isInteger(id) || id <= 0) throw new ValidationError('Producto no válido.')
+    if (!Number.isInteger(n) || n <= 0 || n > MAX_CANTIDAD_VENTA) {
+      throw new ValidationError('La cantidad de cada producto debe ser un entero mayor a 0.')
     }
-    return new Venta({
-      id, usuario, cliente: cliente || 'Cliente no especificado', nit,
-      origen: 'manual', canal: CANALES.PRESENCIAL, pagoUnico: !pagoDividido,
-      items,
-      productos: items.reduce((s, i) => s + i.cantidad, 0),
-      total: items.reduce((s, i) => s + i.cantidad * i.precio, 0),
-      estado: ESTADOS.PENDIENTE, metodo, fechaHora,
-    })
-  }
+    if (vistos.has(id)) throw new ValidationError('No se puede repetir un producto en la venta.')
+    vistos.add(id)
+    return { idProducto: id, cantidad: n }
+  })
+}
 
-  // ---- Estados ----
-  static esTransicionValida(actual, nuevo) {
-    if (actual === nuevo) return true
-    if (actual === ESTADOS.ANULADO || actual === ESTADOS.CANCELADO) return false
-    if (actual === ESTADOS.COMPLETADO) return nuevo === ESTADOS.ANULADO || nuevo === ESTADOS.CANCELADO
-    return true
-  }
+// Total y unidades a partir del detalle ({ cantidad, precioUnitario })
+export const calcularTotales = (items) => ({
+  total: items.reduce((s, i) => s + i.cantidad * i.precioUnitario, 0),
+  productos: items.reduce((s, i) => s + i.cantidad, 0),
+})
 
-  cambiarEstado(nuevo) {
-    const normalizado = nuevo === 'cancelado' ? ESTADOS.ANULADO : nuevo
-    if (!Object.values(ESTADOS).includes(normalizado)) throw new ValidationError(`Estado inválido: ${nuevo}`)
-    if (!Venta.esTransicionValida(this.estado, normalizado)) throw new TransicionInvalidaError(this.estado, normalizado)
-    this.estado = normalizado
-  }
-
-  // ---- Pagos: 1 comprobante (100%) o 2 (50% c/u) ----
-  get pagosPermitidos() { return this.pagoUnico === false ? 2 : 1 }
-  get montoPorPago() { return this.total / this.pagosPermitidos }
-
-  registrarAbono({ slot, urlComprobante, fecha = new Date() }) {
-    if (!Number.isInteger(slot) || slot < 1 || slot > this.pagosPermitidos) throw new ValidationError('Slot de pago inválido')
-    if (!urlComprobante) throw new ValidationError('Falta el comprobante')
-    const existente = this.abonos.find((a) => a.slot === slot)
-    if (existente) Object.assign(existente, { urlComprobante, fecha })
-    else this.abonos.push({ id: `AB-${this.id.replace('#', '')}-${slot}`, idVenta: this.id, slot, fecha, urlComprobante })
-
-    // Mientras quede saldo, la venta queda en "pago parcial" (si la transición es válida)
-    if (this.abonos.length < this.pagosPermitidos && Venta.esTransicionValida(this.estado, ESTADOS.PAGO_PARCIAL)) {
-      this.estado = ESTADOS.PAGO_PARCIAL
-    }
-  }
-
-  resumenPagos() {
-    const cantidadPagos = this.pagosPermitidos
-    const abonados = this.abonos.filter((a) => a.slot <= cantidadPagos).length
-    const totalAbonado = abonados * this.montoPorPago
-    return {
-      cantidadPagos,
-      slots: Array.from({ length: cantidadPagos }, (_, i) => i + 1),
-      montoPorPago: this.montoPorPago,
-      totalAbonado,
-      saldoPendiente: Math.max(this.total - totalAbonado, 0),
-    }
-  }
-
-  // ---- Visibilidad ----
-  get puedeVerComprobante() { return this.estado === ESTADOS.COMPLETADO || this.estado === ESTADOS.ANULADO || this.estado === ESTADOS.CANCELADO }
-  get nombreCliente() {
-    if (this.cliente && this.cliente.trim() && this.cliente.trim() !== 'Cliente no especificado') {
-      return this.cliente.trim()
-    }
-    if (this.usuario && this.usuario.trim()) {
-      return this.usuario.trim()
-    }
-    if (this.nit && String(this.nit).trim()) {
-      return String(this.nit).trim()
-    }
-    return 'No disponible'
+// Revisa que el stock alcance para TODA la venta. `stock`: Map idProducto → { nombre, stock }.
+export function validarStock(lineas, stock) {
+  const faltantes = lineas
+    .map((l) => ({ ...l, ...stock.get(l.idProducto) }))
+    .filter((l) => (l.stock ?? 0) < l.cantidad)
+    .map((l) => ({ idProducto: l.idProducto, nombre: l.nombre, pedido: l.cantidad, disponible: l.stock ?? 0 }))
+  if (faltantes.length > 0) {
+    const texto = faltantes.map((f) => `${f.nombre} (hay ${f.disponible}, se piden ${f.pedido})`).join(', ')
+    throw new ConflictError(`No hay stock suficiente: ${texto}.`, faltantes)
   }
 }

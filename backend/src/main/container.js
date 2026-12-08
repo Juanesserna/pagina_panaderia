@@ -1,14 +1,15 @@
 // Composition root: único lugar donde se conectan implementaciones concretas con casos de uso.
-import { InMemoryVentaRepository } from '../infrastructure/ventas/InMemoryVentaRepository.js'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { InMemoryCatalogoClientes, InMemoryCatalogoProductos } from '../infrastructure/catalogos/InMemoryCatalogos.js'
 import { InMemoryUsuarioRepository } from '../infrastructure/auth/InMemoryUsuarioRepository.js'
 import { JwtTokenService } from '../infrastructure/auth/JwtTokenService.js'
 
-import { ListarVentas } from '../application/ventas/ListarVentas.js'
-import { ObtenerVenta } from '../application/ventas/ObtenerVenta.js'
-import { CrearVenta } from '../application/ventas/CrearVenta.js'
-import { CambiarEstadoVenta } from '../application/ventas/CambiarEstadoVenta.js'
-import { RegistrarAbono } from '../application/ventas/RegistrarAbono.js'
+import { ClienteRepositoryInMemory, ClienteRepositoryPostgres } from '../infrastructure/clientes/ClienteRepositories.js'
+import { crearCasosClientes } from '../application/clientes/casosClientes.js'
+import { VentaRepositoryInMemory, VentaRepositoryPostgres } from '../infrastructure/ventas/VentaRepositories.js'
+import { crearCasosVentas } from '../application/ventas/casosVentas.js'
+import { AlmacenArchivosDisco, AlmacenArchivosMemoria, AlmacenArchivosSupabase } from '../infrastructure/archivos/AlmacenArchivos.js'
 
 import { CrearProducto } from '../application/productos/CrearProducto.js'
 import { ListarProductos } from '../application/productos/ListarProductos.js'
@@ -40,6 +41,17 @@ import { crearCasosCompras } from '../application/compras/casosCompras.js'
 import { ProductoRepositoryInMemory, ProductoRepositoryPostgres } from '../infrastructure/productos/ProductoRepositories.js'
 import { OrdenRepositoryInMemory, OrdenRepositoryPostgres } from '../infrastructure/produccion/OrdenRepositories.js'
 import { crearCasosProduccion } from '../application/produccion/casosProduccion.js'
+
+// Comprobantes: Supabase Storage si está configurado; si no, en pruebas en memoria y en desarrollo en disco
+function almacenPorDefecto() {
+  if (config.SUPABASE_URL && config.SUPABASE_SERVICE_ROLE_KEY) {
+    return new AlmacenArchivosSupabase({
+      url: config.SUPABASE_URL, llave: config.SUPABASE_SERVICE_ROLE_KEY, bucket: config.SUPABASE_BUCKET_COMPROBANTES,
+    })
+  }
+  if (config.NODE_ENV === 'test') return new AlmacenArchivosMemoria()
+  return new AlmacenArchivosDisco({ carpeta: path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../.archivos') })
+}
 
 // Un solo pool por proceso, aunque el contenedor se arme varias veces
 let dbCompartida
@@ -88,7 +100,7 @@ export async function buildContainer(overrides = {}) {
   const login = overrides.login ?? new Login({ usuarioRepository, tokenService })
   const auth = overrides.auth ?? { login }
 
-  const ventaRepository = overrides.ventaRepository ?? new InMemoryVentaRepository()
+  // TEMPORAL (hasta 4.7b): catálogos de ejemplo que todavía usa Pedidos
   const catalogoClientes = overrides.catalogoClientes ?? new InMemoryCatalogoClientes()
   const catalogoProductos = overrides.catalogoProductos ?? new InMemoryCatalogoProductos()
 
@@ -111,14 +123,16 @@ export async function buildContainer(overrides = {}) {
   const produccion = overrides.produccion ??
     crearCasosProduccion({ ordenRepository, productoRepository, usuarioRepository, catalogoRepository, reloj: overrides.reloj })
 
-  const ventas = overrides.ventas ?? {
-    listarVentas: new ListarVentas({ ventaRepository }),
-    obtenerVenta: new ObtenerVenta({ ventaRepository }),
-    crearVenta: new CrearVenta({ ventaRepository, catalogoClientes, catalogoProductos }),
-    cambiarEstadoVenta: new CambiarEstadoVenta({ ventaRepository }),
-    registrarAbono: new RegistrarAbono({ ventaRepository }),
-    usuarioRepository,
-  }
+  // Clientes y ventas (fase 4.7). En memoria, el stock vive en el repositorio de productos.
+  const clienteRepository = overrides.clienteRepository ??
+    (db ? new ClienteRepositoryPostgres({ db }) : new ClienteRepositoryInMemory())
+  const clientes = overrides.clientes ?? crearCasosClientes({ clienteRepository })
+  const almacenArchivos = overrides.almacenArchivos ?? almacenPorDefecto()
+  const ventaRepository = overrides.ventaRepository ??
+    (db ? new VentaRepositoryPostgres({ db }) : new VentaRepositoryInMemory({ productoRepository, clienteRepository }))
+  const ventas = overrides.ventas ?? crearCasosVentas({
+    ventaRepository, productoRepository, clienteRepository, usuarioRepository, almacenArchivos, reloj: overrides.reloj,
+  })
 
   const pedidoRepository = overrides.pedidoRepository ?? new InMemoryPedidoRepository()
   const pedidos = overrides.pedidos ?? {
@@ -141,6 +155,10 @@ export async function buildContainer(overrides = {}) {
     tokenService,
     usuarioRepository,
     productos,
+    clientes,
+    clienteRepository,
+    ventaRepository,
+    almacenArchivos,
     ventas,
     pedidos,
     catalogoClientes,

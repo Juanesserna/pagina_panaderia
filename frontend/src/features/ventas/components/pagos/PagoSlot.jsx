@@ -4,7 +4,8 @@ import { Button, ImageWithFallback } from '@shared/ui'
 import { formatearMoneda } from '@shared/utils/moneda'
 
 // Un comprobante de pago (porcentaje + monto) con su imagen o botón para subirla.
-export default function PagoSlot({ slot, cantidadPagos, montoPorPago, abono, onSubir }) {
+// abono.urlComprobante llega null mientras se pide el detalle (el enlace vence a los pocos minutos).
+export default function PagoSlot({ slot, cantidadPagos, montoPorPago, abono, bloqueado, onSubir }) {
   return (
     <Box
       sx={{
@@ -22,25 +23,31 @@ export default function PagoSlot({ slot, cantidadPagos, montoPorPago, abono, onS
 
       {abono ? (
         <>
-          <Box
-            onClick={() => window.open(abono.urlComprobante, '_blank')}
-            sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1.5, overflow: 'hidden', cursor: 'pointer' }}
-          >
-            <ImageWithFallback
-              src={abono.urlComprobante}
-              alt={`Comprobante del pago ${slot}`}
-              style={{ width: '100%', height: 130, objectFit: 'cover', display: 'block' }}
-            />
-          </Box>
+          {abono.urlComprobante ? (
+            <Box
+              onClick={() => window.open(abono.urlComprobante, '_blank', 'noopener')}
+              sx={{ border: '1px solid', borderColor: 'divider', borderRadius: 1.5, overflow: 'hidden', cursor: 'pointer' }}
+            >
+              <ImageWithFallback
+                src={abono.urlComprobante}
+                alt={`Comprobante del pago ${slot}`}
+                style={{ width: '100%', height: 130, objectFit: 'cover', display: 'block' }}
+              />
+            </Box>
+          ) : (
+            <Box sx={{ height: 130, display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid', borderColor: 'divider', borderRadius: 1.5 }}>
+              <Typography variant="caption" sx={{ color: 'text.secondary' }}>Cargando imagen…</Typography>
+            </Box>
+          )}
           <Stack sx={{ justifyContent: 'space-between', alignItems: 'center' }} direction="row">
             <Typography variant="caption" sx={{ color: 'text.dim' }}>{abono.fecha}</Typography>
-            <Button variant="ghost" size="sm" leftIcon={<IconUpload size={12} />} onClick={() => onSubir(slot)}>
+            <Button variant="ghost" size="sm" leftIcon={<IconUpload size={12} />} disabled={bloqueado} onClick={() => onSubir(slot)}>
               Reemplazar
             </Button>
           </Stack>
         </>
       ) : (
-        <Button variant="secondary" fullWidth leftIcon={<IconUpload size={16} />} onClick={() => onSubir(slot)}>
+        <Button variant="secondary" fullWidth leftIcon={<IconUpload size={16} />} disabled={bloqueado} onClick={() => onSubir(slot)}>
           Subir comprobante
         </Button>
       )}
