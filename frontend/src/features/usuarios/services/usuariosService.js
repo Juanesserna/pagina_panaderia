@@ -321,7 +321,8 @@ function mapearUsuario(usuario, clientes, empleados) {
   const perfil = cliente ?? empleado
 
   // No se exponen credenciales a los componentes.
-  const { passwordhash, ...datosCuenta } = usuario
+  const datosCuenta = { ...usuario }
+  delete datosCuenta.passwordhash
 
   return {
     ...datosCuenta,

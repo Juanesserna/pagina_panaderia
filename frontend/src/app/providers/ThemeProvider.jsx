@@ -1,20 +1,9 @@
-import { createContext, useContext, useMemo, useState, useEffect } from 'react'
+import { useMemo, useState, useEffect } from 'react'
 import { ThemeProvider as MuiThemeProvider } from '@mui/material/styles'
 import CssBaseline from '@mui/material/CssBaseline'
 import { lightTheme, darkTheme } from '@app/theme/theme'
+import { ColorModeContext } from './colorMode'
 
-// Valor por defecto del contexto. Se exponen los dos nombres de "toggle"
-// (toggleMode y toggleColorMode) para no romper ningún módulo que ya
-// dependa de uno u otro.
-const ColorModeContext = createContext({
-  mode: 'light',
-  toggleMode: () => { },
-  toggleColorMode: () => { },
-})
-
-export function useColorMode() {
-  return useContext(ColorModeContext)
-}
 
 export default function ThemeProvider({ children }) {
   const [mode, setMode] = useState(() => {
