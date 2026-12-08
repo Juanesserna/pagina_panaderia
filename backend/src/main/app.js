@@ -8,6 +8,7 @@ import { authRouter } from '../presentation/http/auth.routes.js'
 import { ventasRouter } from '../presentation/http/ventas.routes.js'
 import { pedidosRouter } from '../presentation/http/pedidos.routes.js'
 import { productosRouter } from '../presentation/http/productos.routes.js'
+import { categoriasRouter } from '../presentation/http/categorias.routes.js'
 import { requireAuth } from '../presentation/http/auth.middleware.js'
 import { errorHandler } from '../presentation/http/errorHandler.js'
 
@@ -41,6 +42,9 @@ export async function createApp(container) {
 
   app.get('/api/catalogos/clientes', async (_q, res) => res.json(await c.catalogoClientes.listar()))
   app.get('/api/catalogos/productos', async (_q, res) => res.json(await c.catalogoProductos.listar()))
+  app.get('/api/catalogos/unidades', async (_q, res, next) => c.catalogoRepository.unidades().then((d) => res.json(d), next))
+  app.get('/api/catalogos/franjas', async (_q, res, next) => c.catalogoRepository.franjas().then((d) => res.json(d), next))
+  app.use('/api/categorias', categoriasRouter(c.categorias))
   app.use('/api/ventas', ventasRouter(c.ventas))
   app.use('/api/pedidos', pedidosRouter(c.pedidos))
   app.use('/api/productos', productosRouter(c.productos))

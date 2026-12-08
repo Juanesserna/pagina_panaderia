@@ -8,8 +8,16 @@ const filtrosIniciales = {
 }
 
 export function useCategorias() {
-  const { categorias: todas, crear: crearContexto, editar: editarContexto, eliminar: eliminarContexto } =
-    useCategoriasContext()
+  const {
+    categorias: todas,
+    cargando,
+    error,
+    recargar,
+    crear: crearContexto,
+    editar,
+    cambiarEstado,
+    eliminar,
+  } = useCategoriasContext()
 
   const [searchTerm, setSearchTerm] = useState('')
   const [filtros, setFiltros] = useState(() => ({ ...filtrosIniciales }))
@@ -71,27 +79,24 @@ export function useCategorias() {
     setPaginaActual(nuevaPagina)
   }, [])
 
+  // Tras crear, limpia búsqueda y filtros para que la nueva categoría quede a la vista.
   const crear = useCallback(
-    (nuevaCategoria) => {
-      crearContexto(nuevaCategoria)
+    async (nuevaCategoria) => {
+      const creada = await crearContexto(nuevaCategoria)
       setSearchTerm('')
       setFiltros({ ...filtrosIniciales })
       setPaginaActual(1)
+      return creada
     },
     [crearContexto]
   )
 
-  const editar = useCallback((id, cambios) => {
-    editarContexto(id, cambios)
-  }, [editarContexto])
-
-  const eliminar = useCallback((id) => {
-    eliminarContexto(id)
-  }, [eliminarContexto])
-
   return {
     categorias: paginatedCategorias,
     allCategorias: todas,
+    cargando,
+    error,
+    recargar,
     searchTerm,
     handleSearch,
     filtros,
@@ -104,6 +109,7 @@ export function useCategorias() {
     handlePageChange,
     crear,
     editar,
+    cambiarEstado,
     eliminar,
   }
 }

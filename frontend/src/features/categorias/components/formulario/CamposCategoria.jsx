@@ -50,6 +50,7 @@ export default function CamposCategoria({ valores, onCambio, errorUrl, errorDupl
           onChange={(e) => onCambio('estado', e.target.value)}
         />
       </Campo>
+      {valores.tipo !== 'Insumo' && (
       <Campo etiqueta="URL DE IMAGEN" error={errorUrl ? 'Ingrese una URL válida' : undefined}>
         <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 2 }}>
           <Input
@@ -79,6 +80,7 @@ export default function CamposCategoria({ valores, onCambio, errorUrl, errorDupl
           </Box>
         </Box>
       </Campo>
+      )}
     </Stack>
   )
 }

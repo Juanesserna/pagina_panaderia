@@ -2,7 +2,7 @@ import { Stack } from '@mui/material'
 import { Button } from '@shared/ui'
 import CamposCategoria from './CamposCategoria'
 
-export default function FormularioCategoria({ valores, onCambio, onSubmit, onCancelar, textoGuardar, esValido, errorUrl, errorDuplicado, onTocarUrl }) {
+export default function FormularioCategoria({ valores, onCambio, onSubmit, onCancelar, textoGuardar, esValido, guardando, errorUrl, errorDuplicado, onTocarUrl }) {
   return (
     <form onSubmit={onSubmit}>
       <Stack spacing={3}>
@@ -12,7 +12,7 @@ export default function FormularioCategoria({ valores, onCambio, onSubmit, onCan
             Cancelar
           </Button>
           <Button type="submit" variant="primary" disabled={!esValido}>
-            {textoGuardar}
+            {guardando ? 'Guardando...' : textoGuardar}
           </Button>
         </Stack>
       </Stack>

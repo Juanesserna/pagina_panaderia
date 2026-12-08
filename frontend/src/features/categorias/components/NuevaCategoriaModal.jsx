@@ -2,25 +2,25 @@ import { Modal } from '@shared/ui'
 import { useFormularioCategoria } from '../hooks/useFormularioCategoria'
 import FormularioCategoria from './formulario/FormularioCategoria'
 
-export default function NuevaCategoriaModal({ open, onClose, onSubmit }) {
+export default function NuevaCategoriaModal({ open, onClose, onSubmit, guardando }) {
   const { valores, cambiar, reiniciar, validar, tocarUrl } = useFormularioCategoria()
   const { esValido, errorUrl, errorDuplicado } = validar()
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
     const validacion = validar()
     if (!validacion.esValido) {
       tocarUrl()
       return
     }
-    onSubmit({
+    // El modal se cierra desde la página solo si el backend guardó.
+    const ok = await onSubmit({
       nombre: valores.nombre.trim(),
       tipo: valores.tipo,
       estado: valores.estado,
       urlImagen: valores.urlImagen.trim(),
     })
-    reiniciar()
-    onClose()
+    if (ok) reiniciar()
   }
 
   return (
@@ -31,7 +31,8 @@ export default function NuevaCategoriaModal({ open, onClose, onSubmit }) {
         onSubmit={handleSubmit}
         onCancelar={onClose}
         textoGuardar="Crear categoría"
-        esValido={esValido}
+        esValido={esValido && !guardando}
+        guardando={guardando}
         errorUrl={errorUrl}
         errorDuplicado={errorDuplicado}
         onTocarUrl={tocarUrl}

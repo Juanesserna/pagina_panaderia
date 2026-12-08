@@ -53,7 +53,8 @@ export function useFormularioCategoria(categoria) {
           c.id !== categoria?.id &&
           normalizarNombre(c.nombre) === normalizarNombre(valores.nombre)
       )
-    const urlInvalida = !validarUrlImagen(valores.urlImagen)
+    // Las categorías de insumos no llevan imagen; las de productos (o ambos) sí.
+    const urlInvalida = valores.tipo !== 'Insumo' && !validarUrlImagen(valores.urlImagen)
     const errorUrl = urlTocada && urlInvalida
     return {
       errorNombre,

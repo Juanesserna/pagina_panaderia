@@ -10,6 +10,7 @@ export default function ModalesCategorias({ gestion }) {
         open={gestion.nuevaAbierto}
         onClose={gestion.cerrarNueva}
         onSubmit={gestion.guardarNueva}
+        guardando={gestion.procesando}
       />
 
       <EditarCategoriaModal
@@ -17,6 +18,7 @@ export default function ModalesCategorias({ gestion }) {
         open={gestion.editarAbierto}
         onClose={gestion.cerrarEditar}
         onSubmit={gestion.guardarEdicion}
+        guardando={gestion.procesando}
         categoria={gestion.categoriaSeleccionada}
       />
 
@@ -24,6 +26,7 @@ export default function ModalesCategorias({ gestion }) {
         open={gestion.eliminarAbierto}
         onClose={gestion.cerrarEliminar}
         onConfirm={gestion.confirmarEliminar}
+        procesando={gestion.procesando}
         nombreCategoria={gestion.categoriaAEliminar?.nombre}
       />
 
@@ -33,6 +36,7 @@ export default function ModalesCategorias({ gestion }) {
           categoria={gestion.categoriaCambioEstado}
           onClose={gestion.cerrarCambioEstado}
           onConfirmar={gestion.confirmarCambioEstado}
+          procesando={gestion.procesando}
         />
       )}
     </>

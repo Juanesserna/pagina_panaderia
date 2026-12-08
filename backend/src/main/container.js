@@ -28,6 +28,10 @@ import { RegistrarAbonoPedido } from '../application/pedidos/RegistrarAbonoPedid
 import { Login } from '../application/auth/Login.js'
 import { config } from './config.js'
 import { crearDb, crearPool } from '../infrastructure/database/db.js'
+import { CategoriaRepositoryInMemory } from '../infrastructure/categorias/CategoriaRepositoryInMemory.js'
+import { CategoriaRepositoryPostgres } from '../infrastructure/categorias/CategoriaRepositoryPostgres.js'
+import { CatalogoRepositoryInMemory, CatalogoRepositoryPostgres } from '../infrastructure/catalogos/CatalogoRepositories.js'
+import { crearCasosCategorias } from '../application/categorias/casosCategorias.js'
 
 // Un solo pool por proceso, aunque el contenedor se arme varias veces
 let dbCompartida
@@ -41,6 +45,13 @@ export async function buildContainer(overrides = {}) {
   // Al conectar un módulo: `db ? new XRepositoryPostgres({ db }) : new InMemoryXRepository()`
   const db = overrides.db !== undefined ? overrides.db : dbPorDefecto()
   const persistencia = db ? 'postgres' : 'memoria'
+
+  // Catálogos (fase 4.2): unidades, franjas y categorías
+  const catalogoRepository = overrides.catalogoRepository ??
+    (db ? new CatalogoRepositoryPostgres({ db }) : new CatalogoRepositoryInMemory())
+  const categoriaRepository = overrides.categoriaRepository ??
+    (db ? new CategoriaRepositoryPostgres({ db }) : new CategoriaRepositoryInMemory())
+  const categorias = overrides.categorias ?? crearCasosCategorias({ categoriaRepository })
 
   const tokenService = overrides.tokenService ?? new JwtTokenService({
     secret: config.JWT_SECRET,
@@ -90,6 +101,8 @@ export async function buildContainer(overrides = {}) {
   return {
     db,
     persistencia,
+    catalogoRepository,
+    categorias,
     auth,
     tokenService,
     usuarioRepository,
