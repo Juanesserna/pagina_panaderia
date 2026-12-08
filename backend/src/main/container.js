@@ -27,8 +27,21 @@ import { RegistrarAbonoPedido } from '../application/pedidos/RegistrarAbonoPedid
 
 import { Login } from '../application/auth/Login.js'
 import { config } from './config.js'
+import { crearDb, crearPool } from '../infrastructure/database/db.js'
+
+// Un solo pool por proceso, aunque el contenedor se arme varias veces
+let dbCompartida
+function dbPorDefecto() {
+  if (dbCompartida === undefined) dbCompartida = crearDb(crearPool(config))
+  return dbCompartida
+}
 
 export async function buildContainer(overrides = {}) {
+  // Base de datos: null = sin DATABASE_URL, el backend trabaja en memoria.
+  // Al conectar un módulo: `db ? new XRepositoryPostgres({ db }) : new InMemoryXRepository()`
+  const db = overrides.db !== undefined ? overrides.db : dbPorDefecto()
+  const persistencia = db ? 'postgres' : 'memoria'
+
   const tokenService = overrides.tokenService ?? new JwtTokenService({
     secret: config.JWT_SECRET,
     expiresIn: config.JWT_EXPIRES_IN,
@@ -75,6 +88,8 @@ export async function buildContainer(overrides = {}) {
   }
 
   return {
+    db,
+    persistencia,
     auth,
     tokenService,
     usuarioRepository,

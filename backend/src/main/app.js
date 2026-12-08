@@ -10,7 +10,6 @@ import { pedidosRouter } from '../presentation/http/pedidos.routes.js'
 import { productosRouter } from '../presentation/http/productos.routes.js'
 import { requireAuth } from '../presentation/http/auth.middleware.js'
 import { errorHandler } from '../presentation/http/errorHandler.js'
-import { pool } from '../infrastructure/database/db.js'
 
 export async function createApp(container) {
   const c = await (container ?? buildContainer())
@@ -26,23 +25,12 @@ export async function createApp(container) {
 
   app.get('/health', (_q, res) => res.json({ status: 'ok' })) // sin detalles internos
 
-  // Endpoint de prueba de conexión a la base de datos PostgreSQL
-  app.get('/api/test-db', async (_req, res) => {
-    try {
-      if (!pool) throw new Error('Pool de PostgreSQL no configurado')
-      const result = await pool.query('SELECT NOW()')
-      return res.status(200).json({
-        success: true,
-        message: 'Conexión a la base de datos PostgreSQL exitosa',
-        database_time: result.rows[0].now,
-      })
-    } catch (error) {
-      return res.status(500).json({
-        success: false,
-        message: 'Error al conectar con la base de datos PostgreSQL',
-        error: error.message,
-      })
-    }
+  // Estado de la base: solo "ok" o no, sin detalles internos (el error queda en el log del servidor)
+  const limiteSalud = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: true, legacyHeaders: false })
+  app.get('/health/db', limiteSalud, async (_q, res) => {
+    if (!c.db) return res.status(503).json({ status: 'sin_base', persistencia: 'memoria' })
+    const ok = await c.db.verificar()
+    res.status(ok ? 200 : 503).json({ status: ok ? 'ok' : 'error' })
   })
 
   const limiteLogin = rateLimit({ windowMs: 15 * 60_000, limit: 10, skipSuccessfulRequests: true, standardHeaders: true, legacyHeaders: false })

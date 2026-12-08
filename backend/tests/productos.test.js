@@ -2,7 +2,6 @@ import './setupEnv.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import request from 'supertest'
-import jwt from 'jsonwebtoken'
 import { createApp } from '../src/main/app.js'
 import { buildContainer } from '../src/main/container.js'
 
@@ -10,11 +9,6 @@ const crearApp = async () => createApp(await buildContainer())
 
 // Todo producto vendible necesita imagen
 const IMG = 'https://placehold.co/600x400?text=Producto'
-
-const firmarToken = (rol, extra = {}) =>
-  jwt.sign({ nombre: 'Test', rol }, process.env.JWT_SECRET, {
-    algorithm: 'HS256', subject: '1', issuer: 'al-horno', audience: 'al-horno-web', expiresIn: '5m', ...extra,
-  })
 
 const loginAdmin = async (app) =>
   request(app).post('/api/auth/login').send({
