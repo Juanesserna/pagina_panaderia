@@ -1,7 +1,7 @@
 import { IconButton, Stack, Typography } from '@mui/material'
 import { IconEye, IconPencil, IconTrash } from '@tabler/icons-react'
 import { DataTable } from '@shared/ui'
-import { formatoMoneda, nombreCategoria, unidadAbrev, getEstadoVisual } from '../utils/insumosHelpers'
+import { formatoMoneda, getEstadoVisual } from '../utils/insumosHelpers'
 import { EstadoSwitch } from './EstadoSwitch'
 
 const accionSx = { color: 'text.secondary', '&:hover': { color: 'primary.main' } }
@@ -26,13 +26,13 @@ export function InsumosTable({ rows, sortKey, sortDir, onSort, onVer, onEditar, 
     {
       key: 'categoria',
       header: 'Categoría',
-      accessor: (r) => <Typography variant="body2">{nombreCategoria(r.idCategoria)}</Typography>,
+      accessor: (r) => <Typography variant="body2">{r.categoria}</Typography>,
     },
     {
       key: 'unidad',
       header: 'Unidad',
       align: 'center',
-      accessor: (r) => <Typography variant="body2">{unidadAbrev(r.idUnidadMedida)}</Typography>,
+      accessor: (r) => <Typography variant="body2">{r.unidad}</Typography>,
     },
     {
       key: 'stockActual',

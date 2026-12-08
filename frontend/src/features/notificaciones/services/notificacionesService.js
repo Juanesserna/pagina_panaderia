@@ -8,7 +8,7 @@
 //    Cada condición avisa una sola vez mientras siga vigente; si se corrige y vuelve a pasar, avisa de nuevo.
 //  - Producción: se observan las órdenes (nueva orden, orden terminada).
 import { crearAlmacen } from '@shared/utils/crearAlmacen'
-import { fetchInsumos, getUnidadesMedida } from '@features/insumos/services/insumosService'
+import { fetchInsumos, getUnidadesMedida } from '@features/insumos/mocks/insumosMockService'
 import { productosApi } from '@features/productos/api/productosApi'
 import { ordenesService } from '@features/produccion/services/ordenesService'
 import { INTERVALO_REVISION_MS, TIPO } from '../constants/notificaciones.constants'

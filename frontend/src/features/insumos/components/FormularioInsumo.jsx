@@ -2,8 +2,8 @@ import { useState } from 'react'
 import { Box, Stack, Typography } from '@mui/material'
 import { Button, Input, Modal, Select } from '@shared/ui'
 import { estadoOptions, formVacio } from '../constants/insumos.constants'
-import { getCategorias, getUnidadesStock } from '../services/insumosService'
-import { formatoMoneda, unidadAbrev } from '../utils/insumosHelpers'
+import { useCatalogosInsumo } from '../hooks/useCatalogosInsumo'
+import { formatoMoneda } from '../utils/insumosHelpers'
 import { validarInsumo } from '../utils/insumosValidaciones'
 import { Campo } from './Campo'
 
@@ -30,8 +30,10 @@ function CuerpoFormulario({ modo, insumo, onGuardar, onCancelar }) {
   const [tocados, setTocados] = useState({})
   const [intentoGuardar, setIntentoGuardar] = useState(false)
 
-  const categorias = getCategorias()
-  const unidades = getUnidadesStock()
+  const catalogos = useCatalogosInsumo()
+  // Solo categorías activas; al editar se conserva la actual aunque ya esté inactiva
+  const categorias = catalogos.categorias.filter((c) => c.activa || c.id === insumo?.idCategoria)
+  const unidades = catalogos.unidadesStock
 
   const errores = validarInsumo(form, { editando })
   const error = (campo) => (tocados[campo] || intentoGuardar ? errores[campo] ?? '' : '')
@@ -99,7 +101,7 @@ function CuerpoFormulario({ modo, insumo, onGuardar, onCancelar }) {
           <Campo label="Unidad de medida" required error={error('idUnidadMedida')}>
             {editando ? (
               // Al editar la unidad no se puede cambiar: se muestra en solo lectura.
-              <Input disabled value={unidadAbrev(form.idUnidadMedida)} onChange={() => {}} />
+              <Input disabled value={insumo?.unidad ?? ''} onChange={() => {}} />
             ) : (
               <Select
                 options={[
@@ -118,8 +120,8 @@ function CuerpoFormulario({ modo, insumo, onGuardar, onCancelar }) {
 
         {modo === 'editar' && insumo && (
           <Typography variant="body2" sx={{ color: 'text.dim' }}>
-            Stock actual: <b>{insumo.stockActual} {unidadAbrev(insumo.idUnidadMedida)}</b> y costo máximo{' '}
-            <b>{formatoMoneda(insumo.costoMaximo)}</b> — ambos los recalcula la BD al recibir compras, no se editan aquí.
+            Stock actual: <b>{insumo.stockActual} {insumo.unidad}</b> y costo máximo{' '}
+            <b>{formatoMoneda(insumo.costoMaximo)}</b> — ambos salen de las compras, no se editan aquí.
           </Typography>
         )}
       </Box>

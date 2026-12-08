@@ -12,6 +12,7 @@ import { PAGE_SIZE, filtrosVacios } from '../constants/insumos.constants'
 export function useInsumos({ mostrarNotificacion = () => {} } = {}) {
   const [insumos, setInsumos] = useState([])
   const [loading, setLoading] = useState(true)
+  const [errorCarga, setErrorCarga] = useState(null)
 
   const [vista, setVista] = useState('lista') // lista | crear | editar | detalle
   const [seleccionado, setSeleccionado] = useState(null)
@@ -27,13 +28,21 @@ export function useInsumos({ mostrarNotificacion = () => {} } = {}) {
   const [modalEstado, setModalEstado] = useState(false)
   const [insumoAccion, setInsumoAccion] = useState(null)
 
-  const cargar = useCallback(() => {
-    setLoading(true)
-    fetchInsumos().then((data) => {
-      setInsumos(data)
-      setLoading(false)
-    })
-  }, [])
+  // Trae la lista del backend. Los setState van en los .then (no se llaman directo dentro del effect).
+  const cargar = useCallback(
+    () =>
+      fetchInsumos()
+        .then((data) => {
+          setInsumos(data)
+          setErrorCarga(null)
+        })
+        .catch((err) => {
+          setErrorCarga(err.message)
+          mostrarNotificacion('error', 'No se pudieron cargar los insumos', err.message)
+        })
+        .finally(() => setLoading(false)),
+    [mostrarNotificacion]
+  )
 
   useEffect(() => {
     cargar()
@@ -71,8 +80,8 @@ export function useInsumos({ mostrarNotificacion = () => {} } = {}) {
         await updateInsumo(seleccionado.id, form)
         mostrarNotificacion('exito', 'Insumo actualizado', `El insumo ${seleccionado.nombre} (ID ${seleccionado.id}) se actualizó correctamente`)
       }
-    } catch {
-      mostrarNotificacion('error', 'No se pudo guardar', 'Ocurrió un error al guardar el insumo. Intenta de nuevo')
+    } catch (err) {
+      mostrarNotificacion('error', 'No se pudo guardar', err.message)
       return
     }
     await cargar()
@@ -83,8 +92,10 @@ export function useInsumos({ mostrarNotificacion = () => {} } = {}) {
     if (!insumoAccion) return
     try {
       await deleteInsumo(insumoAccion.id)
-    } catch {
-      mostrarNotificacion('error', 'No se pudo eliminar', `No fue posible eliminar el insumo ${insumoAccion.nombre}. Intenta de nuevo`)
+    } catch (err) {
+      mostrarNotificacion('error', 'No se pudo eliminar', err.message)
+      // Si tiene compras o recetas el aviso explica que se debe desactivar; el modal se cierra igual
+      setModalEliminar(false)
       return
     }
     mostrarNotificacion('exito', 'Insumo eliminado', `El insumo ${insumoAccion.nombre} (ID ${insumoAccion.id}) se eliminó correctamente`)
@@ -97,8 +108,8 @@ export function useInsumos({ mostrarNotificacion = () => {} } = {}) {
     if (!insumoAccion) return
     try {
       await changeEstadoInsumo(insumoAccion.id, nuevoEstado)
-    } catch {
-      mostrarNotificacion('error', 'No se pudo cambiar el estado', `No fue posible actualizar el estado del insumo ${insumoAccion.nombre}. Intenta de nuevo`)
+    } catch (err) {
+      mostrarNotificacion('error', 'No se pudo cambiar el estado', err.message)
       return
     }
     mostrarNotificacion('exito', 'Estado actualizado', `El insumo ${insumoAccion.nombre} ahora está ${nuevoEstado ? 'Activo' : 'Inactivo'}`)
@@ -163,6 +174,8 @@ export function useInsumos({ mostrarNotificacion = () => {} } = {}) {
   return {
     // datos
     loading,
+    errorCarga,
+    recargar: cargar,
     kpis,
     filtered,
     paginated,

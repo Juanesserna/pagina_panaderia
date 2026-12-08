@@ -4,7 +4,7 @@
 //
 // Proveedores e insumos se leen de SUS módulos (no hay copias aquí). Al registrar una compra, cada
 // línea crea un lote en el insumo y suma su stock; al anularla, esos lotes quedan en 0.
-import { createProveedor, fetchProveedores } from '@features/proveedores/services/proveedoresService'
+import { createProveedor, fetchProveedores } from '@features/proveedores/mocks/proveedoresMockService'
 import {
   anularLotesCompra,
   createInsumo,
@@ -12,7 +12,7 @@ import {
   getCategorias,
   getUnidadesMedida,
   registrarLotesCompra,
-} from '@features/insumos/services/insumosService'
+} from '@features/insumos/mocks/insumosMockService'
 import { ESTADO } from '../constants/compras.constants'
 import { initialCompras } from '../mocks/comprasMockData'
 import { costoUnitarioNeto, esTransicionValida, normalizarTexto, siguienteIdCompra } from '../utils/comprasHelpers'

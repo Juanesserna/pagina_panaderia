@@ -1,7 +1,7 @@
 import { Box, Stack, Typography } from '@mui/material'
 import { Button, Modal, StatusBadge } from '@shared/ui'
 import { estadoVisualVariant } from '../constants/insumos.constants'
-import { formatoMoneda, nombreCategoria, unidadAbrev, getEstadoVisual } from '../utils/insumosHelpers'
+import { formatoMoneda, getEstadoVisual } from '../utils/insumosHelpers'
 import { CampoInfo } from './Campo'
 import { LotesCard } from './LotesCard'
 
@@ -15,7 +15,7 @@ const anchoCompletoSx = { gridColumn: { sm: '1 / -1' } }
 export function DetalleInsumo({ open, insumo, onEditar, onCerrar }) {
   if (!insumo) return null
   const estadoVisual = getEstadoVisual(insumo)
-  const unidad = unidadAbrev(insumo.idUnidadMedida)
+  const unidad = insumo.unidad
 
   return (
     <Modal open={open} onClose={onCerrar} title={insumo.nombre} size="lg" showDivider>
@@ -29,7 +29,7 @@ export function DetalleInsumo({ open, insumo, onEditar, onCerrar }) {
           <Typography variant="subtitle1">Información general</Typography>
           <Box sx={gridSx}>
             <CampoInfo label="ID" value={insumo.id} />
-            <CampoInfo label="Categoría" value={nombreCategoria(insumo.idCategoria)} />
+            <CampoInfo label="Categoría" value={insumo.categoria} />
             <CampoInfo label="Nombre" value={insumo.nombre} sx={anchoCompletoSx} />
           </Box>
         </Box>
@@ -40,7 +40,7 @@ export function DetalleInsumo({ open, insumo, onEditar, onCerrar }) {
             <CampoInfo label="Unidad de medida" value={unidad} />
             <CampoInfo label="Stock actual" value={`${insumo.stockActual} ${unidad}`} />
             <CampoInfo label="Stock mínimo" value={`${insumo.stockMinimo} ${unidad}`} />
-            <CampoInfo label="Costo máximo" value={`${formatoMoneda(insumo.costoMaximo)} / ${unidad}`} />
+            <CampoInfo label="Costo máximo" value={insumo.costoMaximo == null ? 'Sin compras todavía' : `${formatoMoneda(insumo.costoMaximo)} / ${unidad}`} />
           </Box>
         </Box>
 
