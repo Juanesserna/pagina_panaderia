@@ -30,7 +30,8 @@ compras/
   al stock y sube el costo máximo si el costo neto por unidad lo supera.
 - Al anular, los lotes de la compra quedan en 0 y marcados como anulados (`anularLotesCompra`).
   No se puede anular si ya se usó parte de alguno.
-- IVA: cada línea lleva su IVA en pesos; el IVA total sugiere la suma y se puede ajustar a mano.
+- IVA: solo hay IVA total (en pesos), el de la factura; lo escribe el empleado que registra la compra.
+  Las líneas no llevan IVA.
   Total = subtotal (con descuentos por línea) − descuento general + IVA total.
 
 ## Dónde va cada cosa

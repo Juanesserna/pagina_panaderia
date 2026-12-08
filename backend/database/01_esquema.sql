@@ -178,7 +178,7 @@ CREATE TABLE tb_compras (
   numero_factura    varchar(40)   NOT NULL,
   fecha_factura     date          NOT NULL,
   hora_factura      time,
-  iva_total         numeric(12,2) NOT NULL DEFAULT 0 CHECK (iva_total >= 0),   -- suma del IVA de cada insumo
+  iva_total         numeric(12,2) NOT NULL DEFAULT 0 CHECK (iva_total >= 0),   -- IVA de la factura; lo ingresa el empleado
   descuento_general numeric(5,2)  NOT NULL DEFAULT 0 CHECK (descuento_general BETWEEN 0 AND 100),  -- %
   estado            varchar(10)   NOT NULL DEFAULT 'registrada' CHECK (estado IN ('registrada', 'anulada')),
   notas             text,
@@ -193,7 +193,6 @@ CREATE TABLE tb_detalle_compra (
   id_unidad_medida  integer       NOT NULL REFERENCES tb_unidad_medida (id_unidad_medida),
   cantidad_comprada numeric(12,3) NOT NULL CHECK (cantidad_comprada > 0),
   valor_unitario    numeric(12,2) NOT NULL CHECK (valor_unitario >= 0),
-  iva_insumo        numeric(12,2) NOT NULL DEFAULT 0 CHECK (iva_insumo >= 0),               -- valor en pesos
   descuento_insumo  numeric(5,2)  NOT NULL DEFAULT 0 CHECK (descuento_insumo BETWEEN 0 AND 100)  -- %
 );
 
