@@ -6,19 +6,17 @@ import './setupEnv.js'
 import test, { describe } from 'node:test'
 import assert from 'node:assert/strict'
 import request from 'supertest'
-import jwt from 'jsonwebtoken'
 import { createApp } from '../src/main/app.js'
 import { buildContainer } from '../src/main/container.js'
 import { crearDb, crearPool } from '../src/infrastructure/database/db.js'
 import { leerConfig } from '../src/main/config.js'
 import { sufijoDePersona } from './nombres.js'
+import { borrarCuentas, sesionDe } from './cuentas.js'
 
 const sufijo = String(Date.now()).slice(-7)
 const persona = sufijoDePersona(sufijo)
 
-const tokenDe = (rol) => jwt.sign({ nombre: 'Prueba', rol }, process.env.JWT_SECRET, {
-  algorithm: 'HS256', subject: '999', issuer: 'al-horno', audience: 'al-horno-web', expiresIn: '5m',
-})
+const ROL = { admin: 'Gerente', vendedor: 'Vendedor', panadero: 'Panadero' }
 
 function pruebas(nombre, overrides, { skip } = {}) {
   describe(nombre, { skip }, () => {
@@ -28,10 +26,13 @@ function pruebas(nombre, overrides, { skip } = {}) {
     let empleado
 
     test.before(async () => {
-      app = await createApp(await buildContainer(overrides()))
+      const container = await buildContainer(overrides())
+      app = await createApp(container)
+      const sesiones = {}
+      for (const [clave, rol] of Object.entries(ROL)) sesiones[clave] = await sesionDe(app, container, rol, persona, sufijo)
       // como('admin').post(url, body)
       como = (rol) => {
-        const auth = { Authorization: `Bearer ${tokenDe(rol)}` }
+        const auth = sesiones[rol]
         return {
           get: (url) => request(app).get(url).set(auth),
           post: (url, body) => request(app).post(url).set(auth).send(body),
@@ -171,6 +172,7 @@ test.after(async () => {
   if (!db) return
   const patron = `% ${persona}`
   await db.consulta('DELETE FROM tb_clientes WHERE nombre LIKE $1', [patron])
+  await borrarCuentas(db, persona)
   await db.consulta('DELETE FROM tb_empleados WHERE nombre LIKE $1', [patron])
   await db.cerrar()
 })

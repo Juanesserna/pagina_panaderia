@@ -173,12 +173,14 @@ export default function ClientesTable({
                       onClick={() => onVer(cliente)}
                     />
 
-                    <Accion
-                      icon={Pencil}
-                      titulo={protegido ? 'El cliente genérico NN está protegido' : 'Editar cliente'}
-                      disabled={protegido || submitting}
-                      onClick={() => onEditar(cliente)}
-                    />
+                    {onEditar && (
+                      <Accion
+                        icon={Pencil}
+                        titulo={protegido ? 'El cliente genérico NN está protegido' : 'Editar cliente'}
+                        disabled={protegido || submitting}
+                        onClick={() => onEditar(cliente)}
+                      />
+                    )}
                   </TableCell>
                 </TableRow>
               )

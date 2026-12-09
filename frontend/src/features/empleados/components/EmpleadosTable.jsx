@@ -216,9 +216,9 @@ export default function EmpleadosTable({
                     <EstadoSwitch
                       activo={empleado.estado === 'Activo'}
                       nombre={empleado.nombre}
-                      disabled={submitting || Boolean(motivo)}
+                      disabled={submitting || Boolean(motivo) || !onCambiarEstado}
                       motivo={motivo}
-                      onChange={() => onCambiarEstado(empleado)}
+                      onChange={() => onCambiarEstado?.(empleado)}
                     />
                   </TableCell>
 
@@ -231,12 +231,14 @@ export default function EmpleadosTable({
                       disabled={submitting}
                     />
 
-                    <Accion
-                      icon={Pencil}
-                      label="Editar empleado"
-                      onClick={() => onEdit(empleado)}
-                      disabled={submitting}
-                    />
+                    {onEdit && (
+                      <Accion
+                        icon={Pencil}
+                        label="Editar empleado"
+                        onClick={() => onEdit(empleado)}
+                        disabled={submitting}
+                      />
+                    )}
                   </TableCell>
                 </TableRow>
               )

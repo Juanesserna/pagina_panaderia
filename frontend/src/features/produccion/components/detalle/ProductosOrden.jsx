@@ -73,16 +73,18 @@ export default function ProductosOrden({ orden, recetas, onCambiarEstado }) {
                   {item.fechaEstado}
                 </Typography>
               </Box>
-              <IconButton
-                size="small"
-                disabled={bloqueado}
-                aria-label={`Cambiar estado de ${item.nombre}`}
-                title="Cambiar estado del producto"
-                onClick={() => onCambiarEstado(orden, item)}
-                sx={{ color: 'text.secondary' }}
-              >
-                <IconToggleRight size={15} />
-              </IconButton>
+              {onCambiarEstado && (
+                <IconButton
+                  size="small"
+                  disabled={bloqueado}
+                  aria-label={`Cambiar estado de ${item.nombre}`}
+                  title="Cambiar estado del producto"
+                  onClick={() => onCambiarEstado(orden, item)}
+                  sx={{ color: 'text.secondary' }}
+                >
+                  <IconToggleRight size={15} />
+                </IconButton>
+              )}
               <IconButton
                 size="small"
                 aria-expanded={desplegado}

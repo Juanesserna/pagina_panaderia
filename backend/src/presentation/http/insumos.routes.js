@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import { z } from 'zod'
 import { validar } from './validar.js'
-import { requireRol } from './auth.middleware.js'
+import { puede, requirePermiso } from './auth.middleware.js'
 import { MAX_NOMBRE_INSUMO } from '../../domain/insumos/Insumo.js'
 
 // API de insumos.
@@ -28,25 +28,26 @@ const estadoBody = z.object({ activo: z.boolean() }).strict()
 
 export function insumosRouter(casos) {
   const r = Router()
+  const ver = requirePermiso(['Insumos', 'Buscar'], ['Compras', 'Buscar'], ['Productos', 'Buscar'], ['Notificaciones', 'Ver notificaciones'])
   const wrap = (fn) => (req, res, next) => fn(req, res).catch(next)
 
-  r.get('/', wrap(async (_req, res) => res.json(await casos.listar())))
+  r.get('/', ver, wrap(async (_req, res) => res.json(await casos.listar())))
 
-  r.get('/:id', validar(idParam, 'params'), wrap(async (req, res) => res.json(await casos.obtener(req.params.id))))
+  r.get('/:id', ver, validar(idParam, 'params'), wrap(async (req, res) => res.json(await casos.obtener(req.params.id))))
 
-  r.post('/', requireRol('admin'), validar(crearBody), wrap(async (req, res) => {
+  r.post('/', requirePermiso(['Insumos', 'Crear'], ['Compras', 'Crear']), validar(crearBody), wrap(async (req, res) => {
     res.status(201).json(await casos.crear(req.body))
   }))
 
-  r.put('/:id', requireRol('admin'), validar(idParam, 'params'), validar(actualizarBody), wrap(async (req, res) => {
+  r.put('/:id', puede('Insumos', 'Editar'), validar(idParam, 'params'), validar(actualizarBody), wrap(async (req, res) => {
     res.json(await casos.actualizar(req.params.id, req.body))
   }))
 
-  r.patch('/:id/estado', requireRol('admin'), validar(idParam, 'params'), validar(estadoBody), wrap(async (req, res) => {
+  r.patch('/:id/estado', puede('Insumos', 'Cambiar estado'), validar(idParam, 'params'), validar(estadoBody), wrap(async (req, res) => {
     res.json(await casos.cambiarEstado(req.params.id, req.body.activo))
   }))
 
-  r.delete('/:id', requireRol('admin'), validar(idParam, 'params'), wrap(async (req, res) => {
+  r.delete('/:id', puede('Insumos', 'Eliminar'), validar(idParam, 'params'), wrap(async (req, res) => {
     await casos.eliminar(req.params.id)
     res.status(204).send()
   }))

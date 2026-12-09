@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   Drawer, List, ListItemButton, ListItemIcon, ListItemText,
   Collapse, IconButton, Typography, Box,
@@ -13,6 +13,7 @@ import { useColorMode } from "@app/providers/colorMode";
 import { getModuleIcon } from "@shared/utils/moduleIcons";
 import logoOscuro from "@assets/img/logo_oscuro.webp";
 import logoClaro from "@assets/img/logo_claro.webp";
+import { tieneModulo, useSesion } from "@features/auth/services/authService";
 
 // Devuelve el ícono registrado en moduleIcons para un módulo dado
 const iconoModulo = (nombre) => {
@@ -73,6 +74,20 @@ const NAV_GROUPS = [
   }
 ];
 
+// Módulo (tb_permisos) de cada opción del menú: solo se muestran las que el rol puede ver
+const MODULO_DE_ITEM = {
+  roles: "Roles", usuarios: "Usuarios", insumos: "Insumos", proveedores: "Proveedores", compras: "Compras",
+  empleados: "Empleados", productos: "Productos", produccion: "Producción", clientes: "Clientes",
+  pedidos: "Pedidos", ventas: "Ventas", categorias: "Categorías", notificaciones: "Notificaciones",
+  dashboard: "Dashboard",
+};
+
+function gruposVisibles(permisos) {
+  return NAV_GROUPS
+    .map((g) => ({ ...g, items: g.items.filter((i) => tieneModulo(permisos, MODULO_DE_ITEM[i.id])) }))
+    .filter((g) => g.items.length > 0);
+}
+
 function findGroupKeyByPage(page) {
   return NAV_GROUPS.find((g) => g.items.some((i) => i.id === page))?.key;
 }
@@ -82,6 +97,8 @@ export function Sidebar({ activePage, onNavigate, collapsed, onToggle }) {
   const { mode } = useColorMode();
   const isDark = mode === "dark";
   const sb = theme.palette.ahSidebar;
+  const { permisos } = useSesion();
+  const grupos = useMemo(() => gruposVisibles(permisos), [permisos]);
 
   const [openGroups, setOpenGroups] = useState(() => {
     const initial = findGroupKeyByPage(activePage);
@@ -163,7 +180,7 @@ export function Sidebar({ activePage, onNavigate, collapsed, onToggle }) {
           </Typography>
         )}
 
-        {NAV_GROUPS.map((group) => {
+        {grupos.map((group) => {
           const hasSubmenu = group.items.length > 1 || ["usuarios", "configuracion"].includes(group.key);
           const isOpen = openGroups.has(group.key) && !collapsed;
           const isGroupActive = group.items.some((i) => i.id === activePage);

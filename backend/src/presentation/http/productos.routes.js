@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import { z } from 'zod'
 import { validar } from './validar.js'
-import { requireRol } from './auth.middleware.js'
+import { puede, requirePermiso } from './auth.middleware.js'
 import { UNIDADES, HORARIOS, MAX_NOMBRE, MAX_PRECIO, MAX_ENTERO, MAX_CANTIDAD_FICHA } from '../../domain/productos/Producto.js'
 
 const opt = (s) => z.preprocess((v) => (v === '' ? undefined : v), s.optional())
@@ -83,29 +83,30 @@ const cambiarEstadoBody = z.object({
 
 export function productosRouter({ crearProducto, listarProductos, obtenerProducto, actualizarProducto, cambiarEstadoProducto, eliminarProducto }) {
   const r = Router()
+  const ver = requirePermiso(['Productos', 'Buscar'], ['Notificaciones', 'Ver notificaciones'])
   const wrap = (fn) => (req, res, next) => fn(req, res).catch(next)
 
-  r.get('/', validar(listarQuery, 'query'), wrap(async (req, res) => {
+  r.get('/', ver, validar(listarQuery, 'query'), wrap(async (req, res) => {
     res.json(await listarProductos.execute(req.query))
   }))
 
-  r.get('/:id', validar(idParam, 'params'), wrap(async (req, res) => {
+  r.get('/:id', ver, validar(idParam, 'params'), wrap(async (req, res) => {
     res.json(await obtenerProducto.execute(req.params.id))
   }))
 
-  r.post('/', requireRol('admin'), validar(crearBody), wrap(async (req, res) => {
+  r.post('/', puede('Productos', 'Crear'), validar(crearBody), wrap(async (req, res) => {
     res.status(201).json(await crearProducto.execute(req.body))
   }))
 
-  r.put('/:id', requireRol('admin'), validar(idParam, 'params'), validar(actualizarBody), wrap(async (req, res) => {
+  r.put('/:id', puede('Productos', 'Editar'), validar(idParam, 'params'), validar(actualizarBody), wrap(async (req, res) => {
     res.json(await actualizarProducto.execute(req.params.id, req.body))
   }))
 
-  r.patch('/:id/estado', requireRol('admin'), validar(idParam, 'params'), validar(cambiarEstadoBody), wrap(async (req, res) => {
+  r.patch('/:id/estado', puede('Productos', 'Cambiar estado'), validar(idParam, 'params'), validar(cambiarEstadoBody), wrap(async (req, res) => {
     res.json(await cambiarEstadoProducto.execute(req.params.id, req.body.estado))
   }))
 
-  r.delete('/:id', requireRol('admin'), validar(idParam, 'params'), wrap(async (req, res) => {
+  r.delete('/:id', puede('Productos', 'Eliminar'), validar(idParam, 'params'), wrap(async (req, res) => {
     await eliminarProducto.execute(req.params.id)
     res.status(204).send()
   }))

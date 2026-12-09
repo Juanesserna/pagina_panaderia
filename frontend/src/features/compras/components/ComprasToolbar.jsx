@@ -40,9 +40,11 @@ export function ComprasToolbar({ busqueda, onBusquedaChange, onNueva, onExportar
             </Box>
           )}
         </Button>
-        <Button size="toolbar" leftIcon={<IconPlus size={13} />} onClick={onNueva}>
-          Nueva compra
-        </Button>
+        {onNueva && (
+          <Button size="toolbar" leftIcon={<IconPlus size={13} />} onClick={onNueva}>
+            Nueva compra
+          </Button>
+        )}
         <Button variant="secondary" size="toolbar" leftIcon={<IconDownload size={13} />} onClick={onExportar}>
           Exportar
         </Button>

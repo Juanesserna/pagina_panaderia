@@ -1,6 +1,7 @@
 import { Box, Divider, Typography } from '@mui/material'
 import { NotificacionesContainer, useNotificaciones } from '@shared/notifications'
-import { USUARIO, usePedidos } from '../hooks/usePedidos'
+import { usePedidos } from '../hooks/usePedidos'
+import { usePuede } from '@features/auth/services/authService'
 import { usePedidosFiltros } from '../hooks/usePedidosFiltros'
 import { useCambiarEstadoPedido } from '../hooks/useCambiarEstadoPedido'
 import { useAbonosPedido } from '../hooks/useAbonosPedido'
@@ -20,6 +21,7 @@ import NuevoPedidoModal from '../components/nuevo-pedido/NuevoPedidoModal'
 import GenerarOrdenModal from '../components/orden/GenerarOrdenModal'
 
 export default function PedidosPage() {
+  const puedePedidos = usePuede('Pedidos')
   const { notificaciones, mostrarNotificacion } = useNotificaciones()
   const { pedidos, cargando, errorCarga, cambiarEstado } = usePedidos({ mostrarNotificacion })
 
@@ -27,7 +29,7 @@ export default function PedidosPage() {
   const estadoModal = useCambiarEstadoPedido(cambiarEstado)
   const comprobante = useDetallePedido()
   const ordenDePedido = useOrdenesDePedidos()
-  const generarOrden = useGenerarOrden({ ordenDePedido, mostrarNotificacion })
+  const generarOrden = useGenerarOrden({ ordenDePedido, mostrarNotificacion, puedeGenerar: puedePedidos('Generar orden de producción') })
   const pagos = useAbonosPedido({ mostrarNotificacion })
   const nuevoPedido = useNuevoPedido({ mostrarNotificacion })
 
@@ -53,7 +55,7 @@ export default function PedidosPage() {
         <PedidosToolbar
           search={listado.search}
           onSearchChange={listado.setSearch}
-          onNuevoPedido={nuevoPedido.abrir}
+          onNuevoPedido={puedePedidos('Crear pedido') ? nuevoPedido.abrir : undefined}
           filtrosActivos={listado.filtrosActivos}
           cantidadFiltrosActivos={listado.cantidadFiltrosActivos}
           onToggleFiltros={listado.toggleFiltros}
@@ -82,8 +84,8 @@ export default function PedidosPage() {
           sortKey={listado.sortKey}
           sortDir={listado.sortDir}
           onSort={listado.handleSort}
-          onCambiarEstado={estadoModal.abrir}
-          onPagos={pagos.abrir}
+          onCambiarEstado={puedePedidos('Cambiar estado') ? estadoModal.abrir : undefined}
+          onPagos={puedePedidos('Ver abonos') ? pagos.abrir : undefined}
           onVerDetalle={comprobante.abrir}
           ordenDePedido={ordenDePedido}
           onGenerarOrden={generarOrden.abrir}
@@ -93,7 +95,7 @@ export default function PedidosPage() {
       <CambiarEstadoPedidoModal
         abierto={estadoModal.abierto}
         pedido={estadoModal.pedido}
-        usuario={USUARIO}
+        puedeAnular={puedePedidos('Cambiar estado')}
         ordenActiva={estadoModal.pedido ? ordenDePedido(estadoModal.pedido.id) : undefined}
         estadoSeleccionado={estadoModal.estadoSeleccionado}
         onSeleccionar={estadoModal.setEstadoSeleccionado}
@@ -114,7 +116,7 @@ export default function PedidosPage() {
         onCerrar={comprobante.cerrar}
       />
 
-      <PagosPedidoModal pagos={pagos} />
+      <PagosPedidoModal pagos={pagos} puedeRegistrar={puedePedidos('Registrar abonos')} />
       <GenerarOrdenModal generar={generarOrden} />
       <NuevoPedidoModal nuevoPedido={nuevoPedido} />
     </Box>

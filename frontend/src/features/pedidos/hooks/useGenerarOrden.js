@@ -2,12 +2,11 @@ import { useState, useSyncExternalStore } from 'react'
 import { ordenesService } from '@features/produccion/services/ordenesService'
 import { pedidosService } from '../services/pedidosService'
 import { calcularResumenFinanciero, motivosBloqueoOrden, textoEntrega } from '../utils/pedidosHelpers'
-import { USUARIO } from './usePedidos'
 
 // Modal "Generar orden": planifica con los productos del pedido que se fabrican y crea la orden en el backend.
 // Los que no se fabrican (o no tienen receta) se informan como omitidos. Si la producción no alcanza
 // a terminar antes de la entrega, avisa pero deja generarla.
-export function useGenerarOrden({ ordenDePedido, mostrarNotificacion }) {
+export function useGenerarOrden({ ordenDePedido, mostrarNotificacion, puedeGenerar }) {
   const [pedido, setPedido] = useState(null)
   const [ahora, setAhora] = useState(null)
   const [procesando, setProcesando] = useState(false)
@@ -29,7 +28,7 @@ export function useGenerarOrden({ ordenDePedido, mostrarNotificacion }) {
   const fabricables = items.filter((i) => recetas[i.nombre]?.length)
   const omitidos = items.filter((i) => !recetas[i.nombre]?.length)
 
-  const motivos = pedido ? motivosBloqueoOrden(pedido, USUARIO) : []
+  const motivos = pedido ? motivosBloqueoOrden(pedido, puedeGenerar) : []
   if (pedido && items.length > 0 && fabricables.length === 0) {
     motivos.push('Ningún producto del pedido se fabrica en la panadería (o no tiene receta).')
   }

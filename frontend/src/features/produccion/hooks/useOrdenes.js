@@ -2,10 +2,6 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import { ordenesService } from '@features/produccion/services/ordenesService'
 import { esEstadoFinal, esTransicionValida, motivoNoEliminable } from '@features/produccion/utils/produccionHelpers'
 
-// TEMPORAL: hasta el login real (4.9) el panel trabaja como administrador; el backend exige ese rol
-// para crear, editar, cambiar estados, cancelar y eliminar.
-const USUARIO = { rol: 'admin' }
-
 // Cada minuto se vuelve a pedir la lista: el backend genera solo las órdenes automáticas de cada franja.
 const INTERVALO_RECARGA_MS = 60_000
 
@@ -68,7 +64,6 @@ export function useOrdenes() {
     ordenes,
     cargando,
     errorCarga,
-    usuario: USUARIO,
     crearOrden,
     actualizarOrden,
     cambiarEstadoProducto,

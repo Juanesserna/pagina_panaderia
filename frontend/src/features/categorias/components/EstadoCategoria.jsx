@@ -8,18 +8,20 @@ export default function EstadoCategoria({ categoria, onCambiarEstado }) {
   return (
     <Stack sx={{ alignItems: 'center' }} direction="row" spacing={0.75}>
       <EstadoBadge estado={categoria.estado} />
-      <IconButton
-        size="small"
-        title="Cambiar estado"
-        aria-label="Cambiar estado"
-        onClick={(e) => {
-          e.stopPropagation()
-          onCambiarEstado?.(categoria)
-        }}
-        sx={{ color: 'text.secondary' }}
-      >
-        <IconToggleRight size={15} />
-      </IconButton>
+      {onCambiarEstado && (
+        <IconButton
+          size="small"
+          title="Cambiar estado"
+          aria-label="Cambiar estado"
+          onClick={(e) => {
+            e.stopPropagation()
+            onCambiarEstado(categoria)
+          }}
+          sx={{ color: 'text.secondary' }}
+        >
+          <IconToggleRight size={15} />
+        </IconButton>
+      )}
     </Stack>
   )
 }

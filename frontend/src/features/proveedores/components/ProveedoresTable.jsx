@@ -56,7 +56,7 @@ export function ProveedoresTable({ rows, sortKey, sortDir, onSort, onVer, onEdit
     {
       key: 'estado',
       header: 'Estado',
-      accessor: (r) => <EstadoSwitch activo={r.estado} nombre={r.nombre} onChange={() => onCambiarEstado(r)} />,
+      accessor: (r) => <EstadoSwitch activo={r.estado} nombre={r.nombre} onChange={onCambiarEstado && (() => onCambiarEstado(r))} />,
     },
     {
       key: 'acciones',
@@ -67,12 +67,16 @@ export function ProveedoresTable({ rows, sortKey, sortDir, onSort, onVer, onEdit
           <IconButton size="small" title="Ver detalle" sx={accionSx} onClick={() => onVer(r)}>
             <IconEye size={18} />
           </IconButton>
-          <IconButton size="small" title="Editar" sx={accionSx} onClick={() => onEditar(r)}>
-            <IconPencil size={18} />
-          </IconButton>
-          <IconButton size="small" title="Eliminar" sx={accionEliminarSx} onClick={() => onEliminar(r)}>
-            <IconTrash size={18} />
-          </IconButton>
+          {onEditar && (
+            <IconButton size="small" title="Editar" sx={accionSx} onClick={() => onEditar(r)}>
+              <IconPencil size={18} />
+            </IconButton>
+          )}
+          {onEliminar && (
+            <IconButton size="small" title="Eliminar" sx={accionEliminarSx} onClick={() => onEliminar(r)}>
+              <IconTrash size={18} />
+            </IconButton>
+          )}
         </Stack>
       ),
     },

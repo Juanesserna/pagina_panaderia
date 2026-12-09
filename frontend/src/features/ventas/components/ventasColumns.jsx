@@ -59,18 +59,20 @@ export function getVentasColumns({ onCambiarEstado, onPagos, onVerComprobante })
             <StatusBadge variant={estadoVariant[r.estado]} dot>
               {cap(r.estado)}
             </StatusBadge>
-            <IconButton
-              size="small"
-              disabled={bloqueado}
-              title={bloqueado ? 'Una venta anulada no se puede modificar' : 'Cambiar estado'}
-              onClick={(e) => {
-                e.stopPropagation()
-                onCambiarEstado(r)
-              }}
-              sx={{ color: bloqueado ? 'text.dim' : 'text.secondary' }}
-            >
-              <IconToggleRight size={16} />
-            </IconButton>
+            {onCambiarEstado && (
+              <IconButton
+                size="small"
+                disabled={bloqueado}
+                title={bloqueado ? 'Una venta anulada no se puede modificar' : 'Cambiar estado'}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  onCambiarEstado(r)
+                }}
+                sx={{ color: bloqueado ? 'text.dim' : 'text.secondary' }}
+              >
+                <IconToggleRight size={16} />
+              </IconButton>
+            )}
           </Stack>
         )
       },
@@ -90,17 +92,19 @@ export function getVentasColumns({ onCambiarEstado, onPagos, onVerComprobante })
       align: 'right',
       accessor: (r) => (
         <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center', justifyContent: 'flex-end', width: '100%' }}>
-          <Button
-            variant="ghost"
-            size="sm"
-            leftIcon={<IconReceipt size={12} />}
-            onClick={(e) => {
-              e.stopPropagation()
-              onPagos(r)
-            }}
-          >
-            Captura
-          </Button>
+          {onPagos && (
+            <Button
+              variant="ghost"
+              size="sm"
+              leftIcon={<IconReceipt size={12} />}
+              onClick={(e) => {
+                e.stopPropagation()
+                onPagos(r)
+              }}
+            >
+              Captura
+            </Button>
+          )}
           <Button
             variant="ghost"
             size="sm"

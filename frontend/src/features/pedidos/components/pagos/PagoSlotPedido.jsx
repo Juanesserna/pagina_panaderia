@@ -58,15 +58,23 @@ export default function PagoSlotPedido({ slot, cantidadPagos, montoPorPago, abon
             <Typography variant="caption" sx={{ color: 'text.secondary' }}>
               {abono.fecha}
             </Typography>
-            <Button variant="ghost" size="sm" leftIcon={<IconUpload size={12} />} disabled={bloqueado} onClick={() => onSubir(slot)}>
-              Reemplazar comprobante
-            </Button>
+            {onSubir && (
+              <Button variant="ghost" size="sm" leftIcon={<IconUpload size={12} />} disabled={bloqueado} onClick={() => onSubir(slot)}>
+                Reemplazar comprobante
+              </Button>
+            )}
           </Stack>
         </>
       ) : (
-        <Button variant="secondary" fullWidth leftIcon={<IconUpload size={16} />} disabled={bloqueado} onClick={() => onSubir(slot)}>
-          Cargar comprobante
-        </Button>
+        onSubir ? (
+          <Button variant="secondary" fullWidth leftIcon={<IconUpload size={16} />} disabled={bloqueado} onClick={() => onSubir(slot)}>
+            Cargar comprobante
+          </Button>
+        ) : (
+          <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+            Sin comprobante
+          </Typography>
+        )
       )}
     </Box>
   )

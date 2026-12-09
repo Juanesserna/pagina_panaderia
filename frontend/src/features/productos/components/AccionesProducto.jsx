@@ -18,22 +18,26 @@ export default function AccionesProducto({ producto, onVer, onEdit, onEliminar }
       >
         <IconEye size={15} />
       </IconButton>
-      <IconButton
-        size="small"
-        aria-label="Editar producto"
-        onClick={() => onEdit?.(producto)}
-        sx={{ ...botonSx, color: theme.palette.text.secondary }}
-      >
-        <IconPencil size={15} />
-      </IconButton>
-      <IconButton
-        size="small"
-        aria-label="Eliminar producto"
-        onClick={() => onEliminar?.(producto)}
-        sx={{ ...botonSx, color: theme.palette.error.main }}
-      >
-        <IconTrash size={15} />
-      </IconButton>
+      {onEdit && (
+        <IconButton
+          size="small"
+          aria-label="Editar producto"
+          onClick={() => onEdit(producto)}
+          sx={{ ...botonSx, color: theme.palette.text.secondary }}
+        >
+          <IconPencil size={15} />
+        </IconButton>
+      )}
+      {onEliminar && (
+        <IconButton
+          size="small"
+          aria-label="Eliminar producto"
+          onClick={() => onEliminar(producto)}
+          sx={{ ...botonSx, color: theme.palette.error.main }}
+        >
+          <IconTrash size={15} />
+        </IconButton>
+      )}
     </Box>
   )
 }

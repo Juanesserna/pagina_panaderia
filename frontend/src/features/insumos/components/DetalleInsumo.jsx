@@ -50,9 +50,11 @@ export function DetalleInsumo({ open, insumo, onEditar, onCerrar }) {
           <Button variant="ghost" size="sm" onClick={onCerrar}>
             Cerrar
           </Button>
-          <Button variant="primary" size="sm" onClick={onEditar}>
-            Editar insumo
-          </Button>
+          {onEditar && (
+            <Button variant="primary" size="sm" onClick={onEditar}>
+              Editar insumo
+            </Button>
+          )}
         </Stack>
       </Box>
     </Modal>

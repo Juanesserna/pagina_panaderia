@@ -4,6 +4,7 @@ import { alpha } from '@mui/material/styles'
 import { IconPlus, IconFilter } from '@tabler/icons-react'
 import { Button, Pagination, SearchInput } from '@shared/ui'
 import { NotificacionesContainer, useNotificaciones } from '@shared/notifications'
+import { usePuede } from '@features/auth/services/authService'
 import { useInsumos } from '../hooks/useInsumos'
 import { useRegistroSolicitado } from '@shared/hooks/useRegistroSolicitado'
 import { InsumosKpis } from '../components/InsumosKpis'
@@ -14,6 +15,7 @@ import { DetalleInsumo } from '../components/DetalleInsumo'
 import { EliminarInsumoDialog, CambiarEstadoInsumoDialog } from '../components/InsumoDialogs'
 
 export function InsumosPage() {
+  const puedeModulo = usePuede('Insumos')
   const { notificaciones, mostrarNotificacion } = useNotificaciones()
 
   const {
@@ -80,16 +82,18 @@ export function InsumosPage() {
                 setPage(1)
               }}
             />
-            <Button
-              size="toolbar"
-              leftIcon={<IconPlus size={13} />}
-              onClick={() => {
-                setSeleccionado(null)
-                setVista('crear')
-              }}
-            >
-              Nuevo insumo
-            </Button>
+            {puedeModulo('Crear') && (
+              <Button
+                size="toolbar"
+                leftIcon={<IconPlus size={13} />}
+                onClick={() => {
+                  setSeleccionado(null)
+                  setVista('crear')
+                }}
+              >
+                Nuevo insumo
+              </Button>
+            )}
             <Button
               variant={showFiltros || hayFiltros ? 'primary' : 'secondary'}
               size="toolbar"
@@ -149,18 +153,18 @@ export function InsumosPage() {
               setSeleccionado(r)
               setVista('detalle')
             }}
-            onEditar={(r) => {
+            onEditar={puedeModulo('Editar') ? (r) => {
               setSeleccionado(r)
               setVista('editar')
-            }}
-            onCambiarEstado={(r) => {
+            } : undefined}
+            onCambiarEstado={puedeModulo('Cambiar estado') ? (r) => {
               setInsumoAccion(r)
               setModalEstado(true)
-            }}
-            onEliminar={(r) => {
+            } : undefined}
+            onEliminar={puedeModulo('Eliminar') ? (r) => {
               setInsumoAccion(r)
               setModalEliminar(true)
-            }}
+            } : undefined}
           />
         )}
 
@@ -180,7 +184,7 @@ export function InsumosPage() {
       <DetalleInsumo
         open={vista === 'detalle'}
         insumo={seleccionado}
-        onEditar={() => setVista('editar')}
+        onEditar={puedeModulo('Editar') ? () => setVista('editar') : undefined}
         onCerrar={() => setVista('lista')}
       />
 

@@ -16,9 +16,11 @@ import VentasTable from '../components/VentasTable'
 import VentasToolbar from '../components/VentasToolbar'
 import { useRegistroSolicitado } from '@shared/hooks/useRegistroSolicitado'
 import { ventasPanelService } from '../services/ventasPanelService'
+import { usePuede } from '@features/auth/services/authService'
 
 // La página solo compone: hooks (estado y lógica) + componentes (UI).
 export default function VentasPage() {
+  const puedeVentas = usePuede('Ventas')
   const { notificaciones, mostrarNotificacion } = useNotificaciones()
   const { ventas, cargando, errorCarga, cambiarEstado } = useVentas()
 
@@ -41,7 +43,7 @@ export default function VentasPage() {
         <VentasToolbar
           search={listado.search}
           onSearchChange={listado.setSearch}
-          onNuevaVenta={nuevaVenta.abrir}
+          onNuevaVenta={puedeVentas('Crear venta') ? nuevaVenta.abrir : undefined}
           filtrosActivos={listado.filtrosActivos}
           cantidadFiltrosActivos={listado.cantidadFiltrosActivos}
           onToggleFiltros={listado.toggleFiltros}
@@ -70,8 +72,8 @@ export default function VentasPage() {
           sortKey={listado.sortKey}
           sortDir={listado.sortDir}
           onSort={listado.handleSort}
-          onCambiarEstado={estadoModal.abrir}
-          onPagos={pagos.abrir}
+          onCambiarEstado={puedeVentas('Cambiar estado') ? estadoModal.abrir : undefined}
+          onPagos={puedeVentas('Registrar captura de pago') ? pagos.abrir : undefined}
           onVerComprobante={comprobante.abrir}
         />
       </Box>
@@ -89,6 +91,7 @@ export default function VentasPage() {
         onRegresarASeleccion={estadoModal.regresarASeleccion}
         onCerrar={estadoModal.cerrar}
         onConfirmar={estadoModal.confirmar}
+        puedeAnular={puedeVentas('Anular venta')}
       />
       <ComprobanteModal abierto={comprobante.abierto} venta={comprobante.venta} productos={comprobante.productos} onCerrar={comprobante.cerrar} />
       <PagosModal pagos={pagos} />

@@ -85,17 +85,19 @@ export function ComprasTable({
               {r.estado}
             </StatusBadge>
             {/* span: el title se ve aunque el botón esté deshabilitado */}
-            <Box component="span" title={bloqueado ? MENSAJE_ANULADA : 'Cambiar estado'}>
-              <IconButton
-                size="small"
-                aria-label={`Cambiar estado de la orden ${r.id}`}
-                disabled={bloqueado}
-                onClick={() => onCambiarEstado(r)}
-                sx={{ color: 'text.secondary' }}
-              >
-                <IconToggleRight size={16} />
-              </IconButton>
-            </Box>
+            {onCambiarEstado && (
+              <Box component="span" title={bloqueado ? MENSAJE_ANULADA : 'Cambiar estado'}>
+                <IconButton
+                  size="small"
+                  aria-label={`Cambiar estado de la orden ${r.id}`}
+                  disabled={bloqueado}
+                  onClick={() => onCambiarEstado(r)}
+                  sx={{ color: 'text.secondary' }}
+                >
+                  <IconToggleRight size={16} />
+                </IconButton>
+              </Box>
+            )}
           </Stack>
         )
       },
@@ -109,7 +111,7 @@ export function ComprasTable({
           return (
             <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center', justifyContent: 'flex-end' }}>
               <AccionFila titulo="Ver detalle" icono={<IconEye size={15} />} onClick={() => onVer(r)} />
-              {!anulada && (
+              {!anulada && onCambiarEstado && (
                 <AccionFila
                   titulo="Anular orden"
                   icono={<IconTrash size={15} />}

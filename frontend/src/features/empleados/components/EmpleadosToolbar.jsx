@@ -83,13 +83,15 @@ export default function EmpleadosToolbar({
             onChange={e => onSearchChange(e.target.value)}
           />
 
-          <Button
-            size="toolbar"
-            leftIcon={<Plus size={16} />}
-            onClick={onNuevoEmpleado}
-          >
-            Crear empleado
-          </Button>
+          {onNuevoEmpleado && (
+            <Button
+              size="toolbar"
+              leftIcon={<Plus size={16} />}
+              onClick={onNuevoEmpleado}
+            >
+              Crear empleado
+            </Button>
+          )}
 
           <Button
             size="toolbar"

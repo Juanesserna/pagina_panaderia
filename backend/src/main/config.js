@@ -31,7 +31,7 @@ const schema = z
     DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(50).default(10),
 
     JWT_SECRET: opcional(z.string().min(32, 'JWT_SECRET debe tener 32 caracteres o más')),
-    JWT_EXPIRES_IN: z.string().default('15m'),
+    JWT_EXPIRES_IN: z.string().default('8h'),
     SEED_ADMIN_EMAIL: z.string().email().default('admin@alhorno.local'),
     SEED_ADMIN_PASSWORD: z.string().min(8).default('cambiar_en_local'),
 

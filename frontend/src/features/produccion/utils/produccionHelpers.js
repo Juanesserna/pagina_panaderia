@@ -99,9 +99,6 @@ export const motivoNoEliminable = (orden) => {
   return null
 }
 
-// Eliminar y cancelar órdenes son acciones exclusivas del administrador.
-export const esAdministrador = (usuario) => usuario?.rol === 'admin'
-
 // Convierte "DD/MM/YYYY HH:mm" a un Date real para poder comparar contra una franja de fechas.
 export function parseFechaSolicitud(fecha) {
   const [datePart, timePart] = fecha.split(' ')

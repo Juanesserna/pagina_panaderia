@@ -1,6 +1,7 @@
 import { Box, Card, Stack, Typography } from '@mui/material'
 import { Button, Pagination } from '@shared/ui'
 import { NotificacionesContainer, useNotificaciones } from '@shared/notifications'
+import { usePuede } from '@features/auth/services/authService'
 import CatalogoCategorias from '../components/CatalogoCategorias'
 import CategoriasTable from '../components/CategoriasTable'
 import ResumenCategorias from '../components/ResumenCategorias'
@@ -9,6 +10,7 @@ import { useCategorias } from '../hooks/useCategorias'
 import { useGestionCategorias } from '../hooks/useGestionCategorias'
 
 export default function CategoriasPage() {
+  const puedeCategorias = usePuede('Categorías')
   const {
     categorias,
     allCategorias,
@@ -68,7 +70,7 @@ export default function CategoriasPage() {
         <CatalogoCategorias
           valorBusqueda={searchTerm}
           onBuscar={handleSearch}
-          onNuevoClick={gestion.abrirNueva}
+          onNuevoClick={puedeCategorias('Crear') ? gestion.abrirNueva : undefined}
           filtros={filtros}
           onFiltrosChange={aplicarFiltros}
         />
@@ -88,10 +90,10 @@ export default function CategoriasPage() {
         <CategoriasTable
           categorias={categorias}
           totalCategorias={allCategorias.length}
-          onCambiarEstado={gestion.abrirCambioEstado}
-          onEditar={gestion.abrirEditar}
-          onEliminar={gestion.abrirEliminar}
-          onCrear={gestion.abrirNueva}
+          onCambiarEstado={puedeCategorias('Cambiar estado') ? gestion.abrirCambioEstado : undefined}
+          onEditar={puedeCategorias('Editar') ? gestion.abrirEditar : undefined}
+          onEliminar={puedeCategorias('Eliminar') ? gestion.abrirEliminar : undefined}
+          onCrear={puedeCategorias('Crear') ? gestion.abrirNueva : undefined}
           onLimpiarFiltros={limpiarFiltros}
         />
         )}

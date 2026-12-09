@@ -80,9 +80,11 @@ export default function CatalogoProductos({
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
           <SearchInput placeholder="Buscar producto o ID..." onChange={onBuscar} />
 
-          <Button size="toolbar" leftIcon={<IconPlus size={16} />} onClick={onNuevoClick}>
-            Nuevo producto
-          </Button>
+          {onNuevoClick && (
+            <Button size="toolbar" leftIcon={<IconPlus size={16} />} onClick={onNuevoClick}>
+              Nuevo producto
+            </Button>
+          )}
 
           <Button variant="secondary" size="toolbar" leftIcon={<IconFilter size={16} />} onClick={handleFiltrarClick}>
             Filtrar

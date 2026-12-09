@@ -1,6 +1,6 @@
 import { AVISO_EDICION } from '@shared/components/textosConfirmacion'
 import { validarNavegacion } from '../../../shared/utils/validarNavegacion.js'
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import {
   Box,
   Button,
@@ -25,12 +25,8 @@ import {
 import ConfirmDialog from '@shared/components/ConfirmDialog'
 import { validarTelefonoEmpleado } from '../../empleados/services/empleadosService'
 import { EMAIL_MAX_LENGTH } from '../../auth/utils/authValidations'
-import { ErrorUsuario, normalizarEmail, validarEmailUsuario } from '../services/usuariosService'
-
-const EMPTY_FORM = {
-  email: '',
-  telefono: '',
-}
+import { ErrorUsuario, normalizarEmail } from '../services/usuariosService'
+import { validarCampo } from '@features/auth/utils/authValidations'
 
 const inputSx = {
   '& .MuiOutlinedInput-root': {
@@ -108,7 +104,18 @@ function Campo({ label, id, children }) {
   )
 }
 
-export default function EditarPerfilDialog({
+// Cada vez que se abre, el formulario se monta de nuevo con los datos actuales de la cuenta
+export default function EditarPerfilDialog(props) {
+  const [version, setVersion] = useState(0)
+  const [abiertoAntes, setAbiertoAntes] = useState(props.open)
+  if (props.open !== abiertoAntes) {
+    setAbiertoAntes(props.open)
+    if (props.open) setVersion((v) => v + 1)
+  }
+  return <FormularioEditarPerfil key={version} {...props} />
+}
+
+function FormularioEditarPerfil({
   open,
   initialData,
   onClose,
@@ -116,13 +123,16 @@ export default function EditarPerfilDialog({
   onError,
   submitting = false,
 }) {
-  const [form, setForm] = useState(EMPTY_FORM)
+  const [inicial] = useState(() => ({
+    email: initialData?.email ?? '',
+    telefono: initialData?.telefono ?? '',
+  }))
+  const [form, setForm] = useState(inicial)
   const [tocados, setTocados] = useState({})
   const [confirmacion, setConfirmacion] = useState(null)
   const [errorGuardado, setErrorGuardado] = useState(null)
   const [guardando, setGuardando] = useState(false)
 
-  const inicial = useRef(EMPTY_FORM)
   const enviando = useRef(false)
 
   const esEmpleado = initialData?.tipoPerfil === 'Empleado'
@@ -132,37 +142,20 @@ export default function EditarPerfilDialog({
     ? ['email', 'telefono']
     : ['email']
 
-  // Recupera los datos actuales cada vez que se abre el formulario.
-  useEffect(() => {
-    if (!open) return
-
-    const datos = {
-      email: initialData?.email ?? '',
-      telefono: initialData?.telefono ?? '',
-    }
-
-    setErrorGuardado(null)
-    inicial.current = datos
-
-    setForm(datos)
-    setTocados({})
-    setConfirmacion(null)
-  }, [open, initialData])
-
   const errores = Object.fromEntries(
     campos.map((campo) => [
       campo,
-      campo === 'email' ? validarEmailUsuario(form.email, initialData?.id) : validarTelefonoEmpleado(form.telefono),
+      campo === 'email' ? validarCampo('email', { email: form.email }) : validarTelefonoEmpleado(form.telefono),
     ])
   )
 
   const hayCambios =
-    JSON.stringify(form) !== JSON.stringify(inicial.current)
+    JSON.stringify(form) !== JSON.stringify(inicial)
 
   const hayCambiosValidos =
     JSON.stringify(normalizarDatos(form, esEmpleado)) !==
     JSON.stringify(
-      normalizarDatos(inicial.current, esEmpleado)
+      normalizarDatos(inicial, esEmpleado)
     )
 
   const marcarCampo = (campo) => {
@@ -287,7 +280,7 @@ export default function EditarPerfilDialog({
   }
 
   const restaurar = () => {
-    setForm({ ...inicial.current })
+    setForm({ ...inicial })
     setErrorGuardado(null)
     setTocados({})
     setConfirmacion(null)
@@ -322,7 +315,7 @@ export default function EditarPerfilDialog({
       : '¿Salir sin guardar?'
 
   const descripcionConfirmacion = esGuardar
-    ? (normalizarEmail(form.email) !== normalizarEmail(inicial.current.email)
+    ? (normalizarEmail(form.email) !== normalizarEmail(inicial.email)
       ? AVISO_EDICION + ' El nuevo correo se usará para iniciar sesión. Su verificación queda pendiente.'
       : AVISO_EDICION)
     : esRestaurar

@@ -61,7 +61,7 @@ export function InsumosTable({ rows, sortKey, sortDir, onSort, onVer, onEditar, 
           activo={r.estado}
           stockBajo={getEstadoVisual(r) === 'Stock Bajo'}
           nombre={r.nombre}
-          onChange={() => onCambiarEstado(r)}
+          onChange={onCambiarEstado && (() => onCambiarEstado(r))}
         />
       ),
     },
@@ -74,12 +74,16 @@ export function InsumosTable({ rows, sortKey, sortDir, onSort, onVer, onEditar, 
           <IconButton size="small" title="Ver detalle" sx={accionSx} onClick={() => onVer(r)}>
             <IconEye size={18} />
           </IconButton>
-          <IconButton size="small" title="Editar" sx={accionSx} onClick={() => onEditar(r)}>
-            <IconPencil size={18} />
-          </IconButton>
-          <IconButton size="small" title="Eliminar" sx={accionEliminarSx} onClick={() => onEliminar(r)}>
-            <IconTrash size={18} />
-          </IconButton>
+          {onEditar && (
+            <IconButton size="small" title="Editar" sx={accionSx} onClick={() => onEditar(r)}>
+              <IconPencil size={18} />
+            </IconButton>
+          )}
+          {onEliminar && (
+            <IconButton size="small" title="Eliminar" sx={accionEliminarSx} onClick={() => onEliminar(r)}>
+              <IconTrash size={18} />
+            </IconButton>
+          )}
         </Stack>
       ),
     },

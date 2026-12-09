@@ -15,8 +15,10 @@ import { useRegistroSolicitado } from '@shared/hooks/useRegistroSolicitado'
 import EliminarProductoModal from '../components/EliminarProductoModal'
 import CambiarEstadoModal from '../components/CambiarEstadoModal'
 import { useProductos } from '../hooks/useProductos'
+import { usePuede } from '@features/auth/services/authService'
 
 export default function ProductosPage() {
+  const puedeProductos = usePuede('Productos')
   const navigate = useNavigate()
   const {
     productos,
@@ -180,7 +182,7 @@ export default function ProductosPage() {
         }}
       >
         <CatalogoProductos
-          onNuevoClick={handleNuevoProducto}
+          onNuevoClick={puedeProductos('Crear') ? handleNuevoProducto : undefined}
           onBuscar={handleBuscar}
           onFiltroCategoriaChange={handleFiltroCategoriaChange}
           onFiltroEstadoChange={handleFiltroEstadoChange}
@@ -200,10 +202,10 @@ export default function ProductosPage() {
         ) : (
           <ProductosTable
             productos={productos}
-            onEdit={handleEditarProducto}
+            onEdit={puedeProductos('Editar') ? handleEditarProducto : undefined}
             onVer={handleVerDetalle}
-            onEliminar={handleEliminarProducto}
-            onCambiarEstado={handleCambiarEstado}
+            onEliminar={puedeProductos('Eliminar') ? handleEliminarProducto : undefined}
+            onCambiarEstado={puedeProductos('Cambiar estado') ? handleCambiarEstado : undefined}
           />
         )}
         <PaginacionProductos

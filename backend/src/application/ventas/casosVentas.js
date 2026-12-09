@@ -16,7 +16,7 @@ export function crearCasosVentas({
 }) {
   const comun = crearComunVentas({
     repo, productoRepository, usuarioRepository, almacenArchivos, reloj,
-    nombre: 'venta', canales: [CANALES.PRESENCIAL, CANALES.PAGINA],
+    nombre: 'venta', canales: [CANALES.PRESENCIAL, CANALES.PAGINA], permisoAnular: ['Ventas', 'Anular venta'],
   })
 
   return {

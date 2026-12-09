@@ -34,7 +34,7 @@ import {
 import usePerfil from '../hooks/usePerfil'
 import EditarPerfilDialog from '../components/EditarPerfilDialog'
 import CambiarPasswordDialog from '../components/CambiarPasswordDialog'
-import { cambiarPassword } from '../services/usuariosService'
+import { cambiarPassword } from '../services/perfilService'
 
 const cardSx = {
   borderRadius: 3,
@@ -294,7 +294,7 @@ export default function MiPerfilPage() {
     try {
       await cambiarPassword(datos)
       setCambiarPasswordOpen(false)
-      mostrarNotificacion('info', 'Requisitos comprobados. La contraseña no se cambió en la demo.')
+      mostrarNotificacion('exito', 'Tu contraseña se cambió. Úsala la próxima vez que inicies sesión.')
       return true
     } finally {
       setSavingPassword(false)

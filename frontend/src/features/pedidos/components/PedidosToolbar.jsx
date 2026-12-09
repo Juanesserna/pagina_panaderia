@@ -22,9 +22,11 @@ export default function PedidosToolbar({
           value={search}
           onChange={(e) => onSearchChange(e.target.value)}
         />
-        <Button size="toolbar" leftIcon={<IconPlus size={13} />} onClick={onNuevoPedido}>
-          Nuevo pedido
-        </Button>
+        {onNuevoPedido && (
+          <Button size="toolbar" leftIcon={<IconPlus size={13} />} onClick={onNuevoPedido}>
+            Nuevo pedido
+          </Button>
+        )}
         <Button
           variant={filtrosActivos ? 'primary' : 'secondary'}
           size="toolbar"
