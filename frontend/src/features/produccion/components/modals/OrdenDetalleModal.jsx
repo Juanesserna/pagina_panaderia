@@ -20,7 +20,7 @@ import ProductosOrden from '@features/produccion/components/detalle/ProductosOrd
 
 const columna = { display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }
 
-function DetalleContenido({ orden, recetas, ahora, empleados, onCambiarEstado, onClose }) {
+function DetalleContenido({ orden, recetas, ahora, onCambiarEstado, onClose }) {
   const detalleItems = [
     { label: 'Origen', value: nombreOrigen(orden) },
     ...(orden.franja ? [{ label: 'Franja', value: orden.franja }] : []),
@@ -37,7 +37,7 @@ function DetalleContenido({ orden, recetas, ahora, empleados, onCambiarEstado, o
     { label: 'Fecha fabricación', value: textoFechaFabricacion(orden) },
     { label: 'Generado por', value: nombreGenerador(orden) },
     { label: 'NIT/Cédula', value: documentoGenerador(orden) },
-    { label: 'Encargado', value: nombreEncargado(orden, empleados) },
+    { label: 'Encargado', value: nombreEncargado(orden) },
   ]
 
   return (
@@ -101,7 +101,7 @@ function DetalleContenido({ orden, recetas, ahora, empleados, onCambiarEstado, o
   )
 }
 
-export default function OrdenDetalleModal({ open, onClose, orden, recetas, ahora, empleados, onCambiarEstado }) {
+export default function OrdenDetalleModal({ open, onClose, orden, recetas, ahora, onCambiarEstado }) {
   return (
     <Modal open={open} onClose={onClose} title={`Detalle orden ${orden?.id ?? ''}`} size="lg" showDivider>
       {orden && (
@@ -110,7 +110,6 @@ export default function OrdenDetalleModal({ open, onClose, orden, recetas, ahora
           orden={orden}
           recetas={recetas}
           ahora={ahora}
-          empleados={empleados}
           onCambiarEstado={onCambiarEstado}
           onClose={onClose}
         />

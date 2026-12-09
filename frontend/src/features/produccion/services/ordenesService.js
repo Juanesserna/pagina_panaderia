@@ -34,9 +34,9 @@ const aOrdenUI = (o) => ({
   fechaFabricacion: fecha(o.fechaFabricacion),
   estado: o.estado,
   historial: o.historial.map((h) => ({ estado: h.estado, fechaEstado: fecha(h.fecha) })),
-  // TEMPORAL: el empleado que la generó llega con el login real (4.9) y el encargado con Empleados (4.8)
-  generadoPor: null,
-  encargado: null,
+  // Quien la generó ({ id, nombre, documento }; null en las automáticas) y el panadero a cargo ({ id, nombre } | null)
+  generadoPor: o.empleado ?? null,
+  encargado: o.encargado ?? null,
   ventaId: o.idPedido ? String(o.idPedido) : null,
 })
 
@@ -119,8 +119,12 @@ export const ordenesService = {
 
   ordenActivaDePedido,
 
-  crear: (items) => operar(() => http.post('/produccion/ordenes', { items: aLineas(items) })),
-  actualizar: (id, items) => operar(() => http.put(`/produccion/ordenes/${id}`, { items: aLineas(items) })),
+  // idEncargado: número, null (sin asignar) o undefined (al editar: no se cambia)
+  crear: (items, idEncargado = null) => operar(() => http.post('/produccion/ordenes', { items: aLineas(items), idEncargado })),
+  actualizar: (id, items, idEncargado) =>
+    operar(() => http.put(`/produccion/ordenes/${id}`, { items: aLineas(items), ...(idEncargado !== undefined && { idEncargado }) })),
+  // Panaderos con cuenta activa que pueden quedar a cargo: [{ id, nombre }]
+  encargados: () => http.get('/produccion/encargados'),
   cambiarEstadoProducto: (id, idProducto, estado, cantidadProducida) =>
     operar(() =>
       http.patch(`/produccion/ordenes/${id}/productos/${idProducto}`, {

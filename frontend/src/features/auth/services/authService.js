@@ -2,11 +2,11 @@
 //   · iniciarSesion({ email, password }) → guarda el token y carga la cuenta (GET /auth/me)
 //   · useSesion() → { estado: 'sin-sesion' | 'cargando' | 'lista' | 'error', usuario, permisos, error }
 //   · puede(permisos, 'Ventas', 'Crear venta') → true / false
-// La tienda (checkout y Mis pedidos) sigue con su sesión simulada hasta la fase 4.9c.
-import { useCallback, useSyncExternalStore } from 'react'
+// Tienda (fase 4.9c): los clientes usan la misma sesión. registrarCliente crea la cuenta y entra;
+// useSesionTienda() lee la cuenta del token guardado sin exigirla (la tienda es pública).
+import { useCallback, useEffect, useSyncExternalStore } from 'react'
 import { http, guardarToken, borrarToken, hayToken, EVENTO_SESION_TERMINADA } from '@shared/api/http'
 import { PRIVILEGIOS_POR_MODULO } from '@features/roles/services/rolesService'
-import { clienteSesionMock } from '../mocks/sesionMockData.js'
 
 const EVENTO_CAMBIO = 'alhorno-auth-change'
 const SIN_SESION = Object.freeze({ estado: 'sin-sesion', usuario: null, permisos: {}, error: null })
@@ -76,7 +76,6 @@ export async function iniciarSesion({ email, password }) {
 export function cerrarSesion() {
   solicitud += 1
   borrarToken()
-  window.sessionStorage.removeItem(CLAVE_TIENDA)
   fijarSesion(SIN_SESION)
 }
 
@@ -123,15 +122,25 @@ export function obtenerPrivilegiosPanel() {
   return privilegiosCache.valor
 }
 
-// --- Tienda (TEMPORAL hasta la fase 4.9c: registro, checkout y Mis pedidos reales) ----------
-const CLAVE_TIENDA = 'alhorno-session'
+// --- Tienda ------------------------------------------------------------------------------------
+// Cuenta de cliente: la que nació en la tienda (perfil Cliente)
+export const esCuentaCliente = (usuario) => usuario?.tipoPerfil === 'Cliente'
 
-export function iniciarSesionTiendaSimulada() {
-  window.sessionStorage.setItem(CLAVE_TIENDA, 'authenticated')
-  notificarCambioSesion()
+// Registro de clientes: crea la cuenta (activa de una vez) y deja la sesión abierta.
+// datos: { nombre, tipoDocumento, numeroDocumento, email, password }
+export async function registrarCliente(datos) {
+  const { token } = await http.post('/auth/registro', datos)
+  guardarToken(token)
+  solicitud += 1
+  fijarSesion({ ...SIN_SESION, estado: 'cargando' })
+  return cargarSesion()
 }
 
-export const estaAutenticado = () =>
-  typeof window !== 'undefined' && window.sessionStorage.getItem(CLAVE_TIENDA) === 'authenticated'
-
-export const obtenerClienteActual = () => (estaAutenticado() ? { ...clienteSesionMock } : null)
+// En la tienda: si hay un token guardado, lee la cuenta (sin mandar a iniciar sesión)
+export function useSesionTienda() {
+  const actual = useSesion()
+  useEffect(() => {
+    if (actual.estado === 'cargando') cargarSesion()
+  }, [actual.estado])
+  return actual
+}

@@ -1,5 +1,5 @@
 // src/features/pedidos/pages/MisPedidosPage.jsx
-import { useState, useMemo, useRef, useSyncExternalStore } from 'react'
+import { useEffect, useState, useMemo, useRef } from 'react'
 import {
     Box, Stack, Typography, IconButton, Collapse, OutlinedInput, InputAdornment, Chip,
 } from '@mui/material'
@@ -19,8 +19,9 @@ import {
 } from '@tabler/icons-react'
 import { estadoVariant, estadoOptions, PAGE_SIZE } from '@features/ventas/constants/ventas.constants'
 import { obtenerNombreCliente, parseFechaVenta } from '@features/ventas/utils/ventasHelpers'
-import { ventasService } from '@features/ventas/services/ventasService'
-import { estaAutenticado, obtenerClienteActual, suscribirAuth } from '@features/auth/services/authService'
+import { aVentaUI } from '@features/ventas/services/ventasPanelService'
+import { esCuentaCliente, useSesionTienda } from '@features/auth/services/authService'
+import { listarMisPedidos, obtenerMiPedido, subirComprobante } from '../services/misPedidosService'
 import { Button, ImageWithFallback, Input, Modal, Pagination, StatusBadge } from '@shared/ui'
 import { ROUTES } from '@app/router/routes' // ← ajusta esta ruta
 
@@ -28,7 +29,9 @@ const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : '')
 
 // 12500 → "$12.500" (con decimales solo si los tiene)
 const formatoPrecio = (valor) => `$${(Number(valor) || 0).toLocaleString('es-CO', { maximumFractionDigits: 2 })}`
-const obtenerProductosVenta = (venta) => ventasService.obtenerDetalleVenta(venta)
+const obtenerProductosVenta = (venta) => venta.items ?? []
+// El backend admite imágenes de hasta 3 MB ya en base64 (≈ 2,2 MB del archivo)
+const MAX_IMAGEN_BYTES = 2_200_000
 
 // "Cancelado" ahora se muestra al cliente como "Rechazado" (el valor interno 'cancelado' no cambia,
 // para no romper estadoVariant ni la lógica que ya depende de ese valor).
@@ -86,14 +89,22 @@ export default function MisPedidosPage() {
     const accent = '#C97A45'
     const dark = '#5B3023'
 
-    // Compras del cliente con sesión iniciada (incluye las que acaba de hacer en el checkout)
-    const autenticado = useSyncExternalStore(suscribirAuth, estaAutenticado)
-    const nitCliente = autenticado ? obtenerClienteActual()?.nit : null
-    const todasLasVentas = useSyncExternalStore(ventasService.suscribir, ventasService.listarVentas)
-    const ventas = useMemo(
-        () => (nitCliente ? todasLasVentas.filter((v) => v.nit === nitCliente) : []),
-        [todasLasVentas, nitCliente]
-    )
+    // Compras del cliente con sesión iniciada (GET /mis-pedidos: solo las suyas)
+    const sesion = useSesionTienda()
+    const esCliente = sesion.estado === 'lista' && esCuentaCliente(sesion.usuario)
+    const [carga, setCarga] = useState({ ventas: [], cargando: true, error: '' })
+    const [version, setVersion] = useState(0)
+    const recargar = () => setVersion((v) => v + 1)
+    useEffect(() => {
+        if (!esCliente) return undefined
+        let vigente = true
+        listarMisPedidos().then(
+            (lista) => { if (vigente) setCarga({ ventas: lista.map(aVentaUI), cargando: false, error: '' }) },
+            (error) => { if (vigente) setCarga({ ventas: [], cargando: false, error: error.message }) },
+        )
+        return () => { vigente = false }
+    }, [esCliente, version])
+    const ventas = esCliente ? carga.ventas : []
     const { state } = useLocation()
     const ventaCreada = state?.ventaCreada
     const [search, setSearch] = useState('')
@@ -120,10 +131,10 @@ export default function MisPedidosPage() {
 
     const comprobanteRef = useRef(null)
 
-    // En "Mis pedidos" solo se admite 1 comprobante por pedido; se guarda en Ventas para que la panadería lo vea
-    const abonos = useSyncExternalStore(ventasService.suscribirAbonos, ventasService.listarAbonos)
+    // Un solo comprobante por pedido (mientras está pendiente); la panadería lo ve en Ventas
     const [showAbonoModal, setShowAbonoModal] = useState(false)
     const [ventaAbonoModal, setVentaAbonoModal] = useState(null)
+    const [estadoAbono, setEstadoAbono] = useState({ subiendo: false, error: '' })
     const abonoInputRef = useRef(null)
 
     const handleDescargarComprobante = () => {
@@ -140,9 +151,15 @@ export default function MisPedidosPage() {
         ventana.document.close()
     }
 
+    // El detalle trae el enlace (temporal) para ver la imagen del comprobante
     const abrirModalAbono = (venta) => {
         setVentaAbonoModal(venta)
+        setEstadoAbono({ subiendo: false, error: '' })
         setShowAbonoModal(true)
+        obtenerMiPedido(venta.id).then(
+            (detalle) => setVentaAbonoModal((actual) => (actual?.id === venta.id ? aVentaUI(detalle) : actual)),
+            (error) => setEstadoAbono({ subiendo: false, error: error.message }),
+        )
     }
 
     const cerrarModalAbono = () => {
@@ -155,18 +172,33 @@ export default function MisPedidosPage() {
     const handleImagenAbonoSeleccionada = (e) => {
         const file = e.target.files?.[0]
         e.target.value = ''
-        if (!file || !ventaAbonoModal || !file.type.startsWith('image/')) return
-
+        if (!file || !ventaAbonoModal) return
+        if (!file.type.startsWith('image/')) {
+            setEstadoAbono({ subiendo: false, error: 'Sube una imagen (JPG, PNG o WebP).' })
+            return
+        }
+        if (file.size > MAX_IMAGEN_BYTES) {
+            setEstadoAbono({ subiendo: false, error: 'La imagen pesa más de 2 MB. Sube una más liviana.' })
+            return
+        }
         const idVenta = ventaAbonoModal.id
         const reader = new FileReader()
-        reader.onload = () => ventasService.registrarComprobante(idVenta, 1, reader.result, { porCliente: true })
+        reader.onload = () => {
+            setEstadoAbono({ subiendo: true, error: '' })
+            subirComprobante(idVenta, reader.result).then(
+                (venta) => {
+                    setVentaAbonoModal((actual) => (actual?.id === idVenta ? aVentaUI(venta) : actual))
+                    setEstadoAbono({ subiendo: false, error: '' })
+                    recargar()
+                },
+                (error) => setEstadoAbono({ subiendo: false, error: error.message }),
+            )
+        }
         reader.readAsDataURL(file)
     }
 
-    const comprobanteDeVenta = useMemo(
-        () => (ventaAbonoModal ? abonos.find((a) => a.idVenta === ventaAbonoModal.id && a.slot === 1) : null),
-        [abonos, ventaAbonoModal]
-    )
+    const comprobanteDeVenta = ventaAbonoModal?.comprobantes?.find((c) => c.slot === 1) ?? null
+    const puedeSubir = ventaAbonoModal?.estado === 'pendiente' && !estadoAbono.subiendo
 
     const filtered = useMemo(() => {
         let data = ventas
@@ -344,18 +376,20 @@ export default function MisPedidosPage() {
                     <Box sx={{ textAlign: 'center', py: 8, borderRadius: 3, border: '1px dashed', borderColor: isDark ? 'rgba(192,133,82,0.25)' : '#E5DCD3' }}>
                         <IconShoppingBag size={32} stroke={1.3} color={accent} />
                         <Typography sx={{ mt: 1.5, fontSize: 15, fontWeight: 600, color: isDark ? '#F3E9DC' : '#2E1810' }}>
-                            {nitCliente ? 'Aún no tienes pedidos' : 'Inicia sesión para ver tus pedidos'}
+                            {esCliente
+                                ? (carga.cargando ? 'Cargando tus pedidos…' : carga.error || 'Aún no tienes pedidos')
+                                : sesion.estado === 'lista' ? 'Mis pedidos es para cuentas de cliente' : 'Inicia sesión para ver tus pedidos'}
                         </Typography>
                         <Typography sx={{ fontSize: 13, color: 'text.secondary', mb: 2.5 }}>
-                            {nitCliente ? 'Explora el catálogo y haz tu primer pedido.' : 'Aquí verás tus compras y podrás subir el comprobante de pago.'}
+                            {esCliente ? 'Explora el catálogo y haz tu primer pedido.' : 'Aquí verás tus compras y podrás subir el comprobante de pago.'}
                         </Typography>
                         <Button
                             component={RouterLink}
-                            to={nitCliente ? ROUTES.CATALOGO : ROUTES.LOGIN}
-                            state={nitCliente ? undefined : { from: ROUTES.MIS_PEDIDOS }}
+                            to={esCliente || sesion.estado === 'lista' ? ROUTES.CATALOGO : ROUTES.LOGIN}
+                            state={esCliente || sesion.estado === 'lista' ? undefined : { from: ROUTES.MIS_PEDIDOS }}
                             sx={{ bgcolor: dark, color: '#FAF5EE', px: 3, borderRadius: '999px', '&:hover': { bgcolor: '#4a2519' } }}
                         >
-                            {nitCliente ? 'Ver catálogo' : 'Iniciar sesión'}
+                            {esCliente || sesion.estado === 'lista' ? 'Ver catálogo' : 'Iniciar sesión'}
                         </Button>
                     </Box>
                 ) : (
@@ -632,22 +666,33 @@ export default function MisPedidosPage() {
                                     />
                                     <Stack sx={{ justifyContent: 'space-between', alignItems: 'center' }} direction="row">
                                         <Typography sx={{ fontSize: 11, color: 'text.dim' }}>{comprobanteDeVenta.fecha}</Typography>
-                                        <Button variant="ghost" size="sm" leftIcon={<IconUpload size={12} />} onClick={handleClickSubirComprobante}>
-                                            Reemplazar
-                                        </Button>
+                                        {puedeSubir && (
+                                            <Button variant="ghost" size="sm" leftIcon={<IconUpload size={12} />} onClick={handleClickSubirComprobante}>
+                                                Reemplazar
+                                            </Button>
+                                        )}
                                     </Stack>
                                 </>
                             ) : (
                                 <Button
                                     variant="secondary"
                                     onClick={handleClickSubirComprobante}
+                                    disabled={!puedeSubir}
                                     sx={{ display: 'flex', flexDirection: 'column', gap: 1, py: 3, borderRadius: 2, borderStyle: 'dashed', borderColor: accent }}
                                 >
                                     <IconUpload size={16} />
-                                    Subir comprobante
+                                    {estadoAbono.subiendo ? 'Subiendo…' : 'Subir comprobante'}
                                 </Button>
                             )}
                         </Box>
+                        {ventaAbonoModal.estado !== 'pendiente' && !comprobanteDeVenta && (
+                            <Typography sx={{ fontSize: 12, color: 'text.secondary' }}>
+                                Este pedido ya no está pendiente: no necesita comprobante.
+                            </Typography>
+                        )}
+                        {estadoAbono.error && (
+                            <Typography role="alert" sx={{ fontSize: 12.5, color: 'error.main' }}>{estadoAbono.error}</Typography>
+                        )}
 
                         <Stack direction="row" spacing={1} sx={{ justifyContent: 'flex-end', pt: 1 }}>
                             <Button variant="secondary" size="sm" onClick={cerrarModalAbono}>Cerrar</Button>

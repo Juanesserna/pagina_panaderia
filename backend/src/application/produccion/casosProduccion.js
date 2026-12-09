@@ -1,4 +1,6 @@
 import bcrypt from 'bcryptjs'
+
+const ROL_PANADERO = 'Panadero'
 import { ConflictError, NotFoundError, ValidationError } from '../../domain/shared/errors.js'
 import {
   calcularEstadoOrden,
@@ -22,6 +24,28 @@ export function crearCasosProduccion({
   ordenRepository: repo, productoRepository, usuarioRepository, catalogoRepository, reloj = () => new Date(),
 }) {
   const conEstado = (orden) => orden && { ...orden, estado: calcularEstadoOrden(orden.items, orden.historial) }
+
+  // Encargados posibles: empleados activos con cuenta activa (con contraseña) y rol Panadero activo
+  const encargados = async () => (await usuarioRepository.listar())
+    .filter((u) => u.rol === ROL_PANADERO && u.activo && u.passwordHash && u.rolActivo &&
+      u.perfil?.tipo === 'Empleado' && u.perfil.activo !== false)
+    .map((u) => ({ id: u.perfil.id, nombre: u.perfil.nombre ?? u.nombre }))
+    .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
+
+  // idEncargado: null = sin asignar
+  const validarEncargado = async (idEncargado) => {
+    if (idEncargado == null) return null
+    const encargado = (await encargados()).find((e) => e.id === Number(idEncargado))
+    if (!encargado) throw new ValidationError('El encargado debe ser un panadero con cuenta activa.', { campo: 'idEncargado' })
+    return encargado
+  }
+
+  // Empleado de la sesión (quien crea la orden), con su documento para el listado
+  const empleadoDe = async (usuario) => {
+    if (usuario?.tipoPerfil !== 'Empleado' || usuario.idPerfil == null) return null
+    const cuenta = await usuarioRepository.buscarPorId(usuario.id)
+    return { id: usuario.idPerfil, nombre: usuario.nombre, documento: cuenta?.perfil?.numeroDocumento ?? null }
+  }
 
   const obtenerExistente = async (id) => {
     const orden = await repo.buscarPorId(id)
@@ -93,8 +117,11 @@ export function crearCasosProduccion({
     },
 
     // idPedido: la orden se genera desde ese pedido y queda ligada a él (una activa por pedido)
-    async crear(datos, { idPedido = null } = {}) {
+    encargados,
+
+    async crear(datos, { idPedido = null } = {}, usuario = null) {
       const items = prepararItems(datos.items)
+      const encargado = await validarEncargado(datos.idEncargado)
       const productos = []
       for (const item of items) productos.push(await cargarProducto(item.idProducto, { agregando: true }))
       const ahora = reloj()
@@ -104,6 +131,8 @@ export function crearCasosProduccion({
         fechaPrevista,
         items: await conNecesidades(items, productos),
         idPedido,
+        empleado: await empleadoDe(usuario),
+        encargado,
       })
       return obtenerExistente(id)
     },
@@ -112,6 +141,7 @@ export function crearCasosProduccion({
     async actualizar(id, datos) {
       const actual = await obtenerExistente(id)
       exigirAbierta(actual)
+      const encargado = datos.idEncargado === undefined ? undefined : await validarEncargado(datos.idEncargado)
       const items = prepararItems(datos.items)
       const pedido = new Map(items.map((i) => [i.idProducto, i]))
 
@@ -149,6 +179,9 @@ export function crearCasosProduccion({
         nuevoEstado: nuevoEstado !== actual.estado ? nuevoEstado : null,
         ahora: reloj(),
       })
+      if (encargado !== undefined && (encargado?.id ?? null) !== (actual.idEncargado ?? null)) {
+        await repo.asignarEncargado(actual.id, encargado)
+      }
       return obtenerExistente(actual.id)
     },
 

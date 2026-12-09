@@ -6,7 +6,7 @@ import { useCatalogoProductos } from '@features/produccion/hooks/useCatalogoProd
 import { useOrdenesFiltros } from '@features/produccion/hooks/useOrdenesFiltros'
 import { useOrdenForm } from '@features/produccion/hooks/useOrdenForm'
 import { useAhora } from '@features/produccion/hooks/useAhora'
-import { useEmpleados } from '@features/produccion/hooks/useEmpleados'
+import { useEncargados } from '@features/produccion/hooks/useEncargados'
 import { useCambioEstado } from '@features/produccion/hooks/useCambioEstado'
 import { useEliminarOrden } from '@features/produccion/hooks/useEliminarOrden'
 import ProduccionKPIs from '@features/produccion/components/ProduccionKPIs'
@@ -25,7 +25,7 @@ export default function ProduccionPage() {
   const { catalogo, idsProductos, recetas, tiempos, unidades } = useCatalogoProductos()
   const puedeProduccion = usePuede('Producción')
   const ahora = useAhora()
-  const { empleados } = useEmpleados()
+  const encargados = useEncargados(puedeProduccion('Crear') || puedeProduccion('Editar'))
   const filtros = useOrdenesFiltros(ordenes, ahora)
   const form = useOrdenForm(catalogo, tiempos, unidades, idsProductos)
   const { notificaciones, mostrarNotificacion } = useNotificaciones()
@@ -48,8 +48,8 @@ export default function ProduccionPage() {
   // El backend revisa que alcancen los insumos y los descuenta; si no alcanzan, avisa cuáles faltan.
   const handleConfirmarOrden = async () => {
     const nueva = form.mode === 'nueva'
-    const res = await form.confirmar((items) =>
-      nueva ? crearOrden({ items }) : actualizarOrden(form.editingId, { items })
+    const res = await form.confirmar((items, idEncargado) =>
+      nueva ? crearOrden({ items, idEncargado }) : actualizarOrden(form.editingId, { items, idEncargado })
     )
     if (res.ok) {
       mostrarNotificacion('exito', nueva ? 'Orden creada' : 'Orden actualizada', `Orden ${res.orden.id}: se descontaron los insumos de la receta`)
@@ -100,11 +100,10 @@ export default function ProduccionPage() {
         orden={ordenes.find((o) => o.id === selectedId)}
         recetas={recetas}
         ahora={ahora}
-        empleados={empleados}
         onCambiarEstado={puedeProduccion('Cambiar estado') ? cambio.abrirProducto : undefined}
       />
 
-      <OrdenFormModal form={form} onConfirmar={handleConfirmarOrden} />
+      <OrdenFormModal form={form} encargados={encargados} onConfirmar={handleConfirmarOrden} />
 
       <CambiarEstadoModal cambio={cambio} />
 

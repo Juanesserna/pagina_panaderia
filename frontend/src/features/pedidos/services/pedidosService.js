@@ -43,8 +43,8 @@ const aPedidoUI = (p) => ({
   })),
   historial: p.historial.map((h) => ({ estado: h.estado, fecha: `${fecha(h.fecha)} ${hora(h.fecha)}`, motivo: h.motivo })),
   idOrden: p.idOrden,
-  // TEMPORAL: el empleado que lo registró llega con el login real (4.9)
-  empleado: null,
+  // Quien lo registró: { id, nombre }; null en los registrados antes de guardarlo
+  empleado: p.empleado ?? null,
 })
 
 // En la lista se guarda sin enlaces: vencen a los pocos minutos

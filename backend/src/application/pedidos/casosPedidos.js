@@ -60,7 +60,7 @@ export function crearCasosPedidos({
 
       const id = await repo.crear({
         fecha: ahora, canal: CANALES.ENCARGO, metodo, pagoUnico: Boolean(pagoUnico), fechaEntrega: entrega,
-        descontarStock: false, idCliente: cliente.id, idUsuario: comun.idUsuario(usuario),
+        descontarStock: false, idCliente: cliente.id, empleado: comun.empleadoDe(usuario), idUsuario: comun.idUsuario(usuario),
         lineas: await comun.conPrecios(lineas),
       })
       return conOrden(await comun.detalle(id))
@@ -88,7 +88,7 @@ export function crearCasosPedidos({
     },
 
     // Orden de producción con los productos del pedido que se fabrican (cantidad completa del pedido)
-    async generarOrden(id) {
+    async generarOrden(id, usuario = null) {
       const pedido = await comun.obtenerExistente(id)
       if (pedido.estado === ESTADO_ANULADO || pedido.estado === 'completado') {
         throw new ConflictError(`El pedido ${pedido.id} está ${pedido.estado}.`)
@@ -106,7 +106,7 @@ export function crearCasosPedidos({
       }
       if (incluidos.length === 0) throw new ValidationError('Ningún producto del pedido se produce en la panadería.')
 
-      const orden = await produccion.crear({ items: incluidos }, { idPedido: pedido.id })
+      const orden = await produccion.crear({ items: incluidos }, { idPedido: pedido.id }, usuario)
       return { orden, omitidos, pedido: await conOrden(await comun.detalle(pedido.id)) }
     },
   }

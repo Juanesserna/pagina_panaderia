@@ -14,6 +14,7 @@ import { CATALOGO_PERMISOS, PERMISOS_ROLES_SISTEMA, ROL_GERENTE } from '../../do
 
 const emailRepetido = () => new ConflictError('Ya existe una cuenta con ese correo.', { campo: 'email' })
 const conCuenta = () => new ConflictError('Ese empleado ya tiene una cuenta de usuario.', { campo: 'numeroDocumento' })
+const clienteConCuenta = () => new ConflictError('Ya existe una cuenta con ese documento. Inicia sesión o recupera tu contraseña.', { campo: 'numeroDocumento' })
 const REPETIDO = '23505'
 const errorRepetido = (err) => (err.constraint === 'ux_usuarios_email' ? emailRepetido() : conCuenta())
 const nombreDeEmail = (email) => email.split('@')[0]
@@ -205,6 +206,27 @@ export class UsuarioRepositoryInMemory {
   // Pruebas: activar / desactivar la cuenta
   async cambiarEstado(id, activo) {
     this.usuarios.find((u) => u.id === Number(id)).activo = activo
+  }
+
+  // Registro en la tienda: cuenta activa con rol Cliente. Si el cliente ya existe (mismo documento) y no
+  // tiene cuenta, se vincula; si no, se crea. En memoria los clientes viven en this.clientes (lo asigna el contenedor).
+  async crearCuentaCliente({ cliente, email, passwordHash }) {
+    if (this.usuarios.some((u) => u.email.toLowerCase() === email.toLowerCase())) throw emailRepetido()
+    const clientes = this.clientes?.datos ?? []
+    let registro = clientes.find((c) => c.tipoDocumento === cliente.tipoDocumento && c.numeroDocumento === cliente.numeroDocumento)
+    if (registro?.idUsuario != null) throw clienteConCuenta()
+    const id = this.siguienteId++
+    if (!registro) {
+      registro = { id: this.clientes ? this.clientes.siguienteId++ : -id, ...cliente, generico: false, idUsuario: null }
+      clientes.push(registro)
+    }
+    registro.idUsuario = id
+    this.usuarios.push({
+      id, email, passwordHash, activo: true, idRol: this.roles.find((r) => r.nombre === 'Cliente').id, nombre: registro.nombre,
+      perfil: { tipo: 'Cliente', id: registro.id, nombre: registro.nombre, tipoDocumento: registro.tipoDocumento,
+        numeroDocumento: registro.numeroDocumento, telefono: null, activo: true },
+    })
+    return id
   }
 
   async crearCuentaEmpleado({ empleado, email, passwordHash, rol }) {
@@ -488,6 +510,38 @@ export class UsuarioRepositoryPostgres {
 
   async cambiarEstado(id, activo) {
     await this.db.consulta('UPDATE tb_usuarios SET estado = $2 WHERE id_usuario = $1', [id, activo])
+  }
+
+  // Registro en la tienda: cuenta activa con rol Cliente, vinculada al cliente con ese documento
+  // (si existe y no tiene cuenta) o a uno nuevo. Todo o nada.
+  async crearCuentaCliente({ cliente, email, passwordHash }) {
+    try {
+      return await this.db.conTransaccion(async (tx) => {
+        const { rows } = await tx.query(
+          `INSERT INTO tb_usuarios (email, password_hash, estado, id_rol)
+           SELECT $1, $2, true, id_rol FROM tb_roles WHERE nombre = 'Cliente' RETURNING id_usuario`,
+          [email, passwordHash]
+        )
+        const idUsuario = rows[0].id_usuario
+        const { rows: existentes } = await tx.query(
+          'SELECT id_cliente, id_usuario FROM tb_clientes WHERE tipo_documento = $1 AND numero_documento = $2 FOR UPDATE',
+          [cliente.tipoDocumento, cliente.numeroDocumento]
+        )
+        if (existentes[0]?.id_usuario != null) throw clienteConCuenta()
+        if (existentes[0]) {
+          await tx.query('UPDATE tb_clientes SET id_usuario = $2 WHERE id_cliente = $1', [existentes[0].id_cliente, idUsuario])
+        } else {
+          await tx.query(
+            'INSERT INTO tb_clientes (nombre, tipo_documento, numero_documento, id_usuario) VALUES ($1, $2, $3, $4)',
+            [cliente.nombre, cliente.tipoDocumento, cliente.numeroDocumento, idUsuario]
+          )
+        }
+        return idUsuario
+      })
+    } catch (err) {
+      if (err.code === REPETIDO) throw String(err.constraint).includes('email') ? emailRepetido() : clienteConCuenta()
+      throw err
+    }
   }
 
   // Cuenta activa vinculada a un empleado. Si el empleado ya existe (mismo documento) y no tiene

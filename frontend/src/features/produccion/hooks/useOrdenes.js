@@ -30,9 +30,9 @@ export function useOrdenes() {
 
   const buscar = (id) => ordenes.find((o) => o.id === id)
 
-  const crearOrden = ({ items }) => ordenesService.crear(items)
+  const crearOrden = ({ items, idEncargado }) => ordenesService.crear(items, idEncargado)
 
-  const actualizarOrden = (id, { items }) => ordenesService.actualizar(id, items)
+  const actualizarOrden = (id, { items, idEncargado }) => ordenesService.actualizar(id, items, idEncargado)
 
   const cambiarEstadoProducto = async (id, idProducto, estado, cantidadProducida) => {
     const orden = buscar(id)

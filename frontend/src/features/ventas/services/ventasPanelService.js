@@ -1,8 +1,7 @@
 // Puerta de acceso del panel a las ventas (API /ventas) y a los clientes (API /clientes).
 // Guarda la última lista recibida en un almacén suscribible: la página la lee con useSyncExternalStore
 // y cada operación reemplaza en él la venta que devuelve el backend.
-//
-// El checkout de la página y "Mis pedidos" siguen en el almacén local (ventasService) hasta el login real (4.9).
+// Las compras de la página llegan aquí también; el cliente las hace desde la tienda (misPedidosService).
 import { http } from '@shared/api/http'
 import { crearAlmacen } from '@shared/utils/crearAlmacen'
 
@@ -17,7 +16,7 @@ const fecha = (iso) => (iso ? formatoFecha.format(new Date(iso)) : '')
 const hora = (iso) => (iso ? formatoHora.format(new Date(iso)) : '')
 
 // Venta del backend → forma que usan las pantallas
-const aVentaUI = (v) => ({
+export const aVentaUI = (v) => ({
   id: v.id,
   canal: v.canal,
   origen: v.canal,
@@ -37,8 +36,8 @@ const aVentaUI = (v) => ({
   // En el listado solo { slot, fecha }; en el detalle además la url (enlace que vence en minutos)
   comprobantes: v.comprobantes.map((c) => ({ slot: c.slot, fecha: fecha(c.fecha), urlComprobante: c.url ?? null })),
   historial: v.historial.map((h) => ({ estado: h.estado, fecha: `${fecha(h.fecha)} ${hora(h.fecha)}`, motivo: h.motivo })),
-  // TEMPORAL: el empleado que la registró llega con el login real (4.9)
-  empleado: null,
+  // Quien la registró: { id, nombre } en las del panel; null en las de la página y en las antiguas
+  empleado: v.empleado ?? null,
 })
 
 // En la lista se guarda sin enlaces: vencen, así que solo se piden al abrir los pagos

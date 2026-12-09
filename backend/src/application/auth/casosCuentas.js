@@ -7,6 +7,7 @@ import {
   hashToken, nuevoTokenEnlace, nuevoCodigo,
 } from '../../domain/auth/tokens.js'
 import { normalizarEmail, validarEmail } from './casosAuth.js'
+import { prepararCliente } from '../../domain/clientes/Cliente.js'
 
 // Cuentas de usuario (pantalla Usuarios), invitaciones y recuperación de contraseña.
 //  · Desde el panel solo se crean cuentas de empleados; las de clientes nacen en la tienda (4.9c).
@@ -164,6 +165,20 @@ export function crearCasosCuentas({ usuarioRepository: repo, empleadoRepository,
       await repo.cambiarEstado(u.id, activo)
       sesiones.olvidar(u.id)
       return aUsuario(await repo.buscarPorId(u.id))
+    },
+
+    // ---- Público: registro de clientes en la tienda ----
+    // Cuenta activa de inmediato con rol Cliente. Si un vendedor ya había registrado a esa persona
+    // (mismo documento, sin cuenta), la cuenta se vincula a ese cliente.
+    async registrarCliente({ nombre, tipoDocumento, numeroDocumento, email, password }) {
+      const cliente = prepararCliente({ nombre, tipoDocumento, numeroDocumento })
+      const correoLimpio = validarEmail(email)
+      validarPasswordNueva(password, 'password')
+      if (await repo.buscarPorEmail(correoLimpio)) {
+        throw new ConflictError('Ya existe una cuenta con ese correo. Inicia sesión o recupera tu contraseña.', { campo: 'email' })
+      }
+      const id = await repo.crearCuentaCliente({ cliente, email: correoLimpio, passwordHash: await bcrypt.hash(password, RONDAS_BCRYPT) })
+      return aUsuario(await repo.buscarPorId(id))
     },
 
     // ---- Públicos: invitación ----

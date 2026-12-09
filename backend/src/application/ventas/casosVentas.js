@@ -34,7 +34,7 @@ export function crearCasosVentas({
 
       const id = await repo.crear({
         fecha: reloj(), canal: CANALES.PRESENCIAL, metodo, pagoUnico: true, descontarStock: true,
-        idCliente: cliente.id, idUsuario: comun.idUsuario(usuario), lineas: await comun.conPrecios(lineas),
+        idCliente: cliente.id, empleado: comun.empleadoDe(usuario), idUsuario: comun.idUsuario(usuario), lineas: await comun.conPrecios(lineas),
       })
       return comun.detalle(id)
     },

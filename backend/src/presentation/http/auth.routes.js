@@ -11,6 +11,13 @@ const passwordBody = z.object({ actual: z.string().min(1).max(128), nueva: z.str
 const token = z.string().min(10).max(200)
 const emailRecuperar = z.string().trim().max(120)
 const codigo = z.string().trim().max(10)
+const registroBody = z.object({
+  nombre: z.string().max(120),
+  tipoDocumento: z.string().max(5),
+  numeroDocumento: z.string().max(20),
+  email: z.string().max(120),
+  password: z.string().max(128),
+}).strict()
 
 const wrap = (fn) => (req, res, next) => fn(req, res).catch(next)
 
@@ -19,6 +26,13 @@ export const authRouter = (auth, { limiteIntentos, limiteCorreos, cuentas }) => 
   const r = Router()
   const sinContenido = (fn) => wrap(async (req, res) => { await fn(req.body); res.status(204).end() })
   r.post('/login', limiteIntentos, validar(loginBody), wrap(async (req, res) => res.json(await auth.login(req.body))))
+
+  // Registro de clientes en la tienda: crea la cuenta y entra de una vez → { token, usuario: perfil completo }
+  r.post('/registro', limiteIntentos, validar(registroBody), wrap(async (req, res) => {
+    const { id } = await cuentas.registrarCliente(req.body)
+    const { token } = await auth.login({ email: req.body.email, password: req.body.password })
+    res.status(201).json({ token, usuario: await auth.perfil(id) })
+  }))
 
   r.post('/invitacion/verificar', limiteIntentos, validar(z.object({ token }).strict()),
     wrap(async (req, res) => res.json(await cuentas.verificarInvitacion(req.body))))

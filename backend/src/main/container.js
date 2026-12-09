@@ -6,6 +6,7 @@ import { JwtTokenService } from '../infrastructure/auth/JwtTokenService.js'
 
 import { ClienteRepositoryInMemory, ClienteRepositoryPostgres } from '../infrastructure/clientes/ClienteRepositories.js'
 import { crearCasosClientes } from '../application/clientes/casosClientes.js'
+import { crearCasosMisPedidos } from '../application/ventas/casosMisPedidos.js'
 import { EmpleadoRepositoryInMemory, EmpleadoRepositoryPostgres } from '../infrastructure/empleados/EmpleadoRepositories.js'
 import { crearCasosEmpleados } from '../application/empleados/casosEmpleados.js'
 import { crearCasosCuentas } from '../application/auth/casosCuentas.js'
@@ -124,6 +125,8 @@ export async function buildContainer(overrides = {}) {
   // Un pedido es una venta con canal "encargo": comparten repositorio.
   const clienteRepository = overrides.clienteRepository ??
     (db ? new ClienteRepositoryPostgres({ db }) : new ClienteRepositoryInMemory())
+  // En memoria, la cuenta de un cliente se vincula con este repositorio (en PostgreSQL, por tb_clientes.id_usuario)
+  if (usuarioRepository instanceof UsuarioRepositoryInMemory && !usuarioRepository.clientes) usuarioRepository.clientes = clienteRepository
   const clientes = overrides.clientes ?? crearCasosClientes({ clienteRepository })
 
   // Empleados (fase 4.8)
@@ -148,6 +151,11 @@ export async function buildContainer(overrides = {}) {
     ventaRepository, productoRepository, clienteRepository, usuarioRepository, almacenArchivos, produccion, reloj: overrides.reloj,
   })
 
+  // Tienda con sesión de cliente: checkout y Mis pedidos (fase 4.9c)
+  const misPedidos = overrides.misPedidos ?? crearCasosMisPedidos({
+    ventaRepository, productoRepository, usuarioRepository, almacenArchivos, reloj: overrides.reloj,
+  })
+
   return {
     db,
     persistencia,
@@ -161,6 +169,7 @@ export async function buildContainer(overrides = {}) {
     usuarioRepository,
     productos,
     tienda,
+    misPedidos,
     clientes,
     clienteRepository,
     empleados,

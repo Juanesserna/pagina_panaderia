@@ -1,5 +1,5 @@
 // src/features/landing/pages/CheckoutPage.jsx
-import { useState, useSyncExternalStore } from 'react'
+import { useState } from 'react'
 import { Link as RouterLink, useNavigate, useOutletContext } from 'react-router-dom'
 import { Box, Typography, Button, IconButton } from '@mui/material'
 import { IconInfoCircle, IconTrash, IconBuildingStore, IconBuildingBank } from '@tabler/icons-react'
@@ -7,16 +7,18 @@ import { fonts } from '@app/theme/colors'
 import { formatPrice } from '../utils/formatPrice'
 import { useCart } from '../context/useCart'
 import { ROUTES } from '@app/router/routes' // ← ajusta esta ruta
-import { estaAutenticado, obtenerClienteActual, suscribirAuth } from '@features/auth/services/authService'
-import { ventasService } from '@features/ventas/services/ventasService'
+import { esCuentaCliente, useSesionTienda } from '@features/auth/services/authService'
+import { crearPedido, mensajeSinStock } from '@features/perfil/services/misPedidosService'
 import { DATOS_TRANSFERENCIA } from '../constants/contacto.constants'
 
 export default function CheckoutPage() {
   const { isDark } = useOutletContext()
   const navigate = useNavigate()
   const { items, count, subtotal, updateQty, removeItem, clear } = useCart()
-  const autenticado = useSyncExternalStore(suscribirAuth, estaAutenticado)
+  const { estado, usuario } = useSesionTienda()
+  const autenticado = estado === 'lista'
   const [error, setError] = useState('')
+  const [enviando, setEnviando] = useState(false)
 
   const text = isDark ? '#F3E9DC' : '#2E1810'
   const muted = isDark ? 'rgba(243,233,220,0.6)' : 'rgba(46,24,16,0.55)'
@@ -30,21 +32,25 @@ export default function CheckoutPage() {
 
   // Sin sesión: va al login y vuelve aquí (el carrito queda guardado).
   // Con sesión: crea la venta (canal página, pago por transferencia) y lleva a "Mis pedidos".
-  const handlePagar = () => {
-    const cliente = obtenerClienteActual()
-    if (!cliente) {
+  const handlePagar = async () => {
+    if (!autenticado) {
       navigate(ROUTES.LOGIN, { state: { from: ROUTES.CHECKOUT } })
       return
     }
+    if (!esCuentaCliente(usuario)) {
+      setError('Las compras en línea son para cuentas de cliente. Cierra sesión e ingresa con tu cuenta de cliente.')
+      return
+    }
+    setError('')
+    setEnviando(true)
     try {
-      const venta = ventasService.crearVentaPagina({
-        cliente,
-        items: items.map((i) => ({ idProducto: i.id, nombre: i.name, precio: i.price, cantidad: i.qty })),
-      })
+      const venta = await crearPedido(items)
       clear()
       navigate(ROUTES.MIS_PEDIDOS, { state: { ventaCreada: venta.id } })
     } catch (e) {
-      setError(e.message || 'No se pudo registrar tu pedido. Intenta de nuevo.')
+      setError(mensajeSinStock(e) ?? (e.message || 'No se pudo registrar tu pedido. Intenta de nuevo.'))
+    } finally {
+      setEnviando(false)
     }
   }
 
@@ -241,9 +247,10 @@ export default function CheckoutPage() {
             <Button
               fullWidth
               onClick={handlePagar}
+              disabled={enviando || estado === 'cargando'}
               sx={{ mt: 3, bgcolor: '#5B3023', color: '#FAF5EE', py: 1.75, fontSize: 13, '&:hover': { bgcolor: '#4a2519' } }}
             >
-              {autenticado ? 'Confirmar pedido' : 'Iniciar sesión para comprar'}
+              {enviando ? 'Registrando…' : autenticado ? 'Confirmar pedido' : 'Iniciar sesión para comprar'}
             </Button>
             <Button
               component={RouterLink}

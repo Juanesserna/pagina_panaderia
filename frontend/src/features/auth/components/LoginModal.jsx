@@ -1,6 +1,4 @@
 import { MENSAJE_VALIDACION } from '@shared/notifications/mensajesValidacion'
-// TEMPORAL (4.9): el registro sigue siendo simulado
-import { buscarClientePorDocumento } from '../../usuarios/services/clientesSimulados'
 import { useEffect, useState } from 'react'
 import {
   Box,
@@ -137,19 +135,30 @@ export function LoginModal({
     }
     executeAction(action)
   }
+  // onSuccess recibe { registro, email, password, cliente? } y hace el login o el registro real.
+  // Si el backend señala el documento o el correo (ya tienen cuenta), el aviso queda en ese campo.
   const handleSubmit = (event) => {
-    return auth.handleSubmit(event, async ({ documentNumber, documentType, email, password }) => {
-      if (register && await buscarClientePorDocumento(documentNumber, documentType)) {
-        // La vinculación pública requiere verificar la identidad en el backend.
-        auth.setErrorDocumento('Ya existe un cliente con ese tipo y número de documento.')
-        auth.setNotice('validacion')
+    return auth.handleSubmit(event, async ({ documentNumber, documentType, firstName, lastName, email, password }) => {
+      if (!onSuccess) {
+        onClose()
         return
       }
-      // El login del panel es real (4.9a); el registro de clientes sigue simulado hasta la 4.9c.
-      if (onSuccess) {
-        await onSuccess({ registro: register, email, password })
-      } else {
-        onClose()
+      try {
+        await onSuccess({
+          registro: register,
+          email,
+          password,
+          cliente: register
+            ? { nombre: `${firstName} ${lastName}`, tipoDocumento: documentType, numeroDocumento: documentNumber }
+            : null,
+        })
+      } catch (error) {
+        if (register && error?.details?.campo === 'numeroDocumento') {
+          auth.setErrorDocumento(error.message)
+          auth.setNotice('validacion')
+          return
+        }
+        throw error
       }
     })
   }
