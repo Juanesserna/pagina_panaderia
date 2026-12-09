@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
-// TEMPORAL (4.9): el encargado se asigna con el login real; mientras, empleados y usuarios simulados
-import { fetchEmpleados } from '@features/usuarios/services/empleadosSimulados'
-import { fetchUsuarios } from '@features/usuarios/services/usuariosService'
+// TEMPORAL (4.9c): el encargado se asigna con empleados y cuentas reales; mientras, simulados
+import { fetchEmpleados, getCuentaEmpleadoSimulada } from '@features/usuarios/services/empleadosSimulados'
 
 import { PANADERO_ID } from '../utils/produccionHelpers'
 
@@ -13,16 +12,11 @@ export function useEmpleados() {
 
   useEffect(() => {
     let activo = true
-    Promise.all([fetchEmpleados(), fetchUsuarios()])
-      .then(([listaEmpleados, usuarios]) => {
+    fetchEmpleados()
+      .then((listaEmpleados) => {
         if (!activo) return
-        const idsPanaderos = new Set(
-          usuarios
-            .filter((u) => u.id_rol === PANADERO_ID && u.estado === 'Activo' && u.estadoRol === 'Activo' && !u.errorPerfil && !u.bloqueoPerfil && u.id_empleado != null)
-            .map((u) => u.id_empleado)
-        )
         setEmpleados(listaEmpleados)
-        setPanaderos(listaEmpleados.filter((e) => e.estado === 'Activo' && idsPanaderos.has(e.id)))
+        setPanaderos(listaEmpleados.filter((e) => e.estado === 'Activo' && getCuentaEmpleadoSimulada(e)?.id_rol === PANADERO_ID))
       })
       .catch(() => {
         if (!activo) return

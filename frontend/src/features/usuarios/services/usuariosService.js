@@ -1,7 +1,12 @@
-// Servicio simulado: todavía no hay backend conectado.
-// Los usuarios almacenan credenciales, estado y rol.
-// Los datos personales pertenecen a Clientes y Empleados.
-
+// Cuentas de usuario desde el backend (/api/usuarios).
+// Una cuenta guarda correo, rol y estado; los datos personales son del empleado (o cliente) vinculado.
+// Desde el panel solo se crean cuentas de empleados: quedan "Pendiente" hasta que la persona abre su
+// enlace de invitación y crea su contraseña. Los clientes se registran en la tienda (fase 4.9c).
+//   API:      { id, email, idRol, rol, rolActivo, estado: 'Activo'|'Inactivo'|'Pendiente', tipoPerfil,
+//               idPerfil, nombre, tipoDocumento, documento, telefono, perfilActivo }
+//   Pantalla: { id, email, id_rol, rol, estadoRol, estado, tipoPerfil, id_empleado, id_cliente, empleado,
+//               cliente, nombre, tipoDocumento, documento, telefono, errorPerfil, bloqueoPerfil }
+import { http, ApiError } from '@shared/api/http'
 import {
   getPrivilegiosPorId,
   getRolPorId,
@@ -9,29 +14,8 @@ import {
   CLIENTE_ROL_ID,
   MODULOS as MODULOS_ROLES,
 } from '../../roles/services/rolesService'
-
 import { normalizarCorreo, validarCampo } from '../../auth/utils/authValidations.js'
-import { getIdCuentaSesion, notificarCambioSesion } from '../../auth/services/authService.js'
-
-// TEMPORAL (4.9b): la pantalla Usuarios sigue simulada y protege a la cuenta 1 como si fuera la de la sesión
-const ID_SESION_SIMULADA = 1
-
-import {
-  fetchClientes,
-  tieneCuentaCliente,
-  getClientePorCuenta,
-  esClienteGenerico,
-  vincularUsuarioCliente,
-} from './clientesSimulados'
-
-import {
-  fetchEmpleados,
-  getEmpleadoPorCuenta,
-  tieneCuentaEmpleado,
-  vincularUsuarioEmpleado,
-} from './empleadosSimulados'
-
-const operacionesCuenta = new Set()
+import { getIdCuentaSesion, cargarSesion } from '../../auth/services/authService.js'
 
 export class ErrorUsuario extends Error {
   constructor(mensaje, campo) {
@@ -40,552 +24,190 @@ export class ErrorUsuario extends Error {
   }
 }
 
-export const ROLES = ['Gerente', 'Panadero', 'Cliente', 'Vendedor']
-export const ESTADOS = ['Activo', 'Inactivo']
+export const ESTADOS = ['Activo', 'Inactivo', 'Pendiente']
 export const MODULOS = MODULOS_ROLES
 
-// Datos ficticios basados en tb_usuarios.
-let usuarios = [
-  {
-    id: 1,
-    email: 'ana@alhorno.mx',
-    passwordhash: 'SIMULADO',
-    estado: 'Activo',
-    id_rol: 1,
-  },
-  {
-    id: 2,
-    email: 'juan@alhorno.mx',
-    passwordhash: 'SIMULADO',
-    estado: 'Activo',
-    id_rol: 2,
-  },
-  {
-    id: 3,
-    email: 'andres@alhorno.mx',
-    passwordhash: 'SIMULADO',
-    estado: 'Activo',
-    id_rol: 3,
-  },
-  {
-    id: 4,
-    email: 'maria@alhorno.mx',
-    passwordhash: 'SIMULADO',
-    estado: 'Activo',
-    id_rol: 4,
-  },
-  {
-    id: 5,
-    email: 'carlos@alhorno.mx',
-    passwordhash: 'SIMULADO',
-    estado: 'Activo',
-    id_rol: 3,
-  },
-  {
-    id: 6,
-    email: 'valentina@alhorno.mx',
-    passwordhash: 'SIMULADO',
-    estado: 'Activo',
-    id_rol: 3,
-  },
-  {
-    id: 7,
-    email: 'daniel@alhorno.mx',
-    passwordhash: 'SIMULADO',
-    estado: 'Inactivo',
-    id_rol: 3,
-  },
-  {
-    id: 8,
-    email: 'isabella@alhorno.mx',
-    passwordhash: 'SIMULADO',
-    estado: 'Inactivo',
-    id_rol: 3,
-  },
-]
+// Campo del formulario según el campo que nombra el backend
+const CAMPO_FORMULARIO = { email: 'email', idRol: 'id_rol', idEmpleado: 'idPerfil' }
 
-let nextId = Math.max(...usuarios.map((usuario) => usuario.id)) + 1
+// Última lista leída (para validar correos repetidos y la regla del último Gerente)
+let usuarios = []
 
-const delay = (ms = 500) =>
-  new Promise((resolve) => setTimeout(resolve, ms))
-
-// Consulta las asignaciones actuales de un rol.
-export function getAsignacionesRol(idRol) {
-  const asignados = usuarios.filter(
-    (usuario) => Number(usuario.id_rol) === Number(idRol)
-  )
-
-  const activos = asignados.filter(
-    (usuario) => usuario.estado === 'Activo'
-  ).length
-
+function aPantalla(u) {
+  const perfil = u.tipoPerfil
+    ? { id: u.idPerfil, nombre: u.nombre, tipoDocumento: u.tipoDocumento, documento: u.documento, telefono: u.telefono,
+        estado: u.perfilActivo === false ? 'Inactivo' : 'Activo' }
+    : null
+  const esCliente = u.tipoPerfil === 'Cliente'
   return {
-    total: asignados.length,
-    activos,
-    inactivos: asignados.length - activos,
+    id: u.id,
+    email: u.email,
+    id_rol: u.idRol,
+    rol: u.rol ?? 'Sin rol',
+    estadoRol: u.rolActivo ? 'Activo' : 'Inactivo',
+    estado: u.estado,
+    tipoPerfil: u.tipoPerfil,
+    cliente: esCliente ? perfil : null,
+    empleado: !esCliente ? perfil : null,
+    id_cliente: esCliente ? u.idPerfil : null,
+    id_empleado: !esCliente ? u.idPerfil ?? null : null,
+    nombre: u.nombre ?? null,
+    tipoDocumento: u.tipoDocumento ?? null,
+    documento: u.documento ?? null,
+    telefono: u.telefono ?? null,
+    errorPerfil: perfil ? '' : 'Esta cuenta no tiene un perfil asociado.',
+    bloqueoPerfil: u.perfilActivo === false
+      ? (esCliente ? 'El cliente vinculado está inactivo.' : 'El empleado vinculado está retirado.')
+      : '',
   }
 }
 
-// Los clientes reciben únicamente el rol Cliente.
-// Los empleados reciben roles internos y personalizados.
+function guardarEnLista(usuario) {
+  usuarios = usuarios.some(u => u.id === usuario.id)
+    ? usuarios.map(u => (u.id === usuario.id ? usuario : u))
+    : [...usuarios, usuario]
+  return usuario
+}
+
+// Errores del backend → ErrorUsuario (con el campo, para marcarlo en el formulario)
+async function llamar(operacion) {
+  try {
+    return await operacion()
+  } catch (error) {
+    if (!(error instanceof ApiError)) throw error
+    const campo = error.details?.campo ?? (Array.isArray(error.details) ? error.details[0]?.campo : undefined)
+    throw new ErrorUsuario(error.message, CAMPO_FORMULARIO[campo])
+  }
+}
+
+// Si la cuenta editada es la de la sesión, la sesión vuelve a leer sus datos
+function refrescarSesionSi(id) {
+  if (id === getIdCuentaSesion()) cargarSesion()
+}
+
+// --- Reglas que la pantalla muestra antes de llamar al backend -----------------------------
+
+// Los clientes reciben únicamente el rol Cliente; los empleados, cualquier otro rol.
 export function esRolCompatible(idRol, tipoPerfil) {
   const id = getRolPorId(idRol)?.id
   if (id == null) return false
-
   if (tipoPerfil === 'Cliente') return id === CLIENTE_ROL_ID
   if (tipoPerfil === 'Empleado') return id !== CLIENTE_ROL_ID
-
   return false
-}
-
-function normalizarId(id) {
-  const numero = typeof id === 'string' ? Number(id) : id
-  if (!Number.isSafeInteger(numero) || numero <= 0) return null
-  return typeof id !== 'string' || String(numero) === id ? numero : null
-}
-
-function buscarUsuario(id) {
-  return usuarios.find(usuario => usuario.id === normalizarId(id)) ?? null
-}
-
-async function conOperacionCuenta(id, operar) {
-  const idCuenta = normalizarId(id)
-  if (idCuenta == null) throw new ErrorUsuario('El identificador del usuario no es válido.')
-  if (operacionesCuenta.has(idCuenta)) throw new ErrorUsuario('Ya hay una operación en curso para esta cuenta.')
-  operacionesCuenta.add(idCuenta)
-  try {
-    return await operar(idCuenta)
-  } finally {
-    operacionesCuenta.delete(idCuenta)
-  }
-}
-
-export function validarEmailUsuario(email, idExcluir = null) {
-  const mensaje = validarCampo('email', { email })
-  if (mensaje) return mensaje
-  return correoUsuarioDuplicado(email, idExcluir) ? 'Ya existe una cuenta registrada con ese correo.' : ''
 }
 
 export function normalizarEmail(email) {
   return normalizarCorreo(String(email ?? ''))
 }
 
-export function correoUsuarioDuplicado(email, idExcluir = null) {
+export function validarEmailUsuario(email, idExcluir = null) {
+  const mensaje = validarCampo('email', { email })
+  if (mensaje) return mensaje
   const normalizado = normalizarEmail(email)
-  return usuarios.some(usuario =>
-    usuario.id !== Number(idExcluir) && normalizarEmail(usuario.email) === normalizado
-  )
+  const repetido = usuarios.some(u => u.id !== Number(idExcluir) && normalizarEmail(u.email) === normalizado)
+  return repetido ? 'Ya existe una cuenta registrada con ese correo.' : ''
 }
 
-function validarCamposCuenta(data, esCreacion = false) {
-  if (!data || typeof data !== 'object' || Array.isArray(data)) {
-    throw new ErrorUsuario('Los datos del usuario no son válidos.')
-  }
+const gerenteConAcceso = u =>
+  u?.id_rol === GERENTE_ID && u.estado === 'Activo' && u.estadoRol === 'Activo' && !u.bloqueoPerfil
 
-  const campos = esCreacion
-    ? ['email', 'id_rol', 'id_cliente', 'id_empleado']
-    : ['email', 'id_rol']
-  if (Object.keys(data).some(campo => !campos.includes(campo))) {
-    throw new ErrorUsuario('La solicitud incluye campos protegidos o desconocidos.')
-  }
+// La cuenta es el último Gerente con acceso
+export function esUnicoGerente(usuario) {
+  if (!gerenteConAcceso(usuario)) return false
+  const gerentes = usuarios.filter(gerenteConAcceso)
+  return gerentes.length === 1 && gerentes[0].id === usuario.id
 }
 
-function validarUsuario(data, idExcluir = null) {
-  const email = normalizarEmail(data.email)
-  const errorEmail = validarEmailUsuario(email, idExcluir)
-  if (errorEmail) throw new ErrorUsuario(errorEmail, 'email')
-  const rol = getRolPorId(data.id_rol)
-  if (!rol) throw new ErrorUsuario('Selecciona un rol válido.', 'id_rol')
-  const existente = buscarUsuario(idExcluir)
-  const usuario = { email, estado: existente?.estado ?? 'Activo', id_rol: rol.id }
-  const conservaRolActual = existente?.id_rol === usuario.id_rol
+export const esCuentaSesion = usuario => usuario?.id != null && usuario.id === getIdCuentaSesion()
 
-  // Un rol inactivo solo puede conservarse en una cuenta inactiva.
-  if (rol.estado !== 'Activo') {
-    if (!conservaRolActual) {
-      throw new ErrorUsuario('No puedes asignar un rol que se encuentra inactivo.', 'id_rol')
-    }
-
-    if (usuario.estado === 'Activo') {
-      throw new ErrorUsuario('No puedes activar esta cuenta mientras su rol esté inactivo.', 'estado')
-    }
+export function motivoBloqueoEstadoUsuario(usuario) {
+  if (!usuario) return ''
+  if (usuario.estado === 'Pendiente') {
+    return 'La cuenta está pendiente: se activa cuando la persona abre su invitación y crea su contraseña.'
   }
-
-  return usuario
+  if (usuario.estado === 'Activo') {
+    if (esCuentaSesion(usuario)) return 'No puedes desactivar tu propia cuenta.'
+    if (esUnicoGerente(usuario)) return 'No puedes desactivar al único Gerente con acceso.'
+    return ''
+  }
+  if (usuario.estadoRol !== 'Activo') return 'Su rol está inactivo. Asígnale otro rol primero.'
+  if (usuario.errorPerfil || usuario.bloqueoPerfil) return usuario.errorPerfil || usuario.bloqueoPerfil
+  return ''
 }
 
-// Consulta los perfiles relacionados.
-async function obtenerDatosRelacionados() {
-  const [clientes, empleados] = await Promise.all([
-    fetchClientes(),
-    fetchEmpleados(),
-  ])
-
-  return { clientes, empleados }
+// Empleados: no se puede retirar a uno mismo (el backend también protege al último Gerente)
+export function motivoBloqueoBajaEmpleado(empleado) {
+  if (empleado.estado !== 'Activo' || empleado.id_usuario == null) return ''
+  return empleado.id_usuario === getIdCuentaSesion() ? 'No puedes retirar tu propio perfil laboral.' : ''
 }
 
-function motivoPerfilNoDisponible(perfil, tipo) {
-  if (tipo === 'Cliente') return esClienteGenerico(perfil) ? 'El cliente genérico NN no puede tener cuenta.' : ''
-  if (perfil.estado === 'Activo') return ''
-  return perfil.estado === 'Inactivo'
-    ? 'El empleado está inactivo.'
-    : 'No se pudo confirmar el estado laboral del empleado.'
-}
-
-// Consulta los perfiles que todavía no tienen cuenta.
-export async function fetchPerfilesDisponibles() {
-  const { clientes, empleados } = await obtenerDatosRelacionados()
-
-  return {
-    clientes: clientes.filter(
-      (cliente) => cliente.id_usuario === null && !motivoPerfilNoDisponible(cliente, 'Cliente')
-    ),
-
-    empleados: empleados.filter(
-      (empleado) => empleado.id_usuario === null && !motivoPerfilNoDisponible(empleado, 'Empleado')
-    ),
-  }
-}
-
-// Obtiene los perfiles asociados mediante id_usuario.
-function obtenerPerfiles(idUsuario, clientes, empleados) {
-  const clientesVinculados = clientes.filter(item => item.id_usuario === idUsuario)
-  const empleadosVinculados = empleados.filter(item => item.id_usuario === idUsuario)
-  const total = clientesVinculados.length + empleadosVinculados.length
-
-  return {
-    cliente: clientesVinculados[0] ?? null,
-    empleado: empleadosVinculados[0] ?? null,
-    errorPerfil: total === 1 ? '' : total === 0
-      ? 'La cuenta no tiene un perfil asociado.'
-      : 'La cuenta tiene más de un perfil asociado.',
-  }
-}
-
-// Valida el perfil seleccionado durante la creación.
-function validarPerfil(data, clientes, empleados) {
-  const tieneCliente =
-    data.id_cliente != null && data.id_cliente !== ''
-
-  const tieneEmpleado =
-    data.id_empleado != null && data.id_empleado !== ''
-
-  if (tieneCliente === tieneEmpleado) {
-    throw new ErrorUsuario(
-      'Selecciona un cliente o empleado para vincular la cuenta.', 'idPerfil'
-    )
-  }
-
-  const tipoPerfil = tieneCliente ? 'Cliente' : 'Empleado'
-
-  const idSolicitado = tieneCliente ? data.id_cliente : data.id_empleado
-  if (tieneCliente && esClienteGenerico({ id: idSolicitado })) {
-    throw new ErrorUsuario('El cliente genérico NN no puede tener cuenta.', 'idPerfil')
-  }
-  const id = normalizarId(idSolicitado)
-  if (id == null) throw new ErrorUsuario('El identificador del perfil no es válido.', 'idPerfil')
-  const perfil = (tieneCliente ? clientes : empleados).find(item => item.id === id)
-  if (!perfil) throw new ErrorUsuario('El perfil seleccionado no existe.', 'idPerfil')
-  if (perfil.id_usuario !== null) {
-    throw new ErrorUsuario('El perfil ya tiene una cuenta o no se pudo confirmar su disponibilidad.', 'idPerfil')
-  }
-  const motivo = motivoPerfilNoDisponible(perfil, tipoPerfil)
-  if (motivo) throw new ErrorUsuario(motivo, 'idPerfil')
-
-  return { perfil, tipoPerfil }
-}
-
-function validarCompatibilidadRol(idRol, tipoPerfil) {
-  if (!esRolCompatible(idRol, tipoPerfil)) {
-    throw new ErrorUsuario('El rol seleccionado no es compatible con el perfil.', 'id_rol')
-  }
-}
-
-// Construye el usuario para mostrarlo en la interfaz.
-function mapearUsuario(usuario, clientes, empleados) {
-  const { cliente, empleado, errorPerfil } = obtenerPerfiles(
-    usuario.id,
-    clientes,
-    empleados
-  )
-
-  const rol = getRolPorId(usuario.id_rol)
-  const perfil = cliente ?? empleado
-  const bloqueoPerfil = perfil ? motivoPerfilNoDisponible(perfil, cliente ? 'Cliente' : 'Empleado') : ''
-
-  // No se exponen credenciales a los componentes.
-  const { id, email, id_rol, estado } = usuario
-
-  return {
-    id, email, id_rol, estado,
-
-    rol: rol?.nombre ?? 'Sin rol',
-    estadoRol: rol?.estado ?? null,
-    errorPerfil,
-    bloqueoPerfil,
-
-    cliente,
-    empleado,
-
-    id_cliente: cliente?.id ?? null,
-    id_empleado: empleado?.id ?? null,
-
-    tipoPerfil: cliente
-      ? 'Cliente'
-      : empleado
-        ? 'Empleado'
-        : null,
-
-    nombre: perfil?.nombre ?? null,
-    documento: perfil?.documento ?? null,
-    tipoDocumento: perfil?.tipoDocumento ?? null,
-    telefono: empleado?.telefono ?? null,
-  }
-}
-
-// Obtiene los privilegios efectivos mediante el ID del rol.
+// Módulos y acciones que da el rol de la cuenta
 export function getModulosVisibles(usuario) {
-  const cuenta = buscarUsuario(usuario?.id)
-  if (cuenta?.estado !== 'Activo' || usuario.errorPerfil || usuario.bloqueoPerfil ||
-    !esRolCompatible(cuenta.id_rol, usuario.tipoPerfil)) return []
-
-  const privilegios = getPrivilegiosPorId(cuenta.id_rol)
-
-  return MODULOS.filter(
-    (modulo) => privilegios[modulo]?.length > 0
-  ).map((modulo) => ({
+  if (usuario?.estado !== 'Activo' || usuario.errorPerfil || usuario.bloqueoPerfil) return []
+  const privilegios = getPrivilegiosPorId(usuario.id_rol)
+  return MODULOS.filter(modulo => privilegios[modulo]?.length > 0).map(modulo => ({
     nombre: modulo,
     acciones: [...privilegios[modulo]],
     esExtra: false,
   }))
 }
 
-// Consulta todas las cuentas con sus datos relacionados.
+// --- API -----------------------------------------------------------------------------------
 export async function fetchUsuarios() {
-  await delay(400)
-
-  const { clientes, empleados } = await obtenerDatosRelacionados()
-
-  return usuarios.map((usuario) =>
-    mapearUsuario(usuario, clientes, empleados)
-  )
+  usuarios = (await http.get('/usuarios')).map(aPantalla)
+  return [...usuarios]
 }
 
-// Crea una cuenta vinculada con un perfil existente.
-// El administrador no establece la contraseña del usuario.
-export async function createUsuario(data) {
-  validarCamposCuenta(data, true)
-  await delay(600)
-
-  const { clientes, empleados } = await obtenerDatosRelacionados()
-  const validado = validarUsuario(data)
-
-  const { perfil, tipoPerfil } = validarPerfil(
-    data,
-    clientes,
-    empleados
-  )
-
-  validarCompatibilidadRol(validado.id_rol, tipoPerfil)
-
-  const nuevo = {
-    id: nextId,
-    ...validado,
-    passwordhash: 'SIMULADO',
-  }
-
-  const { cliente, empleado } = obtenerPerfiles(nuevo.id, clientes, empleados)
-  if (cliente || empleado) {
-    throw new Error('El identificador de la nueva cuenta ya tiene un perfil vinculado.')
-  }
-
-  // La cuenta solo queda registrada si se completa el vínculo síncrono.
-  const esCliente = tipoPerfil === 'Cliente'
-  let perfilVinculado
-  usuarios = [...usuarios, nuevo]
-  try {
-    perfilVinculado = esCliente
-      ? vincularUsuarioCliente(perfil.id, nuevo.id)
-      : vincularUsuarioEmpleado(perfil.id, nuevo.id)
-  } catch (error) {
-    usuarios = usuarios.filter(usuario => usuario.id !== nuevo.id)
-    throw new ErrorUsuario(error.message || 'No se pudo vincular el perfil.', 'idPerfil')
-  }
-  nextId++
-
-  return mapearUsuario(
-    nuevo,
-    esCliente ? [perfilVinculado] : [],
-    esCliente ? [] : [perfilVinculado]
-  )
+// Cuenta vinculada a un empleado o cliente (detalle en Empleados y Clientes)
+export async function fetchCuenta(id) {
+  return aPantalla(await http.get(`/usuarios/${id}`))
 }
 
-// Actualiza correo y rol sin modificar el perfil asociado.
-async function guardarUsuario(id, data) {
-  validarCamposCuenta(data)
-  await delay(600)
-
-  const { clientes, empleados } = await obtenerDatosRelacionados()
-  const existente = buscarUsuario(id)
-
-  if (!existente) {
-    throw new ErrorUsuario('El usuario que intentas actualizar no existe.')
-  }
-
-  const validado = validarUsuario(data, existente.id)
-
-  const { cliente, empleado, errorPerfil } = obtenerPerfiles(existente.id, clientes, empleados)
-  if (errorPerfil) throw new ErrorUsuario(errorPerfil)
-
-  validarCompatibilidadRol(
-    validado.id_rol,
-    cliente ? 'Cliente' : 'Empleado'
-  )
-
-  // Protege al último Gerente activo del sistema.
-  if (
-    esUnicoGerente(existente) && validado.id_rol !== existente.id_rol
-  ) {
-    throw new ErrorUsuario(
-      'No puedes cambiar el rol ni desactivar al único Gerente activo del sistema.'
-    )
-  }
-
-  if (validado.email === existente.email && validado.id_rol === existente.id_rol && validado.estado === existente.estado) {
-    throw new ErrorUsuario('No hay cambios para guardar.')
-  }
-
-  const actualizado = {
-    ...existente,
-    ...validado,
-  }
-
-  usuarios = usuarios.map((item) =>
-    item.id === existente.id ? actualizado : item
-  )
-
-  if (existente.id === getIdCuentaSesion()) notificarCambioSesion()
-  return mapearUsuario(actualizado, clientes, empleados)
-}
-
-export function updateUsuario(id, data) {
-  return conOperacionCuenta(id, idCuenta => guardarUsuario(idCuenta, data))
-}
-
-export function cuentaTieneRolCliente(id) {
-  return buscarUsuario(id)?.id_rol === CLIENTE_ROL_ID
-}
-
-export function getCuentaCliente(cliente) {
-  if (!cliente || getClientePorCuenta(cliente.id_usuario)?.id !== cliente.id ||
-    tieneCuentaEmpleado(cliente.id_usuario)) return null
-  const cuenta = buscarUsuario(cliente.id_usuario)
-  if (cuenta?.id_rol !== CLIENTE_ROL_ID) return null
-  const rol = getRolPorId(cuenta.id_rol)
+// Perfiles que pueden recibir una cuenta: empleados activos sin cuenta
+export async function fetchPerfilesDisponibles() {
+  const empleados = await http.get('/usuarios/empleados-disponibles')
   return {
-    id: cuenta.id, email: cuenta.email, estado: cuenta.estado,
-    rol: rol?.nombre ?? 'Sin rol',
+    clientes: [],
+    empleados: empleados.map(e => ({
+      id: e.id, nombre: e.nombre, tipoDocumento: e.tipoDocumento, documento: e.numeroDocumento, telefono: e.telefono,
+    })),
   }
 }
 
-export function getCuentaEmpleado(empleado) {
-  if (!empleado || getEmpleadoPorCuenta(empleado.id_usuario)?.id !== empleado.id ||
-    tieneCuentaCliente(empleado.id_usuario)) return null
-  const cuenta = buscarUsuario(empleado.id_usuario)
-  if (!cuenta) return null
-  const rol = getRolPorId(cuenta.id_rol)
-  return {
-    id: cuenta.id, email: cuenta.email, id_rol: cuenta.id_rol, estado: cuenta.estado,
-    rol: rol?.nombre ?? 'Sin rol', estadoRol: rol?.estado ?? null,
-  }
+// → { usuario, enlace, correoEnviado }: el enlace de invitación solo llega aquí y al reenviarla
+export async function createUsuario({ email, id_rol, id_empleado }) {
+  return llamar(async () => {
+    const { usuario, enlace, correoEnviado } = await http.post('/usuarios', {
+      idEmpleado: Number(id_empleado), email: normalizarEmail(email), idRol: Number(id_rol),
+    })
+    return { usuario: guardarEnLista(aPantalla(usuario)), enlace, correoEnviado }
+  })
 }
 
-function esGerenteConAcceso(cuenta) {
-  return cuenta?.id_rol === GERENTE_ID &&
-    cuenta.estado === 'Activo' &&
-    getRolPorId(GERENTE_ID)?.estado === 'Activo' &&
-    getEmpleadoPorCuenta(cuenta.id)?.estado === 'Activo' &&
-    !tieneCuentaCliente(cuenta.id)
+// Nuevo enlace de invitación (el anterior deja de servir) → { enlace, correoEnviado }
+export async function reenviarInvitacion(id) {
+  return llamar(() => http.post(`/usuarios/${id}/invitacion`))
 }
 
-export function motivoBloqueoBajaEmpleado(empleado) {
-  if (empleado.estado !== 'Activo' || empleado.id_usuario == null) return ''
-  if (empleado.id_usuario === ID_SESION_SIMULADA) return 'No puedes desactivar el perfil laboral de la sesión actual.'
-  if (!getCuentaEmpleado(empleado)) return 'No se pudo verificar la cuenta asociada al empleado.'
-  return esUnicoGerente(buscarUsuario(empleado.id_usuario))
-    ? 'Debe quedar al menos un Gerente con acceso efectivo.'
-    : ''
+// Solo envía lo que cambió
+export async function updateUsuario(id, { email, id_rol }) {
+  const anterior = usuarios.find(u => u.id === Number(id))
+  const cuerpo = {}
+  if (email !== undefined && normalizarEmail(email) !== normalizarEmail(anterior?.email)) cuerpo.email = normalizarEmail(email)
+  if (id_rol !== undefined && Number(id_rol) !== anterior?.id_rol) cuerpo.idRol = Number(id_rol)
+  return llamar(async () => {
+    const actualizado = guardarEnLista(aPantalla(await http.put(`/usuarios/${id}`, cuerpo)))
+    refrescarSesionSi(actualizado.id)
+    return actualizado
+  })
 }
 
-// Determina si la cuenta es el último Gerente con acceso efectivo.
-export function esUnicoGerente(usuario) {
-  if (!esGerenteConAcceso(usuario)) return false
-
-  const gerentesActivos = usuarios.filter(esGerenteConAcceso)
-
-  return (
-    gerentesActivos.length === 1 &&
-    gerentesActivos[0].id === usuario.id
-  )
+export async function toggleEstadoUsuario(id, estadoAnterior) {
+  return llamar(async () =>
+    guardarEnLista(aPantalla(await http.patch(`/usuarios/${id}/estado`, { activo: estadoAnterior !== 'Activo' }))))
 }
 
-export function motivoBloqueoEstadoUsuario(usuario) {
-  if (!usuario) return ''
-  if (esUnicoGerente(usuario)) {
-    return 'No puedes desactivar al único Gerente activo del sistema.'
-  }
-  if (usuario.estado === 'Activo' && usuario.id === ID_SESION_SIMULADA) {
-    return 'No puedes desactivar la cuenta de la sesión actual.'
-  }
-  if (usuario.estado !== 'Inactivo') return ''
-  if (usuario.estadoRol !== 'Activo') {
-    return 'No puedes reactivar esta cuenta porque su rol está inactivo o no está disponible.'
-  }
-  if (usuario.errorPerfil || usuario.bloqueoPerfil) return usuario.errorPerfil || usuario.bloqueoPerfil
-  if (!esRolCompatible(usuario.id_rol, usuario.tipoPerfil)) {
-    return 'No puedes reactivar esta cuenta porque su rol no es compatible con el perfil.'
-  }
-  return ''
-}
-
-// Desactiva o reactiva una cuenta sin eliminar sus registros.
-async function guardarEstadoUsuario(id, estadoAnterior) {
-  await delay(600)
-  const { clientes, empleados } = await obtenerDatosRelacionados()
-
-  const existente = buscarUsuario(id)
-
-  if (!existente) {
-    throw new Error('El usuario que intentas modificar no existe.')
-  }
-
-  if (estadoAnterior !== undefined && existente.estado !== estadoAnterior) {
-    throw new ErrorUsuario('El estado de la cuenta cambió. Consulta el listado antes de reintentar.')
-  }
-
-  const motivoBloqueo = motivoBloqueoEstadoUsuario(
-    mapearUsuario(existente, clientes, empleados)
-  )
-  if (motivoBloqueo) throw new ErrorUsuario(motivoBloqueo)
-
-  const actualizado = {
-    ...existente,
-    estado: existente.estado === 'Activo' ? 'Inactivo' : 'Activo',
-  }
-
-  usuarios = usuarios.map((item) =>
-    item.id === existente.id ? actualizado : item
-  )
-
-  return mapearUsuario(actualizado, clientes, empleados)
-}
-
-
-export function toggleEstadoUsuario(id, estadoAnterior) {
-  return conOperacionCuenta(id, idCuenta => guardarEstadoUsuario(idCuenta, estadoAnterior))
-}
-
-// Reutiliza las reglas de Gestión de Acceso sin verificar ni persistir credenciales.
+// Reutiliza las reglas de contraseña del registro (Mi perfil)
 export function erroresCambioPassword({ actual, nueva, confirmar }) {
   const errorNueva = validarCampo('password', { password: nueva }, 'register')
   return {

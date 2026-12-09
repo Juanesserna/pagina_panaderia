@@ -2,8 +2,6 @@ import { normalizarNombre, validarCampo, validarNombrePersonal, FORMATO_RAZON_SO
 // TEMPORAL (hasta el login real, fase 4.9): copia simulada de los perfiles que usa el módulo Usuarios
 // (cuentas, registro, perfil) y el encargado de Producción. La pantalla de Clientes y la de Empleados
 // ya usan la API; esto se elimina cuando las cuentas vivan en la base de datos.
-import { cuentaTieneRolCliente } from './usuariosService.js'
-import { tieneCuentaEmpleado } from './empleadosSimulados.js'
 
 export const CLIENTE_NN_ID = 'NN'
 export const TIPOS_DOCUMENTO = Object.freeze(['CC', 'TI', 'CE', 'NIT', 'PAS', 'PPT'])
@@ -234,23 +232,4 @@ export function getClientePorCuenta(idUsuario) {
   if (id == null) return null
   const vinculados = clientes.filter(cliente => cliente.id_usuario === id)
   return vinculados.length === 1 && !esClienteGenerico(vinculados[0]) ? { ...vinculados[0] } : null
-}
-
-export function vincularUsuarioCliente(idCliente, idUsuario) {
-  if (esNN(idCliente)) throw new ErrorCliente('El cliente genérico NN no puede tener cuenta.')
-  const cliente = clientes.find(item => item.id === normalizarId(idCliente))
-  if (!cliente) throw new ErrorCliente('El cliente seleccionado no existe.')
-  if (esClienteGenerico(cliente)) throw new ErrorCliente('El cliente genérico NN no puede tener cuenta.')
-  if (cliente.id_usuario !== null) throw new ErrorCliente('Este cliente ya tiene una cuenta de acceso.')
-
-  const usuarioId = normalizarId(idUsuario)
-  if (usuarioId == null) throw new ErrorCliente('El identificador del usuario no es válido.')
-  if (tieneCuentaCliente(usuarioId) || tieneCuentaEmpleado(usuarioId)) {
-    throw new ErrorCliente('Esta cuenta ya está vinculada a un perfil.')
-  }
-
-  if (!cuentaTieneRolCliente(usuarioId)) throw new ErrorCliente('Se requiere una cuenta con rol Cliente.')
-
-  cliente.id_usuario = usuarioId
-  return { ...cliente }
 }

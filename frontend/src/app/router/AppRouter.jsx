@@ -10,6 +10,7 @@ const LandingPage = lazy(() => import('@features/landing/pages/LandingPage'))
 const CatalogoPage = lazy(() => import('@features/landing/pages/CatalogoPage'))
 const CheckoutPage = lazy(() => import('@features/landing/pages/CheckoutPage'))
 const LoginPage = lazy(() => import('@features/auth/pages/LoginPage'))
+const ActivarCuentaPage = lazy(() => import('@features/auth/pages/ActivarCuentaPage'))
 const MiPerfilPage = lazy(() => import('@features/usuarios/pages/MiPerfilPage'))
 
 // Rutas protegidas
@@ -51,6 +52,7 @@ export default function AppRouter() {
 
           {/* Login sin layout */}
           <Route path={ROUTES.LOGIN} element={<LoginPage />} />
+          <Route path={ROUTES.ACTIVAR_CUENTA} element={<ActivarCuentaPage />} />
 
           {/* Rutas protegidas, envueltas en el layout con sidebar/header */}
           <Route element={<ProtectedRoute />}>

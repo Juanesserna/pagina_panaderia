@@ -1,6 +1,6 @@
 import { StatusBadge } from '@shared/ui'
 import { esClienteGenerico } from '../services/clientesService'
-import { getCuentaCliente } from '../../usuarios/services/usuariosService'
+import { useCuentaVinculada } from '../../usuarios/hooks/useCuentaVinculada'
 import {
   Dialog, DialogTitle, DialogContent, DialogActions,
   Box, Typography, Divider, Button, Stack,
@@ -84,10 +84,10 @@ export default function ClienteDetailDialog({
   cliente,
   onClose,
 }) {
+  const cuenta = useCuentaVinculada(cliente?.id_usuario, open)
   if (!cliente) return null
 
   const tieneCuenta = cliente.id_usuario != null
-  const cuenta = getCuentaCliente(cliente)
   const generico = esClienteGenerico(cliente)
   const IconoCuenta = tieneCuenta ? Link2 : Unlink
 
@@ -200,7 +200,7 @@ export default function ClienteDetailDialog({
             ) : (
               <Typography variant="body2" color="text.secondary">
                 {generico ? 'Registro protegido para ventas presenciales sin identificación individual. No admite cuenta, edición ni uso en pedidos o compras en línea.' :
-                  tieneCuenta ? 'No se pudo verificar la cuenta vinculada.' : 'Este cliente no tiene una cuenta asociada.'}
+                  tieneCuenta ? 'Tiene una cuenta de acceso vinculada.' : 'Este cliente no tiene una cuenta asociada.'}
               </Typography>
             )}
           </Box>

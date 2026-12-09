@@ -13,7 +13,7 @@ import {
 } from 'lucide-react'
 
 import {
-  esRolCompatible, esUnicoGerente,
+  esRolCompatible, esUnicoGerente, esCuentaSesion,
   fetchPerfilesDisponibles,
   ErrorUsuario, normalizarEmail, validarEmailUsuario,
 } from '../services/usuariosService'
@@ -177,14 +177,12 @@ export default function UsuarioFormDialog({
 
   const [form, setForm] = useState(EMPTY_FORM)
   const [touched, setTouched] = useState({})
-  const [roles, setRoles] = useState([])
-  const [perfiles, setPerfiles] = useState(PERFILES_VACIOS)
-  const [cargando, setCargando] = useState(true)
-  const [errorCarga, setErrorCarga] = useState('')
   const [confirmacion, setConfirmacion] = useState(null)
   const [errorGuardado, setErrorGuardado] = useState(null)
+  const [inicial, setInicial] = useState(EMPTY_FORM)
+  // Roles y perfiles leídos para esta apertura del formulario
+  const [carga, setCarga] = useState({ apertura: null, roles: [], perfiles: PERFILES_VACIOS, error: '' })
 
-  const inicial = useRef(EMPTY_FORM)
   const enviando = useRef(false)
   const formularioRef = useRef(null)
   const onErrorRef = useRef(onError)
@@ -193,53 +191,51 @@ export default function UsuarioFormDialog({
     onErrorRef.current = onError
   }, [onError])
 
-  // Inicializar formulario y consultar datos actualizados.
+  // Al abrir (o cambiar de cuenta) el formulario arranca con los datos de la cuenta
+  const apertura = open ? (esCreacion ? 'nuevo' : initialData) : null
+  const [aperturaAnterior, setAperturaAnterior] = useState(null)
+  if (apertura !== aperturaAnterior) {
+    setAperturaAnterior(apertura)
+    if (open) {
+      const valores = esCreacion ? { ...EMPTY_FORM, tipoPerfil: 'Empleado' } : obtenerValores(initialData)
+      setInicial(valores)
+      setForm(valores)
+      setTouched({})
+      setConfirmacion(null)
+      setErrorGuardado(null)
+    }
+  }
+
+  // Consulta roles y, al crear, los empleados sin cuenta
   useEffect(() => {
-    if (!open) return
-
+    if (!apertura) return
     let vigente = true
-    const valores = esCreacion
-      ? { ...EMPTY_FORM }
-      : obtenerValores(initialData)
-
-    inicial.current = valores
-    setForm(valores)
-    setTouched({})
-    setConfirmacion(null)
-    setErrorGuardado(null)
-    setCargando(true)
-    setErrorCarga('')
-    setRoles([])
-    setPerfiles(PERFILES_VACIOS)
-
     Promise.all([
       fetchRoles(),
-      esCreacion
-        ? fetchPerfilesDisponibles()
-        : Promise.resolve(PERFILES_VACIOS),
+      esCreacion ? fetchPerfilesDisponibles() : Promise.resolve(PERFILES_VACIOS),
     ])
-      .then(([rolesActuales, perfilesActuales]) => {
-        if (!vigente) return
-        setRoles(rolesActuales)
-        setPerfiles(perfilesActuales)
+      .then(([roles, perfiles]) => {
+        if (vigente) setCarga({ apertura, roles, perfiles, error: '' })
       })
       .catch(() => {
         if (!vigente) return
-        const mensaje = 'No se pudieron cargar los roles y perfiles.'
-        setErrorCarga(mensaje)
+        const mensaje = 'No se pudieron cargar los roles y empleados.'
+        setCarga({ apertura, roles: [], perfiles: PERFILES_VACIOS, error: mensaje })
         onErrorRef.current?.(mensaje)
       })
-      .finally(() => {
-        if (vigente) setCargando(false)
-      })
-
     return () => { vigente = false }
-  }, [open, esCreacion, initialData])
+  }, [apertura, esCreacion])
+
+  const cargando = carga.apertura !== apertura
+  const roles = cargando ? [] : carga.roles
+  const perfiles = cargando ? PERFILES_VACIOS : carga.perfiles
+  const errorCarga = cargando ? '' : carga.error
 
   const ocupado = submitting || cargando
   const errorPerfil = esCreacion ? '' : initialData?.errorPerfil
   const deshabilitado = ocupado || Boolean(errorCarga || errorPerfil)
-  const protegido = !esCreacion && Boolean(initialData) && esUnicoGerente(initialData)
+  const propia = !esCreacion && esCuentaSesion(initialData)
+  const protegido = !esCreacion && Boolean(initialData) && (propia || esUnicoGerente(initialData))
 
   const perfilesDisponibles =
     form.tipoPerfil === 'Cliente' ? perfiles.clientes :
@@ -260,7 +256,7 @@ export default function UsuarioFormDialog({
   )
 
   const rolInactivo = rolSeleccionado?.estado === 'Inactivo'
-  const hayCambios = snapshot(form) !== snapshot(inicial.current)
+  const hayCambios = snapshot(form) !== snapshot(inicial)
   const email = normalizarEmail(form.email)
 
   // Validaciones centralizadas.
@@ -276,7 +272,7 @@ export default function UsuarioFormDialog({
     id_rol: !rolSeleccionado
       ? 'Selecciona un rol disponible.'
       : protegido && Number(form.id_rol) !== initialData?.id_rol
-        ? 'No puedes cambiar el rol del único Gerente activo.' : '',
+        ? (propia ? 'No puedes cambiar tu propio rol.' : 'No puedes cambiar el rol del único Gerente activo.') : '',
 
   }
 
@@ -288,16 +284,6 @@ export default function UsuarioFormDialog({
 
   function marcar(campo) {
     setTouched(prev => ({ ...prev, [campo]: true }))
-  }
-
-  function cambiarTipo(tipoPerfil) {
-    setErrorGuardado(prev => ['tipoPerfil', 'idPerfil', 'id_rol'].includes(prev?.campo) ? null : prev)
-    setForm(prev => ({
-      ...prev, tipoPerfil, idPerfil: '', id_rol: '',
-    }))
-    setTouched(prev => ({
-      ...prev, tipoPerfil: true, idPerfil: false, id_rol: false,
-    }))
   }
 
   function cambiarRol(id_rol) {
@@ -401,7 +387,7 @@ export default function UsuarioFormDialog({
 
     if (accion === 'salir') onClose()
     else if (accion === 'restaurar') {
-      setForm({ ...inicial.current })
+      setForm({ ...inicial })
       setErrorGuardado(null)
       setTouched({})
     } else guardar()
@@ -427,10 +413,10 @@ export default function UsuarioFormDialog({
       mensaje: (
         <Box sx={{ textAlign: 'left', overflowWrap: 'anywhere' }}>
           {esCreacion ? 'Estás a punto de registrar esta cuenta.' : AVISO_EDICION}
-          {!esCreacion && form.id_rol !== inicial.current.id_rol && (
+          {!esCreacion && form.id_rol !== inicial.id_rol && (
             <Box sx={{ mt: 0.75 }}>El cambio de rol modificará los privilegios de acceso de esta cuenta.</Box>
           )}
-          {!esCreacion && email !== normalizarEmail(inicial.current.email) && (
+          {!esCreacion && email !== normalizarEmail(inicial.email) && (
             <Box sx={{ mt: 0.75 }}>El nuevo correo se usará para iniciar sesión.</Box>
           )}
         </Box>
@@ -465,7 +451,7 @@ export default function UsuarioFormDialog({
               icon={esCreacion ? UserPlus : Pencil}
               titulo={esCreacion ? 'Nuevo usuario' : 'Editar usuario'}
               descripcion={esCreacion
-                ? 'Registra una cuenta de acceso al sistema.'
+                ? 'Crea la cuenta de un empleado y envíale su invitación.'
                 : 'Actualiza la información de la cuenta.'}
             />
           </DialogTitle>
@@ -479,18 +465,8 @@ export default function UsuarioFormDialog({
 
               {esCreacion && (
                 <>
-                  <Box sx={{ ...filaSx, gridTemplateColumns: { xs: '1fr', sm: 'minmax(0, 1fr) minmax(0, 2fr)' } }}>
-                    <Campo nombre="tipoPerfil" etiqueta="Tipo de perfil">
-                      <Selector
-                        {...propsCampo('tipoPerfil')}
-                        value={form.tipoPerfil}
-                        placeholder="Seleccionar tipo de perfil"
-                        opciones={TIPOS_PERFIL.map(value => ({ value, label: value }))}
-                        onChange={e => cambiarTipo(e.target.value)}
-                        disabled={deshabilitado}
-                      />
-                    </Campo>
-                    <Campo nombre="idPerfil" etiqueta="Perfil asociado">
+                  <Box>
+                    <Campo nombre="idPerfil" etiqueta="Empleado">
                       <Autocomplete
                         options={perfilesDisponibles}
                         value={perfilSeleccionado}
@@ -510,9 +486,7 @@ export default function UsuarioFormDialog({
                             {...propsCampo('idPerfil')}
                             size="small"
                             required
-                            placeholder={form.tipoPerfil
-                              ? 'Buscar por nombre o documento'
-                              : 'Selecciona primero el tipo de perfil'}
+                            placeholder="Buscar por nombre o documento"
                             sx={inputSx}
                           />
                         )}
@@ -527,9 +501,12 @@ export default function UsuarioFormDialog({
 
                   {!cargando && form.tipoPerfil && !perfilesDisponibles.length && (
                     <UsuariosAlert severity="info">
-                      No hay perfiles de este tipo sin cuenta de acceso.
+                      No hay empleados activos sin cuenta. Regístralo primero en Empleados.
                     </UsuariosAlert>
                   )}
+                  <Typography variant="caption" color="text.secondary">
+                    Los clientes crean su cuenta desde la tienda. Al guardar, el empleado recibe un enlace para crear su contraseña.
+                  </Typography>
                 </>
               )}
 
@@ -592,7 +569,7 @@ export default function UsuarioFormDialog({
 
               {protegido && (
                 <UsuariosAlert severity="info">
-                  El rol del único Gerente con acceso está protegido.
+                  {propia ? 'No puedes cambiar tu propio rol.' : 'El rol del único Gerente con acceso está protegido.'}
                 </UsuariosAlert>
               )}
 

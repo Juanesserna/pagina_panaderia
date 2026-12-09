@@ -11,10 +11,11 @@ import {
   Skeleton,
 } from '@mui/material'
 
-import { Eye, Pencil } from 'lucide-react'
+import { Eye, Pencil, Send } from 'lucide-react'
 
 import UserAvatar from '@shared/components/UserAvatar'
 import EstadoSwitch from '@shared/ui/EstadoSwitch'
+import { StatusBadge } from '@shared/ui'
 import { motivoBloqueoEstadoUsuario } from '../services/usuariosService'
 import { AVATAR_PALETTE, colorFromName } from '@shared/utils/colors'
 
@@ -56,6 +57,7 @@ export default function UsuariosTable({
   onVer,
   onEditar,
   onCambiarEstado,
+  onInvitar,
   hayBusquedaOFiltros = false,
 }) {
   return (
@@ -212,11 +214,16 @@ export default function UsuariosTable({
                   </TableCell>
 
                   <TableCell>
+                    {usuario.estado === 'Pendiente' ? (
+                      <Tooltip title="Se activa cuando la persona abre su invitación y crea su contraseña.">
+                        <span><StatusBadge variant="warning">Pendiente</StatusBadge></span>
+                      </Tooltip>
+                    ) : (
                     <EstadoSwitch
                       activo={usuario.estado === 'Activo'}
                       nombre={titulo}
                       disabled={
-                        submitting || Boolean(motivoBloqueo)
+                        submitting || Boolean(motivoBloqueo) || !onCambiarEstado
                       }
                       motivo={
                         motivoBloqueo ||
@@ -224,8 +231,9 @@ export default function UsuariosTable({
                           ? 'Hay una operación en proceso.'
                           : '')
                       }
-                      onChange={() => onCambiarEstado(usuario)}
+                      onChange={() => onCambiarEstado?.(usuario)}
                     />
+                    )}
                   </TableCell>
 
                   <TableCell align="right">
@@ -250,6 +258,23 @@ export default function UsuariosTable({
                         </span>
                       </Tooltip>
 
+                      {onInvitar && usuario.estado === 'Pendiente' && (
+                        <Tooltip title="Enviar invitación">
+                          <span>
+                            <IconButton
+                              size="small"
+                              disabled={submitting}
+                              onClick={() => onInvitar(usuario)}
+                              aria-label={`Enviar invitación a ${titulo}`}
+                              sx={{ color: 'text.secondary' }}
+                            >
+                              <Send size={18} />
+                            </IconButton>
+                          </span>
+                        </Tooltip>
+                      )}
+
+                      {onEditar && (
                       <Tooltip title="Editar">
                         <span>
                           <IconButton
@@ -263,6 +288,7 @@ export default function UsuariosTable({
                           </IconButton>
                         </span>
                       </Tooltip>
+                      )}
                     </Box>
                   </TableCell>
                 </TableRow>

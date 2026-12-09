@@ -41,6 +41,12 @@ const schema = z
     SUPABASE_SERVICE_ROLE_KEY: opcional(z.string().min(20)),
     SUPABASE_BUCKET_COMPROBANTES: z.string().regex(/^[a-z0-9-]{3,63}$/).default('comprobantes'),
 
+    // Dirección del frontend: los enlaces de invitación apuntan aquí
+    APP_URL: z.string().url().default('http://localhost:5173'),
+    // Correo con Gmail (contraseña de aplicación). Sin ellos, los correos se muestran en la consola.
+    GMAIL_USER: opcional(z.string().email()),
+    GMAIL_APP_PASSWORD: opcional(z.string().min(16)),
+
     // on: genera la orden automática al iniciar cada franja · off: no la genera (ej: un segundo servidor)
     PRODUCCION_AUTOMATICA: z.enum(['on', 'off']).default('on'),
   })

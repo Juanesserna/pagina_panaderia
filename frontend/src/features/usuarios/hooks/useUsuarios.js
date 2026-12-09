@@ -12,7 +12,9 @@ import {
   createUsuario,
   updateUsuario,
   toggleEstadoUsuario,
+  reenviarInvitacion as reenviarInvitacionApi,
 } from '../services/usuariosService'
+import { fetchRoles } from '../../roles/services/rolesService'
 
 const PAGE_SIZE = 6
 
@@ -35,8 +37,9 @@ export default function useUsuarios() {
   useEffect(() => {
     let activo = true
 
-    fetchUsuarios()
-      .then((data) => {
+    // Los roles se leen para mostrar los privilegios de cada cuenta (si falla, la lista igual carga)
+    Promise.all([fetchUsuarios(), fetchRoles().catch(() => [])])
+      .then(([data]) => {
         if (!activo) return
 
         setUsuarios(data)
@@ -108,12 +111,6 @@ export default function useUsuarios() {
 
   const paginaActual = Math.max(1, Math.min(page, pageCount))
 
-  useEffect(() => {
-    if (page !== paginaActual) {
-      setPage(paginaActual)
-    }
-  }, [page, paginaActual])
-
   const usuariosPagina = useMemo(() => {
     const inicio = (paginaActual - 1) * PAGE_SIZE
 
@@ -132,7 +129,7 @@ export default function useUsuarios() {
     return {
       total: usuarios.length,
       activos,
-      inactivos: usuarios.length - activos,
+      inactivos: usuarios.filter((usuario) => usuario.estado === 'Inactivo').length,
     }
   }, [usuarios])
 
@@ -187,9 +184,9 @@ export default function useUsuarios() {
   const agregarUsuario = useCallback(
     (data) =>
       ejecutarOperacion(async () => {
-        const nuevo = await createUsuario(data)
+        const resultado = await createUsuario(data)
 
-        setUsuarios((prev) => [...prev, nuevo])
+        setUsuarios((prev) => [...prev, resultado.usuario])
 
         setSearch('')
         setRolFiltro('Todos')
@@ -203,9 +200,15 @@ export default function useUsuarios() {
           )
         )
 
-        return nuevo
+        return resultado
       }),
     [ejecutarOperacion, usuarios.length]
+  )
+
+  // Nuevo enlace de invitación para una cuenta pendiente
+  const reenviarInvitacion = useCallback(
+    (id) => ejecutarOperacion(() => reenviarInvitacionApi(id)),
+    [ejecutarOperacion]
   )
 
   // Actualiza únicamente el registro modificado.
@@ -276,5 +279,6 @@ export default function useUsuarios() {
     agregarUsuario,
     editarUsuario,
     cambiarEstado,
+    reenviarInvitacion,
   }
 }

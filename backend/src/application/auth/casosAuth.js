@@ -15,7 +15,7 @@ const puedeEntrar = (u) => Boolean(u?.activo && u.passwordHash && u.rolActivo &&
 
 export const normalizarEmail = (email) => String(email ?? '').trim().toLowerCase()
 
-function validarEmail(email) {
+export function validarEmail(email) {
   const limpio = normalizarEmail(email)
   if (!limpio || limpio.length > 120 || !EMAIL_RE.test(limpio)) {
     throw new ValidationError('Ingresa un correo electrónico válido.', { campo: 'email' })
@@ -64,6 +64,8 @@ export function crearCasosAuth({ usuarioRepository, tokenService, ahora = Date.n
 
   return {
     sesion,
+    olvidar,
+    olvidarTodo: () => cache.clear(),
 
     async login({ email, password }) {
       const u = await repo.buscarPorEmail(normalizarEmail(email))

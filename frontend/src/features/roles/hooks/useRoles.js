@@ -39,8 +39,15 @@ export default function useRoles() {
   }, [])
 
   useEffect(() => {
-    cargarRoles()
-  }, [cargarRoles])
+    let vigente = true
+    fetchRoles()
+      .then((data) => vigente && setRoles(data))
+      .catch((err) => vigente && setError(err.message || 'No se pudieron cargar los roles.'))
+      .finally(() => vigente && setLoading(false))
+    return () => {
+      vigente = false
+    }
+  }, [])
 
   // Búsqueda por ID, nombre o estado.
   const rolesFiltrados = useMemo(() => {
@@ -65,15 +72,13 @@ export default function useRoles() {
     Math.ceil(rolesFiltrados.length / PAGE_SIZE)
   )
 
-  useEffect(() => {
-    if (page > pageCount) setPage(pageCount)
-  }, [page, pageCount])
+  const paginaVisible = Math.min(page, pageCount)
 
   const rolesPagina = useMemo(() => {
-    const start = (page - 1) * PAGE_SIZE
+    const start = (paginaVisible - 1) * PAGE_SIZE
 
     return rolesFiltrados.slice(start, start + PAGE_SIZE)
-  }, [rolesFiltrados, page])
+  }, [rolesFiltrados, paginaVisible])
 
   const kpis = useMemo(() => ({
     total: roles.length,
@@ -151,7 +156,7 @@ export default function useRoles() {
   return {
     roles: rolesPagina,
     totalFiltrados: rolesFiltrados.length,
-    page,
+    page: paginaVisible,
     pageCount,
     pageSize: PAGE_SIZE,
     setPage,

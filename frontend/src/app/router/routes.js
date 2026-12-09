@@ -1,6 +1,7 @@
 export const ROUTES = {
   LANDING: '/',
   LOGIN: '/login',
+  ACTIVAR_CUENTA: '/activar-cuenta',
   DASHBOARD: '/dashboard',
   PERFIL: '/perfil',
   CATEGORIAS: '/categorias',

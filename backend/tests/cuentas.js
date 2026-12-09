@@ -37,7 +37,11 @@ export async function borrarCuentas(db, persona) {
   const patron = `% ${persona}`
   const { rows } = await db.consulta('SELECT id_usuario FROM tb_empleados WHERE nombre LIKE $1 AND id_usuario IS NOT NULL', [patron])
   await db.consulta('DELETE FROM tb_empleados WHERE nombre LIKE $1', [patron])
-  if (rows.length) await db.consulta('DELETE FROM tb_usuarios WHERE id_usuario = ANY($1::int[])', [rows.map((f) => f.id_usuario)])
+  if (rows.length) {
+    const ids = rows.map((f) => f.id_usuario)
+    await db.consulta('DELETE FROM tb_tokens_autenticacion WHERE id_usuario = ANY($1::int[])', [ids])
+    await db.consulta('DELETE FROM tb_usuarios WHERE id_usuario = ANY($1::int[])', [ids])
+  }
 }
 
 // Las pruebas inician sesión con SEED_ADMIN_* también contra PostgreSQL

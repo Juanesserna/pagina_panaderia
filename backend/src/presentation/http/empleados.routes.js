@@ -31,7 +31,7 @@ export function empleadosRouter(casos) {
   }))
 
   r.patch('/:id/estado', puede('Empleados', 'Cambiar estado'), validar(idParam, 'params'), validar(estadoBody), wrap(async (req, res) => {
-    res.json(await casos.cambiarEstado(req.params.id, req.body))
+    res.json(await casos.cambiarEstado(req.params.id, req.body, req.usuario.id))
   }))
 
   return r

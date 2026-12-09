@@ -1,5 +1,4 @@
-import { getEmpleadoPorReferencia } from '../../usuarios/services/empleadosSimulados'
-import { getCuentaEmpleado } from '../../usuarios/services/usuariosService'
+import { getEmpleadoPorReferencia, getCuentaEmpleadoSimulada } from '../../usuarios/services/empleadosSimulados'
 import { origenOptions } from '@features/produccion/constants/produccion.constants'
 
 export const PANADERO_ID = 2
@@ -193,7 +192,7 @@ export const nombreEncargado = (orden, empleados) =>
 export function esEncargadoDisponible(referencia) {
   if (typeof referencia !== 'string' || !referencia.startsWith('empleado:')) return false
   const empleado = getEmpleadoPorReferencia(referencia)
-  const cuenta = getCuentaEmpleado(empleado)
+  const cuenta = getCuentaEmpleadoSimulada(empleado)
   return empleado?.estado === 'Activo' && cuenta?.estado === 'Activo' &&
     cuenta.estadoRol === 'Activo' && cuenta.id_rol === PANADERO_ID
 }

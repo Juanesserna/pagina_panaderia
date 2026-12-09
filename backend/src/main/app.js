@@ -9,6 +9,8 @@ import { ventasRouter } from '../presentation/http/ventas.routes.js'
 import { pedidosRouter } from '../presentation/http/pedidos.routes.js'
 import { productosRouter } from '../presentation/http/productos.routes.js'
 import { tiendaRouter } from '../presentation/http/tienda.routes.js'
+import { usuariosRouter } from '../presentation/http/usuarios.routes.js'
+import { rolesRouter } from '../presentation/http/roles.routes.js'
 import { categoriasRouter } from '../presentation/http/categorias.routes.js'
 import { proveedoresRouter } from '../presentation/http/proveedores.routes.js'
 import { insumosRouter } from '../presentation/http/insumos.routes.js'
@@ -42,8 +44,10 @@ export async function createApp(container) {
   })
 
   // 10 intentos fallidos cada 15 minutos por IP: login y cambio de contraseña
-  const limiteIntentos = rateLimit({ windowMs: 15 * 60_000, limit: 10, skipSuccessfulRequests: true, standardHeaders: true, legacyHeaders: false })
-  app.use('/api/auth', authRouter(c.auth, { limiteIntentos }))
+  const limiteIntentos = rateLimit({ windowMs: 15 * 60_000, limit: c.limiteIntentos ?? 10, skipSuccessfulRequests: true, standardHeaders: true, legacyHeaders: false })
+  // Pedir códigos de recuperación: 5 cada 15 minutos por IP (cada uno envía un correo)
+  const limiteCorreos = rateLimit({ windowMs: 15 * 60_000, limit: 5, standardHeaders: true, legacyHeaders: false })
+  app.use('/api/auth', authRouter(c.auth, { limiteIntentos, limiteCorreos, cuentas: c.cuentas }))
 
   app.use('/api', rateLimit({ windowMs: 60_000, limit: 300, standardHeaders: true, legacyHeaders: false }))
   app.use('/api/tienda', tiendaRouter(c.tienda)) // pública: el catálogo que ve cualquier visitante
@@ -60,6 +64,8 @@ export async function createApp(container) {
   app.use('/api/produccion', produccionRouter(c.produccion))
   app.use('/api/clientes', clientesRouter(c.clientes))
   app.use('/api/empleados', empleadosRouter(c.empleados))
+  app.use('/api/usuarios', usuariosRouter(c.cuentas))
+  app.use('/api/roles', rolesRouter(c.roles))
   app.use('/api/ventas', ventasRouter(c.ventas))
   app.use('/api/pedidos', pedidosRouter(c.pedidos))
   app.use('/api/productos', productosRouter(c.productos))

@@ -12,6 +12,8 @@ import UsuariosTable from '../components/UsuariosTable'
 import UsuarioFormDialog from '../components/UsuarioFormDialog'
 import UsuarioDetailDialog from '../components/UsuarioDetailDialog'
 import CambiarEstadoUsuarioDialog from '../components/DeleteUserDialog'
+import InvitacionDialog from '../components/InvitacionDialog'
+import { usePuede } from '@features/auth/services/authService'
 
 import { Button, Pagination } from '@shared/ui'
 import {
@@ -44,12 +46,16 @@ export default function UsuariosPage() {
     agregarUsuario,
     editarUsuario,
     cambiarEstado,
+    reenviarInvitacion,
   } = useUsuarios()
+  const puedeUsuarios = usePuede('Usuarios')
 
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [formDialog, setFormDialog] = useState(null)
   const [usuarioDetalle, setUsuarioDetalle] = useState(null)
   const [usuarioCambioEstado, setUsuarioCambioEstado] = useState(null)
+  // Enlace de invitación recién generado: { usuario, enlace, correoEnviado }
+  const [invitacion, setInvitacion] = useState(null)
 
   const { notificaciones, mostrarNotificacion, cerrarNotificacion } =
     useNotificaciones({ deduplicar: true })
@@ -67,16 +73,26 @@ export default function UsuariosPage() {
 
     const esCreacion = formDialog.mode === 'create'
     if (esCreacion) {
-      await agregarUsuario(data)
-    } else {
-      await editarUsuario(formDialog.usuario.id, data)
+      const { usuario, enlace, correoEnviado } = await agregarUsuario(data)
+      setFormDialog(null)
+      setInvitacion({ usuario, enlace, correoEnviado, nueva: true })
+      return
     }
 
-    mostrarNotificacion(
-      'exito',
-      esCreacion ? 'Usuario registrado correctamente.' : 'Usuario actualizado correctamente.'
-    )
+    await editarUsuario(formDialog.usuario.id, data)
+    mostrarNotificacion('exito', 'Usuario actualizado correctamente.')
     setFormDialog(null)
+  }
+
+  // Genera un enlace nuevo (el anterior deja de servir) y lo muestra para copiarlo
+  async function handleInvitar(usuario) {
+    if (submitting) return
+    try {
+      const { enlace, correoEnviado } = await reenviarInvitacion(usuario.id)
+      setInvitacion({ usuario, enlace, correoEnviado, nueva: false })
+    } catch (err) {
+      mostrarNotificacion('error', 'No se pudo enviar la invitación', err.message)
+    }
   }
 
   async function handleCambiarEstado(id, estadoAnterior) {
@@ -134,7 +150,7 @@ export default function UsuariosPage() {
         <UsuariosToolbar
           search={search}
           onSearchChange={setSearch}
-          onNuevoUsuario={() => abrirFormulario('create')}
+          onNuevoUsuario={puedeUsuarios('Crear') ? () => abrirFormulario('create') : undefined}
           creacionBloqueada={loading || submitting || Boolean(error)}
           filtersOpen={filtersOpen}
           onToggleFilters={() =>
@@ -165,10 +181,9 @@ export default function UsuariosPage() {
               loading={loading}
               submitting={submitting}
               onVer={setUsuarioDetalle}
-              onEditar={(usuario) =>
-                abrirFormulario('edit', usuario)
-              }
-              onCambiarEstado={abrirCambioEstado}
+              onEditar={puedeUsuarios('Editar') ? (usuario) => abrirFormulario('edit', usuario) : undefined}
+              onCambiarEstado={puedeUsuarios('Cambiar estado') ? abrirCambioEstado : undefined}
+              onInvitar={puedeUsuarios('Crear') ? handleInvitar : undefined}
               hayBusquedaOFiltros={Boolean(search.trim()) || hayFiltrosActivos}
             />
 
@@ -214,6 +229,11 @@ export default function UsuariosPage() {
         usuario={usuarioCambioEstado}
         onClose={cerrarCambioEstado}
         onCambiarEstado={handleCambiarEstado}
+      />
+
+      <InvitacionDialog
+        invitacion={invitacion}
+        onClose={() => setInvitacion(null)}
       />
 
       <NotificacionesContainer
