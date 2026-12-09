@@ -37,35 +37,20 @@ export default function UsuariosToolbar({
   onLimpiarFiltros,
 }) {
   const [roles, setRoles] = useState([])
-  const [cargandoRoles, setCargandoRoles] = useState(false)
+  const [cargandoRoles, setCargandoRoles] = useState(true)
   const [errorRoles, setErrorRoles] = useState('')
 
-  // Consultar los roles actuales al abrir los filtros.
+  // Roles actuales para el filtro
   useEffect(() => {
-    if (!filtersOpen) return
-
     let activo = true
-
-    setCargandoRoles(true)
-    setErrorRoles('')
-
     fetchRoles()
-      .then((data) => {
-        if (activo) setRoles(data)
-      })
-      .catch(() => {
-        if (activo) {
-          setErrorRoles('No se pudieron cargar los roles.')
-        }
-      })
-      .finally(() => {
-        if (activo) setCargandoRoles(false)
-      })
-
+      .then((data) => activo && setRoles(data))
+      .catch(() => activo && setErrorRoles('No se pudieron cargar los roles.'))
+      .finally(() => activo && setCargandoRoles(false))
     return () => {
       activo = false
     }
-  }, [filtersOpen])
+  }, [])
 
   const opcionesRol = [
     { value: 'Todos', label: 'Todos los roles' },
@@ -129,6 +114,7 @@ export default function UsuariosToolbar({
             />
           </Box>
 
+          {onNuevoUsuario && (
           <Button
             size="toolbar"
             leftIcon={<AddIcon />}
@@ -137,6 +123,7 @@ export default function UsuariosToolbar({
           >
             Crear usuario
           </Button>
+          )}
 
           <Button
             size="toolbar"

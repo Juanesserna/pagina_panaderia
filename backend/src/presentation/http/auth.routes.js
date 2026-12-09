@@ -8,13 +8,29 @@ const perfilBody = z.object({
   telefono: z.string().max(20).optional(),
 }).strict()
 const passwordBody = z.object({ actual: z.string().min(1).max(128), nueva: z.string().min(1).max(128) }).strict()
+const token = z.string().min(10).max(200)
+const emailRecuperar = z.string().trim().max(120)
+const codigo = z.string().trim().max(10)
 
 const wrap = (fn) => (req, res, next) => fn(req, res).catch(next)
 
-// Público: POST /login (con límite de intentos fallidos, ver app.js)
-export const authRouter = (auth, { limiteIntentos }) => {
+// Público: login, invitación y recuperar contraseña (con límites por IP, ver app.js)
+export const authRouter = (auth, { limiteIntentos, limiteCorreos, cuentas }) => {
   const r = Router()
+  const sinContenido = (fn) => wrap(async (req, res) => { await fn(req.body); res.status(204).end() })
   r.post('/login', limiteIntentos, validar(loginBody), wrap(async (req, res) => res.json(await auth.login(req.body))))
+
+  r.post('/invitacion/verificar', limiteIntentos, validar(z.object({ token }).strict()),
+    wrap(async (req, res) => res.json(await cuentas.verificarInvitacion(req.body))))
+  r.post('/invitacion/aceptar', limiteIntentos, validar(z.object({ token, password: z.string().max(128) }).strict()),
+    sinContenido(cuentas.aceptarInvitacion))
+
+  r.post('/recuperar', limiteCorreos, validar(z.object({ email: emailRecuperar }).strict()), sinContenido(cuentas.solicitarRecuperacion))
+  r.post('/recuperar/verificar', limiteIntentos, validar(z.object({ email: emailRecuperar, codigo }).strict()),
+    sinContenido(cuentas.verificarCodigo))
+  r.post('/recuperar/restablecer', limiteIntentos,
+    validar(z.object({ email: emailRecuperar, codigo, password: z.string().max(128) }).strict()),
+    sinContenido(cuentas.restablecerPassword))
   return r
 }
 

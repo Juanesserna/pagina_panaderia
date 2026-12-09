@@ -1,6 +1,6 @@
 import { AVISO_EDICION } from '@shared/components/textosConfirmacion'
 import { validarNavegacion } from '../../../shared/utils/validarNavegacion.js'
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import {
   Box,
   Button,
@@ -116,18 +116,23 @@ export default function RoleFormDialog({
   const [touched, setTouched] = useState(false)
   const [intentoGuardar, setIntentoGuardar] = useState(false)
   const [confirmacion, setConfirmacion] = useState(null)
-  const inicial = useRef(obtenerValores())
+  const [inicial, setInicial] = useState(() => obtenerValores())
   const nombreRef = useRef(null)
   const enviando = useRef(false)
-  useEffect(() => {
-    if (!open) return
-    const valores = obtenerValores(isCreate ? null : initialData)
-    inicial.current = valores
-    setDatos(valores)
-    setTouched(false)
-    setIntentoGuardar(false)
-    setConfirmacion(null)
-  }, [open, initialData, isCreate])
+  // Al abrir (o cambiar de rol) el formulario arranca con los datos del rol
+  const apertura = open ? (isCreate ? 'nuevo' : initialData) : null
+  const [aperturaAnterior, setAperturaAnterior] = useState(null)
+  if (apertura !== aperturaAnterior) {
+    setAperturaAnterior(apertura)
+    if (open) {
+      const valores = obtenerValores(isCreate ? null : initialData)
+      setInicial(valores)
+      setDatos(valores)
+      setTouched(false)
+      setIntentoGuardar(false)
+      setConfirmacion(null)
+    }
+  }
   const actualizar = (campo, valor) => {
     setDatos(prev => ({ ...prev, [campo]: valor }))
   }
@@ -135,7 +140,7 @@ export default function RoleFormDialog({
   const modulos = Object.keys(permisos)
   const errorNombre = protegido ? '' : validarNombreRol(datos.nombre, initialData?.id)
   const hayCambios =
-    crearSnapshot(datos) !== crearSnapshot(inicial.current)
+    crearSnapshot(datos) !== crearSnapshot(inicial)
   const errorPermisos = !modulos.length
     ? 'Selecciona al menos un privilegio.'
     : ''
@@ -209,7 +214,7 @@ export default function RoleFormDialog({
     }
   }
   function restaurar() {
-    setDatos(obtenerValores(inicial.current))
+    setDatos(obtenerValores(inicial))
     setTouched(false)
     setIntentoGuardar(false)
     setConfirmacion(null)

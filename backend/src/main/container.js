@@ -8,6 +8,9 @@ import { ClienteRepositoryInMemory, ClienteRepositoryPostgres } from '../infrast
 import { crearCasosClientes } from '../application/clientes/casosClientes.js'
 import { EmpleadoRepositoryInMemory, EmpleadoRepositoryPostgres } from '../infrastructure/empleados/EmpleadoRepositories.js'
 import { crearCasosEmpleados } from '../application/empleados/casosEmpleados.js'
+import { crearCasosCuentas } from '../application/auth/casosCuentas.js'
+import { crearCasosRoles } from '../application/auth/casosRoles.js'
+import { crearCorreo } from '../infrastructure/correo/correo.js'
 import { VentaRepositoryInMemory, VentaRepositoryPostgres } from '../infrastructure/ventas/VentaRepositories.js'
 import { crearCasosVentas } from '../application/ventas/casosVentas.js'
 import { AlmacenArchivosDisco, AlmacenArchivosMemoria, AlmacenArchivosSupabase } from '../infrastructure/archivos/AlmacenArchivos.js'
@@ -126,7 +129,14 @@ export async function buildContainer(overrides = {}) {
   // Empleados (fase 4.8)
   const empleadoRepository = overrides.empleadoRepository ??
     (db ? new EmpleadoRepositoryPostgres({ db }) : new EmpleadoRepositoryInMemory())
-  const empleados = overrides.empleados ?? crearCasosEmpleados({ empleadoRepository })
+  const empleados = overrides.empleados ?? crearCasosEmpleados({ empleadoRepository, usuarioRepository })
+
+  // Usuarios, roles, invitaciones y recuperación (fase 4.9b)
+  const correo = overrides.correo ?? crearCorreo(config)
+  const cuentas = overrides.cuentas ?? crearCasosCuentas({
+    usuarioRepository, empleadoRepository, sesiones: auth, correo, urlApp: config.APP_URL, ahora: overrides.relojSesion,
+  })
+  const roles = overrides.roles ?? crearCasosRoles({ usuarioRepository, sesiones: auth })
   const almacenArchivos = overrides.almacenArchivos ?? almacenPorDefecto()
   const ventaRepository = overrides.ventaRepository ??
     (db ? new VentaRepositoryPostgres({ db }) : new VentaRepositoryInMemory({ productoRepository, clienteRepository, ordenRepository }))
@@ -154,6 +164,10 @@ export async function buildContainer(overrides = {}) {
     clientes,
     clienteRepository,
     empleados,
+    cuentas,
+    roles,
+    correo,
+    limiteIntentos: overrides.limiteIntentos, // solo pruebas
     empleadoRepository,
     ventaRepository,
     almacenArchivos,

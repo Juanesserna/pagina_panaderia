@@ -310,3 +310,11 @@ export function vincularUsuarioEmpleado(idEmpleado, idUsuario) {
   empleado.id_usuario = usuarioId
   return { ...empleado }
 }
+
+// TEMPORAL (4.9c): rol de las cuentas simuladas, solo para el encargado de Producción
+// (cuenta 1 Gerente, cuenta 2 Panadero, cuenta 4 Vendedor). Se va cuando el encargado sea real.
+const ROL_CUENTA_SIMULADA = { 1: 1, 2: 2, 4: 4 }
+export function getCuentaEmpleadoSimulada(empleado) {
+  const idRol = ROL_CUENTA_SIMULADA[empleado?.id_usuario]
+  return idRol ? { id: empleado.id_usuario, id_rol: idRol, estado: 'Activo', estadoRol: 'Activo' } : null
+}

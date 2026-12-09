@@ -3,7 +3,6 @@ import { useEffect, useState } from 'react'
 import {
   Box,
   Button,
-  Typography,
   Collapse,
 } from '@mui/material'
 import {
@@ -24,6 +23,7 @@ import {
 import AuthLayout from './AuthLayout'
 import AuthField from './AuthField'
 import PasswordRequirements from './PasswordRequirements'
+import { solicitarCodigo, verificarCodigo, restablecerPassword } from '../services/cuentaService'
 
 const STEPS = {
   email: {
@@ -34,7 +34,7 @@ const STEPS = {
   },
   code: {
     title: 'Verificar correo',
-    description: 'Si el correo está asociado a una cuenta, recibirás las instrucciones para restablecer tu contraseña.',
+    description: 'Si el correo pertenece a una cuenta activa, te enviamos un código de 6 números. Vence en 15 minutos.',
     fields: ['code'],
     button: 'Verificar código',
   },
@@ -45,8 +45,8 @@ const STEPS = {
     button: 'Actualizar contraseña',
   },
   success: {
-    title: 'Demostración finalizada',
-    description: 'El recorrido de recuperación se ha completado en modo de prueba.',
+    title: 'Contraseña actualizada',
+    description: 'Ya puedes iniciar sesión con tu nueva contraseña.',
     fields: [],
   },
 }
@@ -58,6 +58,8 @@ export function ForgotPasswordModal({
 }) {
   const [step, setStep] = useState('email')
   const [passwordFocused, setPasswordFocused] = useState(false)
+  // Correo y código ya verificados: se usan en el último paso
+  const [verificado, setVerificado] = useState({ email: '', codigo: '' })
 
   const current = STEPS[step]
 
@@ -79,7 +81,6 @@ export function ForgotPasswordModal({
   const primaryHover = isDark ? '#DB925E' : '#8C4821'
   const buttonText = isDark ? c.bg : '#FFFFFF'
   const linkColor = isDark ? '#E4A675' : '#A65B2B'
-  const muted = isDark ? '#C4B5A6' : '#796655'
 
   const fieldProps = { auth, isDark }
 
@@ -114,28 +115,36 @@ export function ForgotPasswordModal({
 
   const handleSubmit = (event) =>
     auth.handleSubmit(event, async () => {
-      // Demostración: no envía correos
-      // ni verifica códigos reales.
-
       if (step === 'email') {
+        await solicitarCodigo(auth.form.email.trim())
         auth.resetValidation()
         setStep('code')
-
-        mostrarNotificacion(
-          'info',
-          'Modo de prueba',
-          'No se ha enviado un correo real.'
-        )
       } else if (step === 'code') {
+        const email = auth.form.email.trim()
+        const codigo = auth.form.code.trim()
+        await verificarCodigo(email, codigo)
+        setVerificado({ email, codigo })
         auth.resetValidation()
         setPasswordFocused(false)
         setStep('password')
       } else if (step === 'password') {
+        await restablecerPassword(verificado.email, verificado.codigo, auth.form.password)
         auth.clearSensitiveFields()
+        setVerificado({ email: '', codigo: '' })
         setPasswordFocused(false)
         setStep('success')
       }
     })
+
+  // Pide otro código al mismo correo (el anterior deja de servir)
+  const reenviarCodigo = async () => {
+    try {
+      await solicitarCodigo(auth.form.email.trim())
+      mostrarNotificacion('info', 'Código reenviado', 'Revisa tu correo: el código anterior ya no sirve.')
+    } catch (error) {
+      mostrarNotificacion('error', 'No se pudo reenviar el código', error.message)
+    }
+  }
 
   const changeEmail = () => {
     auth.resetForm({
@@ -327,17 +336,6 @@ export function ForgotPasswordModal({
                 <IconCircleCheck size={48} />
               </Box>
 
-              <Typography
-                sx={{
-                  color: muted,
-                  fontSize: 13,
-                  textAlign: 'center',
-                }}
-              >
-                No se ha enviado ningún correo ni se ha
-                modificado una contraseña real.
-              </Typography>
-
               <Button
                 type="button"
                 variant="contained"
@@ -349,19 +347,6 @@ export function ForgotPasswordModal({
             </>
           ) : (
             <>
-              <Typography
-                sx={{
-                  color: muted,
-                  fontSize: 12,
-                  textAlign: 'center',
-                }}
-              >
-                Modo de prueba:{' '}
-                {step === 'code'
-                  ? 'ingresa seis números para continuar la demostración.'
-                  : 'la recuperación aún no está conectada al servidor.'}
-              </Typography>
-
               <Button
                 type="submit"
                 variant="contained"
@@ -381,6 +366,17 @@ export function ForgotPasswordModal({
                   sx={linkSx}
                 >
                   Cambiar correo
+                </Button>
+              )}
+
+              {step === 'code' && (
+                <Button
+                  type="button"
+                  disabled={auth.submitting}
+                  onClick={reenviarCodigo}
+                  sx={linkSx}
+                >
+                  Enviar otro código
                 </Button>
               )}
             </>

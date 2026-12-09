@@ -18,7 +18,7 @@ import {
 } from 'lucide-react'
 
 import UserAvatar from '@shared/components/UserAvatar'
-import { getCuentaEmpleado } from '../../usuarios/services/usuariosService'
+import { useCuentaVinculada } from '../../usuarios/hooks/useCuentaVinculada'
 import { StatusBadge } from '@shared/ui'
 
 // Información individual del empleado.
@@ -96,10 +96,10 @@ export default function EmpleadoDetailsDialog({
   empleado,
   onClose,
 }) {
+  const cuenta = useCuentaVinculada(empleado?.id_usuario, open)
   if (!empleado) return null
 
   const tieneCuenta = empleado.id_usuario != null
-  const cuenta = getCuentaEmpleado(empleado)
   const IconoCuenta = tieneCuenta ? Link2 : Unlink
   const colorCuenta = tieneCuenta
     ? 'success.main'
@@ -216,7 +216,7 @@ export default function EmpleadoDetailsDialog({
               </DetailSection>
             ) : (
               <Typography variant="body2" color="text.secondary">
-                {tieneCuenta ? 'No se pudo verificar la cuenta vinculada.' : 'Este empleado no tiene una cuenta asociada.'}
+                {tieneCuenta ? 'Tiene una cuenta de acceso vinculada.' : 'Este empleado no tiene una cuenta asociada.'}
               </Typography>
             )}
           </Box>

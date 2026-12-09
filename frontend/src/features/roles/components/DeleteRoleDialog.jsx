@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import ConfirmDialog from '@shared/components/ConfirmDialog'
 import { motivoBloqueoEliminar } from '../services/rolesService'
 
@@ -7,12 +7,14 @@ export default function DeleteRoleDialog({ open, rol, onClose, onEliminar }) {
   const [errorText, setErrorText] = useState('')
   const ejecutando = useRef(false)
 
-  useEffect(() => {
-    if (open) setErrorText('')
-  }, [open, rol?.id])
-
   if (!rol) return null
   const motivoBloqueo = motivoBloqueoEliminar(rol)
+
+  // El error se limpia al cerrar: la próxima vez el diálogo abre sin mensajes viejos
+  function cerrar() {
+    setErrorText('')
+    onClose()
+  }
 
   async function confirmar() {
     if (!open || ejecutando.current || motivoBloqueo) return
@@ -21,7 +23,7 @@ export default function DeleteRoleDialog({ open, rol, onClose, onEliminar }) {
     setErrorText('')
     try {
       await onEliminar(rol.id)
-      onClose()
+      cerrar()
     } catch (error) {
       setErrorText(error.message || 'No se pudo eliminar el rol.')
     } finally {
@@ -33,7 +35,7 @@ export default function DeleteRoleDialog({ open, rol, onClose, onEliminar }) {
   return (
     <ConfirmDialog
       open={open}
-      onClose={() => { if (!ejecutando.current) onClose() }}
+      onClose={() => { if (!ejecutando.current) cerrar() }}
       onConfirm={confirmar}
       title={motivoBloqueo ? 'Eliminación no permitida' : '¿Eliminar rol?'}
       description={
