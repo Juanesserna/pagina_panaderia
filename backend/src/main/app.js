@@ -8,6 +8,7 @@ import { authRouter, miCuentaRouter } from '../presentation/http/auth.routes.js'
 import { ventasRouter } from '../presentation/http/ventas.routes.js'
 import { pedidosRouter } from '../presentation/http/pedidos.routes.js'
 import { productosRouter } from '../presentation/http/productos.routes.js'
+import { tiendaRouter } from '../presentation/http/tienda.routes.js'
 import { categoriasRouter } from '../presentation/http/categorias.routes.js'
 import { proveedoresRouter } from '../presentation/http/proveedores.routes.js'
 import { insumosRouter } from '../presentation/http/insumos.routes.js'
@@ -45,6 +46,7 @@ export async function createApp(container) {
   app.use('/api/auth', authRouter(c.auth, { limiteIntentos }))
 
   app.use('/api', rateLimit({ windowMs: 60_000, limit: 300, standardHeaders: true, legacyHeaders: false }))
+  app.use('/api/tienda', tiendaRouter(c.tienda)) // pública: el catálogo que ve cualquier visitante
   app.use('/api', requireAuth(c.tokenService, c.auth)) // todo lo de abajo exige JWT y una cuenta activa
 
   app.use('/api/auth/me', miCuentaRouter(c.auth, { limiteIntentos }))
