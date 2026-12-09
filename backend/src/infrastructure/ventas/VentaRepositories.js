@@ -5,6 +5,7 @@ import { cancelarOrdenEnTx } from '../produccion/OrdenRepositories.js'
 // Ventas en memoria (tests o desarrollo sin DATABASE_URL) y en PostgreSQL
 // (tb_ventas + tb_ventas_detalle + tb_historial_venta). Ambos devuelven { id, fecha, canal, estado, metodo,
 // pagoUnico, fechaEntrega, cliente: { id, nombre, tipoDocumento, numeroDocumento, generico },
+// empleado: { id, nombre } | null (quien la registró; null en las de la página y en las antiguas),
 // items: [{ idProducto, nombre, cantidad, precioUnitario }], comprobantes: [{ slot, fecha, ruta }],
 // historial: [{ estado, fecha, motivo }] } con las fechas en ISO.
 // Stock: crear(descontarStock) y cambiarEstado(stock: 'descontar' | 'devolver') revisan que alcance para
@@ -54,7 +55,7 @@ export class VentaRepositoryInMemory {
     }))
   }
 
-  async crear({ fecha, canal, metodo, pagoUnico, fechaEntrega = null, idCliente, lineas, descontarStock = true }) {
+  async crear({ fecha, canal, metodo, pagoUnico, fechaEntrega = null, idCliente, empleado = null, lineas, descontarStock = true }) {
     if (descontarStock) {
       validarStock(lineas, this.stockDe(lineas))
       for (const l of lineas) this.producto(l.idProducto).stock -= l.cantidad
@@ -62,6 +63,7 @@ export class VentaRepositoryInMemory {
     const id = this.siguienteId++
     this.datos.push({
       id, fecha: iso(fecha), canal, estado: 'pendiente', metodo, pagoUnico, fechaEntrega: iso(fechaEntrega), idCliente,
+      empleado: empleado ? { id: empleado.id, nombre: empleado.nombre } : null,
       lineas: lineas.map(({ idProducto, cantidad, precioUnitario }) => ({ idProducto, cantidad, precioUnitario })),
       comprobantes: [], historial: [{ estado: 'pendiente', fecha: iso(fecha), motivo: null }],
     })
@@ -101,6 +103,7 @@ const SELECT_VENTA = `
          v.fecha_entrega AS "fechaEntrega",
          json_build_object('id', c.id_cliente, 'nombre', c.nombre, 'tipoDocumento', c.tipo_documento,
                            'numeroDocumento', c.numero_documento, 'generico', c.tipo_documento = 'NN') AS cliente,
+         CASE WHEN e.id_empleado IS NULL THEN NULL ELSE json_build_object('id', e.id_empleado, 'nombre', e.nombre) END AS empleado,
          COALESCE((
            SELECT json_agg(json_build_object('idProducto', d.id_producto, 'nombre', p.nombre, 'cantidad', d.cantidad,
                                              'precioUnitario', d.precio_unitario) ORDER BY p.nombre)
@@ -114,7 +117,8 @@ const SELECT_VENTA = `
          ), '[]'::json) AS historial,
          v.url_comprobante_1, v.fecha_comprobante_1, v.url_comprobante_2, v.fecha_comprobante_2
   FROM tb_ventas v
-  JOIN tb_clientes c ON c.id_cliente = v.id_cliente`
+  JOIN tb_clientes c ON c.id_cliente = v.id_cliente
+  LEFT JOIN tb_empleados e ON e.id_empleado = v.id_empleado`
 
 const desdeFila = ({ url_comprobante_1: r1, fecha_comprobante_1: f1, url_comprobante_2: r2, fecha_comprobante_2: f2, ...fila }) => ({
   ...fila,
@@ -167,13 +171,13 @@ export class VentaRepositoryPostgres {
     return rows[0] ? desdeFila(rows[0]) : null
   }
 
-  async crear({ fecha, canal, metodo, pagoUnico, fechaEntrega = null, idCliente, idUsuario, lineas, descontarStock = true }) {
+  async crear({ fecha, canal, metodo, pagoUnico, fechaEntrega = null, idCliente, empleado = null, idUsuario, lineas, descontarStock = true }) {
     return this.db.conTransaccion(async (tx) => {
       if (descontarStock) await descontar(tx, lineas)
       const { rows } = await tx.query(
-        `INSERT INTO tb_ventas (fecha, fecha_entrega, estado, id_cliente, metodo_pago, canal, pago_unico)
-         VALUES ($1, $2, 'pendiente', $3, $4, $5, $6) RETURNING id_venta`,
-        [fecha, fechaEntrega, idCliente, metodo, canal, pagoUnico]
+        `INSERT INTO tb_ventas (fecha, fecha_entrega, estado, id_cliente, metodo_pago, canal, pago_unico, id_empleado)
+         VALUES ($1, $2, 'pendiente', $3, $4, $5, $6, $7) RETURNING id_venta`,
+        [fecha, fechaEntrega, idCliente, metodo, canal, pagoUnico, empleado?.id ?? null]
       )
       const id = rows[0].id_venta
       for (const l of lineas) {

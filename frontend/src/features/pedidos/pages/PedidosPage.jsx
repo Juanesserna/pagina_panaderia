@@ -29,7 +29,7 @@ export default function PedidosPage() {
   const estadoModal = useCambiarEstadoPedido(cambiarEstado)
   const comprobante = useDetallePedido()
   const ordenDePedido = useOrdenesDePedidos()
-  const generarOrden = useGenerarOrden({ ordenDePedido, mostrarNotificacion, puedeGenerar: puedePedidos('Generar orden de producción') })
+  const generarOrden = useGenerarOrden({ mostrarNotificacion, puedeGenerar: puedePedidos('Generar orden de producción') })
   const pagos = useAbonosPedido({ mostrarNotificacion })
   const nuevoPedido = useNuevoPedido({ mostrarNotificacion })
 

@@ -1,6 +1,6 @@
 # features/dashboard
 
-Panel general. Misma base que `features/ventas` y `features/compras`: constants / mocks / utils / services /
+Panel general. Misma base que `features/ventas` y `features/compras`: constants / utils / services /
 hooks / components / pages.
 
 ```
@@ -18,9 +18,8 @@ dashboard/
 │   ├── useExportarReporteForm.js     estado del modal "Exportar reporte"
 │   ├── useColoresGrafica.js          colores de recharts salidos del tema (claro/oscuro)
 │   └── useNotificaciones.js          toasts que se cierran solos
-├── services/dashboardService.js      acceso a datos (hoy simula una API con los mocks)
+├── services/dashboardService.js      acceso a /api/dashboard (todo se calcula en el backend)
 ├── constants/dashboard.constants.js  agrupación, estados, módulos exportables, altura de gráficas
-├── mocks/dashboardMockData.js        datos de ejemplo + generador de la serie diaria (TEMPORAL)
 └── utils/dashboardHelpers.js         funciones puras: fechas, agrupación día/semana/mes, dinero, resumen
 ```
 

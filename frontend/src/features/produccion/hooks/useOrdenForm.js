@@ -12,6 +12,8 @@ export function useOrdenForm(catalogo, tiempos, unidades, idsProductos) {
   const [busqueda, setBusqueda] = useState('')
   const [guardando, setGuardando] = useState(false)
   const [fechaSolicitud, setFechaSolicitud] = useState('')
+  // Panadero a cargo: id como texto ('' = sin asignar), para el selector
+  const [encargado, setEncargado] = useState('')
 
   // Catálogo filtrado por el buscador
   const productosFiltrados = useMemo(
@@ -26,6 +28,7 @@ export function useOrdenForm(catalogo, tiempos, unidades, idsProductos) {
     setBusqueda('')
     setItems([])
     setFechaSolicitud(formatFecha(new Date()))
+    setEncargado('')
     setOpen(true)
   }
 
@@ -37,6 +40,7 @@ export function useOrdenForm(catalogo, tiempos, unidades, idsProductos) {
     setBusqueda('')
     setItems(orden.items.map((i) => ({ ...i })))
     setFechaSolicitud(orden.fechaSolicitud)
+    setEncargado(orden.encargado ? String(orden.encargado.id) : '')
     setOpen(true)
   }
 
@@ -44,13 +48,20 @@ export function useOrdenForm(catalogo, tiempos, unidades, idsProductos) {
     if (!guardando) setOpen(false)
   }
 
-  // Envía la orden con `guardar(items)` → { ok, error }. Si falla (ej: no alcanzan los insumos),
+  // Id del encargado a enviar: null = sin asignar; undefined = al editar, no cambió (se deja como está)
+  const idEncargado = () => {
+    const original = editingOrden?.encargado ? String(editingOrden.encargado.id) : ''
+    if (mode === 'editar' && encargado === original) return undefined
+    return encargado ? Number(encargado) : null
+  }
+
+  // Envía la orden con `guardar(items, idEncargado)` → { ok, error }. Si falla (ej: no alcanzan los insumos),
   // el formulario sigue abierto con lo que se había elegido.
   const confirmar = async (guardar) => {
     if (items.length === 0 || guardando) return { ok: false }
     setGuardando(true)
     try {
-      const res = await guardar(items)
+      const res = await guardar(items, idEncargado())
       if (res.ok) setOpen(false)
       return res
     } finally {
@@ -106,6 +117,8 @@ export function useOrdenForm(catalogo, tiempos, unidades, idsProductos) {
     guardando,
     fechaSolicitud,
     fechaPrevista,
+    encargado,
+    setEncargado,
     productosFiltrados,
     unidades,
     abrirNueva,

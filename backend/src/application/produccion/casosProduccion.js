@@ -1,4 +1,6 @@
 import bcrypt from 'bcryptjs'
+
+const ROL_PANADERO = 'Panadero'
 import { ConflictError, NotFoundError, ValidationError } from '../../domain/shared/errors.js'
 import {
   calcularEstadoOrden,
@@ -19,9 +21,32 @@ import {
 // fechaFabricacion, fechaEstado, historial: [{ estado, fecha }], items: [{ idProducto, nombre, unidad,
 // cantidadSolicitada, cantidadProducida, estado, fechaEstado }] }. Aquí se le suma el estado calculado.
 export function crearCasosProduccion({
-  ordenRepository: repo, productoRepository, usuarioRepository, catalogoRepository, reloj = () => new Date(),
+  ordenRepository: repo, productoRepository, usuarioRepository, catalogoRepository, notificaciones = null, reloj = () => new Date(),
 }) {
+  const cuantos = (orden) => `${orden.items.length} ${orden.items.length === 1 ? 'producto' : 'productos'}`
   const conEstado = (orden) => orden && { ...orden, estado: calcularEstadoOrden(orden.items, orden.historial) }
+
+  // Encargados posibles: empleados activos con cuenta activa (con contraseña) y rol Panadero activo
+  const encargados = async () => (await usuarioRepository.listar())
+    .filter((u) => u.rol === ROL_PANADERO && u.activo && u.passwordHash && u.rolActivo &&
+      u.perfil?.tipo === 'Empleado' && u.perfil.activo !== false)
+    .map((u) => ({ id: u.perfil.id, nombre: u.perfil.nombre ?? u.nombre }))
+    .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
+
+  // idEncargado: null = sin asignar
+  const validarEncargado = async (idEncargado) => {
+    if (idEncargado == null) return null
+    const encargado = (await encargados()).find((e) => e.id === Number(idEncargado))
+    if (!encargado) throw new ValidationError('El encargado debe ser un panadero con cuenta activa.', { campo: 'idEncargado' })
+    return encargado
+  }
+
+  // Empleado de la sesión (quien crea la orden), con su documento para el listado
+  const empleadoDe = async (usuario) => {
+    if (usuario?.tipoPerfil !== 'Empleado' || usuario.idPerfil == null) return null
+    const cuenta = await usuarioRepository.buscarPorId(usuario.id)
+    return { id: usuario.idPerfil, nombre: usuario.nombre, documento: cuenta?.perfil?.numeroDocumento ?? null }
+  }
 
   const obtenerExistente = async (id) => {
     const orden = await repo.buscarPorId(id)
@@ -75,7 +100,28 @@ export function crearCasosProduccion({
     if (esEstadoFinal(orden.estado)) throw new ConflictError(`La orden ${orden.id} ya está "${orden.estado}".`)
   }
 
-  return {
+  // Orden de un pedido que terminó produciendo menos de lo solicitado: se crea otra orden, ligada al
+  // mismo pedido y con el mismo encargado (si sigue disponible), con lo que faltó de cada producto.
+  // → { id } si se creó · { error } si no se pudo (p. ej. no alcanzan los insumos) · null si no faltó nada
+  async function ordenPorFaltantes(orden, usuario) {
+    const faltantes = orden.items
+      .map((i) => ({ idProducto: i.idProducto, nombre: i.nombre, cantidad: i.cantidadSolicitada - (i.cantidadProducida ?? 0) }))
+      .filter((i) => i.cantidad > 0)
+    if (faltantes.length === 0) return null
+    const lineas = faltantes.map(({ idProducto, cantidad }) => ({ idProducto, cantidad }))
+    const encargadoSigue = orden.encargado && (await encargados()).some((e) => e.id === orden.encargado.id)
+    try {
+      const nueva = await casos.crear(
+        { items: lineas, idEncargado: encargadoSigue ? orden.encargado.id : null }, { idPedido: orden.idPedido }, usuario
+      )
+      return { id: nueva.id, items: faltantes }
+    } catch (err) {
+      if (err instanceof ConflictError || err instanceof ValidationError) return { error: err.message, items: faltantes }
+      throw err
+    }
+  }
+
+  const casos = {
     listar: async () => (await repo.listar()).map(conEstado),
 
     obtener: async (id) => obtenerExistente(id),
@@ -93,8 +139,11 @@ export function crearCasosProduccion({
     },
 
     // idPedido: la orden se genera desde ese pedido y queda ligada a él (una activa por pedido)
-    async crear(datos, { idPedido = null } = {}) {
+    encargados,
+
+    async crear(datos, { idPedido = null } = {}, usuario = null) {
       const items = prepararItems(datos.items)
+      const encargado = await validarEncargado(datos.idEncargado)
       const productos = []
       for (const item of items) productos.push(await cargarProducto(item.idProducto, { agregando: true }))
       const ahora = reloj()
@@ -104,14 +153,22 @@ export function crearCasosProduccion({
         fechaPrevista,
         items: await conNecesidades(items, productos),
         idPedido,
+        empleado: await empleadoDe(usuario),
+        encargado,
       })
-      return obtenerExistente(id)
+      const orden = await obtenerExistente(id)
+      // "Orden creada" solo avisa las de un pedido (las manuales las crea quien está en Producción)
+      if (idPedido) {
+        await notificaciones?.avisar({ tipo: 'ORDEN_CREADA', idOrden: orden.id, descripcion: `Orden ${orden.id} con ${cuantos(orden)} para el pedido ${idPedido}.` })
+      }
+      return orden
     },
 
     // Los productos completados no se quitan ni cambian; los demás se reemplazan y sus insumos se recalculan
     async actualizar(id, datos) {
       const actual = await obtenerExistente(id)
       exigirAbierta(actual)
+      const encargado = datos.idEncargado === undefined ? undefined : await validarEncargado(datos.idEncargado)
       const items = prepararItems(datos.items)
       const pedido = new Map(items.map((i) => [i.idProducto, i]))
 
@@ -149,11 +206,14 @@ export function crearCasosProduccion({
         nuevoEstado: nuevoEstado !== actual.estado ? nuevoEstado : null,
         ahora: reloj(),
       })
+      if (encargado !== undefined && (encargado?.id ?? null) !== (actual.idEncargado ?? null)) {
+        await repo.asignarEncargado(actual.id, encargado)
+      }
       return obtenerExistente(actual.id)
     },
 
     // Avanza un producto; al completarlo se registra lo producido y el stock del producto sube en esa cantidad
-    async cambiarEstadoProducto(id, idProducto, { estado, cantidadProducida }) {
+    async cambiarEstadoProducto(id, idProducto, { estado, cantidadProducida }, usuario = null) {
       const actual = await obtenerExistente(id)
       exigirAbierta(actual)
       const item = actual.items.find((i) => i.idProducto === Number(idProducto))
@@ -171,7 +231,14 @@ export function crearCasosProduccion({
         idProducto: item.idProducto, estado, cantidadProducida: producida,
         nuevoEstado: nuevoEstado !== actual.estado ? nuevoEstado : null, ahora: reloj(),
       })
-      return obtenerExistente(actual.id)
+      const orden = await obtenerExistente(actual.id)
+      if (orden.estado === 'completado' && actual.estado !== 'completado') {
+        await notificaciones?.avisar({ tipo: 'ORDEN_TERMINADA', idOrden: orden.id, descripcion: `La orden ${orden.id} terminó; sus productos están listos.` })
+      }
+      if (orden.idPedido && orden.estado === 'completado' && actual.estado !== 'completado') {
+        return { ...orden, ordenAdicional: await ordenPorFaltantes(orden, usuario) }
+      }
+      return orden
     },
 
     // Devuelve los insumos de los productos que no se completaron
@@ -222,12 +289,18 @@ export function crearCasosProduccion({
         return { orden: null, motivo: 'No hay productos automáticos que se puedan producir en esta franja.', omitidos, ...contexto }
       }
 
-      const res = await repo.crearAutomatica({ idHorario: franja.id, franja: franja.nombre, fechaFranja: fecha, fechaSolicitud: inicio, items })
+      // Se fecha cuando se genera (no al inicio de la franja): si el servidor la crea a mitad de franja,
+      // su fecha prevista no debe nacer vencida.
+      const ahora = reloj()
+      const fechaSolicitud = ahora > inicio ? ahora : inicio
+      const res = await repo.crearAutomatica({ idHorario: franja.id, franja: franja.nombre, fechaFranja: fecha, fechaSolicitud, items })
       omitidos.push(...res.omitidos)
       if (!res.id) {
         return { orden: null, motivo: res.motivo, omitidos, ...contexto }
       }
-      return { orden: await obtenerExistente(res.id), omitidos, ...contexto }
+      const orden = await obtenerExistente(res.id)
+      await notificaciones?.avisar({ tipo: 'ORDEN_CREADA', idOrden: orden.id, descripcion: `Se generó la orden automática ${orden.id} con ${cuantos(orden)}.` })
+      return { orden, omitidos, ...contexto }
     },
 
     // Solo órdenes manuales, pendientes y sin pedido; devuelve todos sus insumos
@@ -240,4 +313,5 @@ export function crearCasosProduccion({
       await repo.eliminar(actual.id)
     },
   }
+  return casos
 }

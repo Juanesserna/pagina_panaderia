@@ -1,37 +1,40 @@
-import { IconReceipt, IconShoppingBag, IconShoppingCart, IconTrendingUp } from '@tabler/icons-react'
+import { IconBan, IconReceipt, IconShoppingBag, IconTrendingUp } from '@tabler/icons-react'
 import { KPICard, KPIGrid } from '@shared/ui'
 import { formatearMoneda } from '../utils/dashboardHelpers'
 
-export function DashboardKpis({ kpis, totalCompras, etiquetaPeriodo, resumenPedidos }) {
+const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`
+
+// Todo es del rango elegido. Ventas: solo las completadas (ventas y pedidos).
+export function DashboardKpis({ kpis, etiquetaPeriodo }) {
   return (
     <KPIGrid>
       <KPICard
-        title="Total ventas del mes"
-        value={formatearMoneda(kpis.ventasDelMes)}
-        subtitle={`Actualizado hace ${kpis.minutosDesdeActualizacion} min`}
+        title="Ventas del período"
+        value={formatearMoneda(kpis.ventas)}
+        subtitle={`${plural(kpis.numVentas, 'venta completada', 'ventas completadas')} · ${etiquetaPeriodo}`}
         icon={<IconTrendingUp size={16} />}
         variant="accent"
       />
       <KPICard
-        title="Pedidos activos"
-        value={kpis.pedidosActivos}
-        subtitle={`${kpis.pedidosListos} listos para entrega`}
-        icon={<IconShoppingCart size={16} />}
-        variant="success"
-      />
-      <KPICard
         title="Compras del período"
-        value={formatearMoneda(totalCompras)}
-        subtitle={etiquetaPeriodo}
+        value={formatearMoneda(kpis.compras)}
+        subtitle={`${plural(kpis.numCompras, 'compra', 'compras')} · ${etiquetaPeriodo}`}
         icon={<IconShoppingBag size={16} />}
         variant="warning"
       />
       <KPICard
-        title="Pedidos recientes"
-        value={resumenPedidos.total}
-        subtitle={`${resumenPedidos.completados} completados · ${resumenPedidos.enCurso} en curso`}
+        title="Pedidos"
+        value={kpis.pedidos}
+        subtitle={`Recibidos · ${etiquetaPeriodo}`}
         icon={<IconReceipt size={16} />}
-        variant="accent"
+        variant="success"
+      />
+      <KPICard
+        title="Anulados"
+        value={kpis.anulados}
+        subtitle={`Ventas y pedidos · ${etiquetaPeriodo}`}
+        icon={<IconBan size={16} />}
+        variant="danger"
       />
     </KPIGrid>
   )

@@ -3,12 +3,12 @@ import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { Alert, Box, Button } from '@mui/material'
 import { ROUTES } from './routes'
 import { MODULO_DE_RUTA, RUTA_DE_MODULO } from './modulosRutas'
-import { cargarSesion, cerrarSesion, moduloInicio, tieneModulo, useSesion } from '@features/auth/services/authService'
+import { cargarSesion, cerrarSesion, esCuentaCliente, moduloInicio, tieneModulo, useSesion } from '@features/auth/services/authService'
 
 // Panel: exige sesión y permiso sobre el módulo de la ruta (si no lo tiene, va a su pantalla de inicio)
 export default function ProtectedRoute() {
   const location = useLocation()
-  const { estado, permisos, error } = useSesion()
+  const { estado, usuario, permisos, error } = useSesion()
 
   // Al abrir el panel con un token guardado, se lee la cuenta del backend
   useEffect(() => {
@@ -38,6 +38,9 @@ export default function ProtectedRoute() {
       </Box>
     )
   }
+
+  // Los clientes compran en la tienda; el panel es solo para empleados
+  if (esCuentaCliente(usuario)) return <Navigate to={ROUTES.MIS_PEDIDOS} replace />
 
   const modulo = MODULO_DE_RUTA[location.pathname]
   if (modulo && !tieneModulo(permisos, modulo)) {

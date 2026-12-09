@@ -85,12 +85,8 @@ const ComprobanteTicketPedido = forwardRef(function ComprobanteTicketPedido({ pe
           <span>{pedido.metodo ? cap(pedido.metodo) : '—'}</span>
         </Box>
         <Box sx={filaEntre}>
-          <span>Empleado</span>
-          <span>{pedido.empleado?.nombre ?? 'No registrado'}</span>
-        </Box>
-        <Box sx={filaEntre}>
-          <span>ID empleado</span>
-          <span>{pedido.empleado?.documento ?? '—'}</span>
+          <span>Atendido por</span>
+          <span>{pedido.empleado?.nombre ?? 'Sin registrar'}</span>
         </Box>
       </Box>
 

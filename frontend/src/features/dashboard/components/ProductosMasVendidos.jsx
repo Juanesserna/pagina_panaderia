@@ -2,7 +2,8 @@ import { Box, IconButton, Stack, Typography } from '@mui/material'
 import { IconDotsVertical } from '@tabler/icons-react'
 import { formatearMoneda } from '../utils/dashboardHelpers'
 
-export function ProductosMasVendidos({ productos }) {
+// tendencia: % de unidades frente al período anterior de igual duración (null si antes no se vendió)
+export function ProductosMasVendidos({ productos, etiquetaPeriodo }) {
   return (
     <Box sx={{ borderRadius: 2.5, bgcolor: 'background.paper', border: '1px solid', borderColor: 'divider', overflow: 'hidden' }}>
       <Stack
@@ -12,7 +13,7 @@ export function ProductosMasVendidos({ productos }) {
         <Box>
           <Typography variant="h6">Más vendidos</Typography>
           <Typography variant="body2" sx={{ mt: 0.25 }}>
-            Este mes
+            {etiquetaPeriodo}
           </Typography>
         </Box>
         <IconButton size="small" sx={{ color: 'text.dim' }}>
@@ -20,9 +21,14 @@ export function ProductosMasVendidos({ productos }) {
         </IconButton>
       </Stack>
 
+      {productos.length === 0 && (
+        <Typography variant="body2" sx={{ px: 2.5, py: 3, textAlign: 'center' }}>
+          Sin ventas completadas en el período
+        </Typography>
+      )}
       {productos.map((p, i) => (
         <Stack
-          key={p.name}
+          key={p.idProducto}
           direction="row"
           spacing={1.5}
           sx={{ alignItems: 'center', px: 2.5, py: 1.5, borderBottom: '1px solid', borderColor: 'divider' }}
@@ -45,16 +51,20 @@ export function ProductosMasVendidos({ productos }) {
           </Box>
           <Box sx={{ minWidth: 0, flex: 1 }}>
             <Typography variant="body1" noWrap>
-              {p.name}
+              {p.nombre}
             </Typography>
             <Typography variant="caption">{p.unidades} uds.</Typography>
           </Box>
           <Box sx={{ textAlign: 'right', flexShrink: 0 }}>
             <Typography variant="subtitle1">{formatearMoneda(p.ingresos)}</Typography>
-            <Typography variant="caption" sx={{ color: p.tendencia >= 0 ? 'success.main' : 'error.main' }}>
-              {p.tendencia >= 0 ? '+' : ''}
-              {p.tendencia}%
-            </Typography>
+            {p.tendencia === null ? (
+              <Typography variant="caption">Nuevo</Typography>
+            ) : (
+              <Typography variant="caption" sx={{ color: p.tendencia >= 0 ? 'success.main' : 'error.main' }}>
+                {p.tendencia >= 0 ? '+' : ''}
+                {p.tendencia}%
+              </Typography>
+            )}
           </Box>
         </Stack>
       ))}

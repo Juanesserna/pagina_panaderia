@@ -119,6 +119,22 @@ export const motivoBloqueoPago = (pedido) => {
 
 export const estaCerrado = (pedido) => pedido.estado === 'anulado' || pedido.estado === 'completado'
 
+// Líneas del pedido ({ nombre, cantidad }) menos lo que ya produjeron sus órdenes completadas.
+// Solo quedan las que aún tienen algo por producir.
+export const faltantesDelPedido = (lineas, completadas) => {
+  const producido = new Map()
+  for (const o of completadas) {
+    for (const i of o.items) producido.set(i.nombre, (producido.get(i.nombre) ?? 0) + (i.cantidadProducida ?? 0))
+  }
+  return lineas
+    .map((l) => {
+      const ya = Math.min(producido.get(l.nombre) ?? 0, l.cantidad)
+      producido.set(l.nombre, (producido.get(l.nombre) ?? 0) - ya)
+      return { ...l, cantidad: l.cantidad - ya }
+    })
+    .filter((l) => l.cantidad > 0)
+}
+
 // Todos los motivos por los que no se puede generar la orden de producción de un pedido.
 // puedeGenerar: permiso "Generar orden de producción" de la sesión
 export const motivosBloqueoOrden = (pedido, puedeGenerar) => {

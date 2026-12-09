@@ -12,6 +12,8 @@ import {
 import { ImageWithFallback } from '@shared/components/ImageWithFallback'
 import { fonts } from '@app/theme/colors'
 import { ROUTES } from '@app/router/routes' // ← ajusta esta ruta
+import { RUTA_DE_MODULO } from '@app/router/modulosRutas'
+import { cerrarSesion, esCuentaCliente, moduloInicio, useSesionTienda } from '@features/auth/services/authService'
 import logoImg from '@assets/img/logo_claro.webp'
 
 const links = [
@@ -28,6 +30,11 @@ export function Navbar({ cartCount, onCartOpen, isDark, onToggleDark }) {
   const { pathname } = useLocation()
   const navigate = useNavigate()
   const solid = scrolled || pathname !== ROUTES.LANDING
+  // Con sesión: el cliente ve Mis pedidos; un empleado, el acceso a su panel
+  const { estado, usuario, permisos } = useSesionTienda()
+  const conSesion = estado === 'lista'
+  const cliente = conSesion && esCuentaCliente(usuario)
+  const rutaPanel = RUTA_DE_MODULO[moduloInicio(permisos)] ?? ROUTES.PERFIL
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 20)
@@ -47,6 +54,12 @@ export function Navbar({ cartCount, onCartOpen, isDark, onToggleDark }) {
   const goTo = (route) => {
     handleProfileClose()
     navigate(route)
+  }
+  const salir = () => {
+    handleProfileClose()
+    setMobileOpen(false)
+    cerrarSesion()
+    navigate(ROUTES.LANDING)
   }
 
   return (
@@ -191,7 +204,8 @@ export function Navbar({ cartCount, onCartOpen, isDark, onToggleDark }) {
             </Badge>
           </IconButton>
 
-          {/* Icono de perfil + menú desplegable */}
+          {/* Icono de perfil + menú desplegable (solo con sesión) */}
+          {conSesion && (<>
           <IconButton
             onClick={handleProfileClick}
             aria-label="Cuenta"
@@ -236,23 +250,12 @@ export function Navbar({ cartCount, onCartOpen, isDark, onToggleDark }) {
               },
             }}
           >
-            <MenuItem
-              onClick={() => goTo(ROUTES.PERFIL)}
-              sx={{
-                py: 1.2,
-                px: 2,
-                gap: 1.25,
-                '&:hover': { bgcolor: isDark ? 'rgba(192,133,82,0.12)' : 'rgba(91,48,35,0.05)' },
-              }}
-            >
-              <IconUser size={17} stroke={1.5} color={menuIconColor} />
-              <Typography sx={{ fontFamily: fonts.sans, fontSize: 13, fontWeight: 400, color: isDark ? '#F3E9DC' : '#2E1810' }}>
-                Mi perfil
-              </Typography>
-            </MenuItem>
+            <Typography sx={{ px: 2, pt: 1, pb: 0.5, fontFamily: fonts.sans, fontSize: 12, color: isDark ? '#C4B5A6' : '#796655' }}>
+              {usuario?.nombre}
+            </Typography>
 
             <MenuItem
-              onClick={() => goTo(ROUTES.MIS_PEDIDOS)}
+              onClick={() => goTo(cliente ? ROUTES.MIS_PEDIDOS : rutaPanel)}
               sx={{
                 py: 1.2,
                 px: 2,
@@ -260,16 +263,18 @@ export function Navbar({ cartCount, onCartOpen, isDark, onToggleDark }) {
                 '&:hover': { bgcolor: isDark ? 'rgba(192,133,82,0.12)' : 'rgba(91,48,35,0.05)' },
               }}
             >
-              <IconPackage size={17} stroke={1.5} color={menuIconColor} />
+              {cliente
+                ? <IconPackage size={17} stroke={1.5} color={menuIconColor} />
+                : <IconUser size={17} stroke={1.5} color={menuIconColor} />}
               <Typography sx={{ fontFamily: fonts.sans, fontSize: 13, fontWeight: 400, color: isDark ? '#F3E9DC' : '#2E1810' }}>
-                Mis pedidos
+                {cliente ? 'Mis pedidos' : 'Ir al panel'}
               </Typography>
             </MenuItem>
 
             <Divider sx={{ my: 0.5, borderColor: 'rgba(192,133,82,0.18)' }} />
 
             <MenuItem
-              onClick={() => goTo(ROUTES.LOGIN)}
+              onClick={salir}
               sx={{
                 py: 1.2,
                 px: 2,
@@ -281,7 +286,9 @@ export function Navbar({ cartCount, onCartOpen, isDark, onToggleDark }) {
               </Typography>
             </MenuItem>
           </Menu>
+          </>)}
 
+          {!conSesion && (
           <Button
             component={RouterLink}
             to={ROUTES.LOGIN}
@@ -306,6 +313,7 @@ export function Navbar({ cartCount, onCartOpen, isDark, onToggleDark }) {
           >
             Iniciar sesión
           </Button>
+          )}
 
           <IconButton
             onClick={() => setMobileOpen(true)}
@@ -369,10 +377,8 @@ export function Navbar({ cartCount, onCartOpen, isDark, onToggleDark }) {
             </Typography>
           ))}
           <Button
-            component={RouterLink}
-            to={ROUTES.LOGIN}
+            {...(conSesion ? { onClick: salir } : { component: RouterLink, to: ROUTES.LOGIN, onClick: () => setMobileOpen(false) })}
             fullWidth
-            onClick={() => setMobileOpen(false)}
             sx={{
               mt: 2.5,
               bgcolor: '#5B3023',
@@ -387,7 +393,7 @@ export function Navbar({ cartCount, onCartOpen, isDark, onToggleDark }) {
               '&:hover': { bgcolor: '#4a2519' },
             }}
           >
-            Iniciar sesión
+            {conSesion ? 'Cerrar sesión' : 'Iniciar sesión'}
           </Button>
         </Box>
       </Drawer>

@@ -1,5 +1,5 @@
 import { ValidationError } from '../../domain/shared/errors.js'
-import { CANALES, ESTADO_ANULADO, METODOS_PAGO, prepararLineas } from '../../domain/ventas/Venta.js'
+import { CANALES, ESTADO_ANULADO, ESTADOS_VENTA_DIRECTA, METODOS_PAGO, prepararLineas } from '../../domain/ventas/Venta.js'
 import { crearComunVentas } from './comunVentas.js'
 
 // Casos de uso de Ventas (panel: presenciales y las de la página). El repositorio (memoria o Postgres) cumple:
@@ -17,6 +17,7 @@ export function crearCasosVentas({
   const comun = crearComunVentas({
     repo, productoRepository, usuarioRepository, almacenArchivos, reloj,
     nombre: 'venta', canales: [CANALES.PRESENCIAL, CANALES.PAGINA], permisoAnular: ['Ventas', 'Anular venta'],
+    estados: ESTADOS_VENTA_DIRECTA, // pendiente, completado, anulado
   })
 
   return {
@@ -34,7 +35,7 @@ export function crearCasosVentas({
 
       const id = await repo.crear({
         fecha: reloj(), canal: CANALES.PRESENCIAL, metodo, pagoUnico: true, descontarStock: true,
-        idCliente: cliente.id, idUsuario: comun.idUsuario(usuario), lineas: await comun.conPrecios(lineas),
+        idCliente: cliente.id, empleado: comun.empleadoDe(usuario), idUsuario: comun.idUsuario(usuario), lineas: await comun.conPrecios(lineas),
       })
       return comun.detalle(id)
     },

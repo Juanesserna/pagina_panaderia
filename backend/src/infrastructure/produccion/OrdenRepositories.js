@@ -3,7 +3,7 @@ import { calcularFechaPrevista, repartirEnLotes, sumarNecesidades, validarDispon
 
 // Órdenes de producción en memoria (tests o desarrollo sin DATABASE_URL) y en PostgreSQL
 // (tb_ordenes_prod + tb_ordenes_detalle + tb_historial + tb_consumo_lote).
-// Ambos devuelven { id, automatica, franja, fechaFranja, idEmpleado, idEncargado, idPedido, fechaSolicitud, fechaPrevista,
+// Ambos devuelven { id, automatica, franja, fechaFranja, idEmpleado, idEncargado, empleado, encargado, idPedido, fechaSolicitud, fechaPrevista,
 // fechaFabricacion, fechaEstado, historial: [{ estado, fecha }], items: [{ idProducto, nombre, unidad,
 // cantidadSolicitada, cantidadProducida, estado, fechaEstado }] } con las fechas en ISO.
 //
@@ -111,7 +111,8 @@ export class OrdenRepositoryInMemory {
 
   async nuevaOrden({ fechaSolicitud, fechaPrevista, items, automatica = false, idHorario = null, franja = null, fechaFranja = null }) {
     return {
-      id: this.siguienteId, automatica, idHorario, franja, fechaFranja, idEmpleado: null, idEncargado: null, idPedido: null,
+      id: this.siguienteId, automatica, idHorario, franja, fechaFranja, idEmpleado: null, idEncargado: null, empleado: null, encargado: null,
+      idPedido: null,
       fechaSolicitud: iso(fechaSolicitud), fechaPrevista: iso(fechaPrevista), fechaFabricacion: null,
       fechaEstado: iso(fechaSolicitud), historial: [{ estado: 'pendiente', fecha: iso(fechaSolicitud) }],
       items: await Promise.all(items.map(async (i) => ({
@@ -122,13 +123,16 @@ export class OrdenRepositoryInMemory {
     }
   }
 
-  async crear({ fechaSolicitud, fechaPrevista, items, idPedido = null }) {
+  async crear({ fechaSolicitud, fechaPrevista, items, idPedido = null, empleado = null, encargado = null }) {
     if (idPedido) {
-      const activa = this.ordenes.find((o) => o.idPedido === idPedido && ultimoEstado(o) !== 'cancelado')
+      // Un pedido tiene a lo sumo una orden abierta; las terminadas (completadas o canceladas) no cuentan
+      const activa = this.ordenes.find((o) => o.idPedido === idPedido && !['cancelado', 'completado'].includes(ultimoEstado(o)))
       if (activa) throw yaTieneOrden(idPedido, activa.id)
     }
     const orden = await this.nuevaOrden({ fechaSolicitud, fechaPrevista, items })
-    orden.idPedido = idPedido
+    Object.assign(orden, {
+      idPedido, empleado, encargado, idEmpleado: empleado?.id ?? null, idEncargado: encargado?.id ?? null,
+    })
     this.consumir(orden, items) // si no alcanza, lanza antes de guardar la orden
     this.siguienteId++
     this.ordenes.push(orden)
@@ -203,6 +207,11 @@ export class OrdenRepositoryInMemory {
     this.aplicarEstado(orden, 'cancelado', ahora)
   }
 
+  // encargado: { id, nombre } | null
+  async asignarEncargado(id, encargado) {
+    Object.assign(this.ordenes.find((o) => o.id === Number(id)), { encargado, idEncargado: encargado?.id ?? null })
+  }
+
   async eliminar(id) {
     const orden = this.ordenes.find((o) => o.id === Number(id))
     this.devolver(orden)
@@ -216,6 +225,9 @@ const SELECT_ORDEN = `
   SELECT o.id_orden AS id, o.automatica,
          (SELECT h.descripcion FROM tb_horario h WHERE h.id_horario = o.id_horario) AS franja,
          to_char(o.fecha_franja, 'YYYY-MM-DD') AS "fechaFranja", o.id_empleado AS "idEmpleado", o.id_empleado_encargado AS "idEncargado",
+         (SELECT json_build_object('id', e.id_empleado, 'nombre', e.nombre, 'documento', e.numero_documento)
+          FROM tb_empleados e WHERE e.id_empleado = o.id_empleado) AS empleado,
+         (SELECT json_build_object('id', e.id_empleado, 'nombre', e.nombre) FROM tb_empleados e WHERE e.id_empleado = o.id_empleado_encargado) AS encargado,
          (SELECT po.id_venta FROM tb_pedidos_ordenes po WHERE po.id_orden = o.id_orden) AS "idPedido",
          o.fecha_solicitud AS "fechaSolicitud", o.fecha_prevista AS "fechaPrevista",
          o.fecha_fabricacion AS "fechaFabricacion", o.fecha_estado AS "fechaEstado",
@@ -263,22 +275,22 @@ export class OrdenRepositoryPostgres {
     return rows[0] ? desdeFila(rows[0]) : null
   }
 
-  async crear({ fechaSolicitud, fechaPrevista, items, idPedido = null }) {
+  async crear({ fechaSolicitud, fechaPrevista, items, idPedido = null, empleado = null, encargado = null }) {
     return this.db.conTransaccion(async (tx) => {
       if (idPedido) {
         await tx.query('SELECT 1 FROM tb_ventas WHERE id_venta = $1 FOR UPDATE', [idPedido])
         const { rows: activas } = await tx.query(
           `SELECT po.id_orden FROM tb_pedidos_ordenes po
            WHERE po.id_venta = $1 AND (SELECT h.estado FROM tb_historial h WHERE h.id_orden = po.id_orden
-                                       ORDER BY h.fecha_estado DESC, h.id_historial DESC LIMIT 1) <> 'cancelado'`,
+                                       ORDER BY h.fecha_estado DESC, h.id_historial DESC LIMIT 1) NOT IN ('cancelado', 'completado')`,
           [idPedido]
         )
         if (activas.length > 0) throw yaTieneOrden(idPedido, activas[0].id_orden)
       }
       const { rows } = await tx.query(
-        `INSERT INTO tb_ordenes_prod (automatica, fecha_solicitud, fecha_prevista, fecha_estado)
-         VALUES (false, $1, $2, $1) RETURNING id_orden`,
-        [fechaSolicitud, fechaPrevista]
+        `INSERT INTO tb_ordenes_prod (automatica, fecha_solicitud, fecha_prevista, fecha_estado, id_empleado, id_empleado_encargado)
+         VALUES (false, $1, $2, $1, $3, $4) RETURNING id_orden`,
+        [fechaSolicitud, fechaPrevista, empleado?.id ?? null, encargado?.id ?? null]
       )
       const id = rows[0].id_orden
       await tx.query(`INSERT INTO tb_historial (id_orden, estado, fecha_estado) VALUES ($1, 'pendiente', $2)`, [id, fechaSolicitud])
@@ -366,6 +378,10 @@ export class OrdenRepositoryPostgres {
 
   async cancelar(id, { ahora }) {
     await this.db.conTransaccion((tx) => cancelarOrdenEnTx(tx, id, ahora))
+  }
+
+  async asignarEncargado(id, encargado) {
+    await this.db.consulta('UPDATE tb_ordenes_prod SET id_empleado_encargado = $2 WHERE id_orden = $1', [id, encargado?.id ?? null])
   }
 
   async eliminar(id) {

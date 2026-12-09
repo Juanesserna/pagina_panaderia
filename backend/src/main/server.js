@@ -2,6 +2,7 @@ import { config } from './config.js'
 import { buildContainer } from './container.js'
 import { createApp } from './app.js'
 import { iniciarProgramadorProduccion } from './programadorProduccion.js'
+import { iniciarProgramadorNotificaciones } from './programadorNotificaciones.js'
 
 const container = await buildContainer()
 
@@ -25,10 +26,14 @@ const programador = config.PRODUCCION_AUTOMATICA === 'on'
   ? iniciarProgramadorProduccion({ produccion: container.produccion })
   : null
 
+// Avisos de stock bajo, agotados y lotes por vencer o vencidos
+const programadorAvisos = iniciarProgramadorNotificaciones({ notificaciones: container.notificaciones })
+
 // Al detener el servidor (Ctrl+C) cierra las conexiones a la base
 for (const senal of ['SIGINT', 'SIGTERM']) {
   process.once(senal, () => {
     programador?.detener()
+    programadorAvisos.detener()
     servidor.close(async () => {
       await container.db?.cerrar()
       process.exit(0)

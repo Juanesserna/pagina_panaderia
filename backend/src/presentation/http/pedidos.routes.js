@@ -53,7 +53,7 @@ export function pedidosRouter(casos) {
 
   // Orden de producción del pedido → { orden, omitidos: [{ idProducto, nombre, motivo }], pedido }
   r.post('/:id/orden', puede('Pedidos', 'Generar orden de producción'), validar(idParam, 'params'), wrap(async (req, res) => {
-    res.status(201).json(await casos.generarOrden(req.params.id))
+    res.status(201).json(await casos.generarOrden(req.params.id, req.usuario))
   }))
 
   return r

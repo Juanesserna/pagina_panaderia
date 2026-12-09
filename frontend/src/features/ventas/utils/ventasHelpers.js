@@ -47,7 +47,12 @@ export const obtenerNombreCliente = (venta) => {
 export const etiquetaDeCliente = (c) => `${c.nit} — ${c.nombre}`
 
 // Las ventas por página las hace el cliente: solo las manuales tienen empleado asociado.
-export const tieneEmpleado = (venta) => venta.canal !== 'pagina'
+// Línea "Atendido por" del comprobante: el empleado que la registró; las de la página no tienen
+// empleado y las registradas antes de guardar quién las hizo quedan "Sin registrar"
+export const atendidoPor = (venta) => {
+  if (venta.canal === 'pagina') return 'Compra en línea'
+  return venta.empleado?.nombre ?? 'Sin registrar'
+}
 
 // Siguiente id disponible a partir de las ventas existentes (2851 → 2852)
 export const siguienteIdVenta = (ventas) => {

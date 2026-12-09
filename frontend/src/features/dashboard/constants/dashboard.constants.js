@@ -27,20 +27,8 @@ export const agrupacionLabel = {
 }
 
 // ---------- Pedidos ----------
-export const ESTADO_PEDIDO = {
-  COMPLETADO: 'completado',
-  EN_PROCESO: 'en proceso',
-  PENDIENTE: 'pendiente',
-  CANCELADO: 'cancelado',
-}
-
-// Variante de <StatusBadge> según el estado del pedido
-export const estadoPedidoVariant = {
-  [ESTADO_PEDIDO.COMPLETADO]: 'success',
-  [ESTADO_PEDIDO.EN_PROCESO]: 'process',
-  [ESTADO_PEDIDO.PENDIENTE]: 'warning',
-  [ESTADO_PEDIDO.CANCELADO]: 'danger',
-}
+// Variante de <StatusBadge> según el estado del pedido (la misma del módulo Pedidos)
+export { estadoVariant as estadoPedidoVariant } from '@features/pedidos/constants/pedidos.constants'
 
 // ---------- Exportación de reportes ----------
 // Solo se listan los módulos que se pueden exportar (usuarios y proveedores no están disponibles).
@@ -58,9 +46,4 @@ export const FORMATOS_EXPORTACION = [
 ]
 
 // Valores mientras carga el resumen
-export const KPIS_VACIOS = {
-  ventasDelMes: 0,
-  pedidosActivos: 0,
-  pedidosListos: 0,
-  minutosDesdeActualizacion: 0,
-}
+export const KPIS_VACIOS = { ventas: 0, numVentas: 0, compras: 0, numCompras: 0, pedidos: 0, anulados: 0 }

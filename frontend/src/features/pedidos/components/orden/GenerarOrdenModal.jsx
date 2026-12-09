@@ -56,7 +56,7 @@ function Planificacion({ plan, entrega, tiempos }) {
 
 // `generar` es el objeto que devuelve useGenerarOrden.
 export default function GenerarOrdenModal({ generar }) {
-  const { pedido, orden, motivos, entrega, plan, omitidos, tiempos, resumen, procesando, error, cerrar, confirmar } = generar
+  const { pedido, orden, motivos, entrega, plan, omitidos, tiempos, resumen, completadas, procesando, error, cerrar, confirmar } = generar
   if (!pedido) return null
 
   const bloqueado = Boolean(orden) || motivos.length > 0
@@ -80,6 +80,12 @@ export default function GenerarOrdenModal({ generar }) {
           </Alert>
         ) : (
           <>
+            {completadas.length > 0 && plan && (
+              <Alert severity="info">
+                Ya se completó {completadas.length === 1 ? 'la orden' : 'las órdenes'} {completadas.map((o) => o.id).join(', ')}: esta
+                orden solo lleva lo que faltó por producir.
+              </Alert>
+            )}
             {plan && <Planificacion plan={plan} entrega={entrega} tiempos={tiempos} />}
             {omitidos.length > 0 && (
               <Alert severity="info">

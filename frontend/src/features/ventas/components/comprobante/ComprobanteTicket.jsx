@@ -2,7 +2,7 @@ import { forwardRef } from 'react'
 import { Box, Typography } from '@mui/material'
 import { StatusBadge } from '@shared/ui'
 import { estadoVariant } from '../../constants/ventas.constants'
-import { cap, obtenerNombreCliente, tieneEmpleado } from '../../utils/ventasHelpers'
+import { atendidoPor, cap, obtenerNombreCliente } from '../../utils/ventasHelpers'
 import { formatearMoneda } from '@shared/utils/moneda'
 
 const filaEntre = { display: 'flex', justifyContent: 'space-between' }
@@ -40,12 +40,7 @@ const ComprobanteTicket = forwardRef(function ComprobanteTicket({ venta, product
         <Box sx={filaEntre}><span>Fecha</span><span>{venta.fecha} · {venta.hora}</span></Box>
         {venta.nit && <Box sx={filaEntre}><span>NIT/Cédula</span><span>{venta.nit}</span></Box>}
         <Box sx={filaEntre}><span>Pago</span><span>{venta.metodo ? cap(venta.metodo) : '—'}</span></Box>
-        {tieneEmpleado(venta) && (
-          <>
-            <Box sx={filaEntre}><span>Empleado</span><span>{venta.empleado?.nombre ?? 'No registrado'}</span></Box>
-            <Box sx={filaEntre}><span>ID empleado</span><span>{venta.empleado?.documento ?? '—'}</span></Box>
-          </>
-        )}
+        <Box sx={filaEntre}><span>Atendido por</span><span>{atendidoPor(venta)}</span></Box>
       </Box>
 
       <Box sx={{ ...seccion, gap: 0.75 }}>

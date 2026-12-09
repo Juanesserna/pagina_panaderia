@@ -9,6 +9,9 @@ import { ventasRouter } from '../presentation/http/ventas.routes.js'
 import { pedidosRouter } from '../presentation/http/pedidos.routes.js'
 import { productosRouter } from '../presentation/http/productos.routes.js'
 import { tiendaRouter } from '../presentation/http/tienda.routes.js'
+import { misPedidosRouter } from '../presentation/http/misPedidos.routes.js'
+import { dashboardRouter } from '../presentation/http/dashboard.routes.js'
+import { notificacionesRouter } from '../presentation/http/notificaciones.routes.js'
 import { usuariosRouter } from '../presentation/http/usuarios.routes.js'
 import { rolesRouter } from '../presentation/http/roles.routes.js'
 import { categoriasRouter } from '../presentation/http/categorias.routes.js'
@@ -31,6 +34,7 @@ export async function createApp(container) {
   // Solo la ruta de comprobantes admite cuerpos grandes (imágenes base64); el resto, 100kb
   app.use('/api/ventas/:id/comprobantes', express.json({ limit: '3mb' }))
   app.use('/api/pedidos/:id/comprobantes', express.json({ limit: '3mb' }))
+  app.use('/api/mis-pedidos/:id/comprobante', express.json({ limit: '3mb' }))
   app.use(express.json({ limit: '100kb' }))
 
   app.get('/health', (_q, res) => res.json({ status: 'ok' })) // sin detalles internos
@@ -68,6 +72,9 @@ export async function createApp(container) {
   app.use('/api/roles', rolesRouter(c.roles))
   app.use('/api/ventas', ventasRouter(c.ventas))
   app.use('/api/pedidos', pedidosRouter(c.pedidos))
+  app.use('/api/mis-pedidos', misPedidosRouter(c.misPedidos))
+  app.use('/api/notificaciones', notificacionesRouter(c.notificaciones))
+  app.use('/api/dashboard', dashboardRouter(c.dashboard))
   app.use('/api/productos', productosRouter(c.productos))
 
   app.use((_q, res) => res.status(404).json({ code: 'NOT_FOUND', message: 'Ruta no encontrada' }))

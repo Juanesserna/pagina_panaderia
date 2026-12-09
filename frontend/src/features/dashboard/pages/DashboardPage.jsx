@@ -43,13 +43,13 @@ export default function DashboardPage() {
         onExportar={() => setExportarAbierto(true)}
       />
 
-      <DashboardKpis kpis={d.kpis} totalCompras={d.totalCompras} etiquetaPeriodo={d.periodo.etiqueta} resumenPedidos={d.resumenPedidos} />
+      <DashboardKpis kpis={d.kpis} etiquetaPeriodo={d.periodo.etiqueta} />
 
       <GraficaIngresos datos={d.serieAgrupada} subtitulo={subtituloGrafica} />
 
       <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', xl: '2fr 1fr' }, gap: 2 }}>
         <GraficaCompras datos={d.serieAgrupada} subtitulo={subtituloGrafica} />
-        <ProductosMasVendidos productos={d.productos} />
+        <ProductosMasVendidos productos={d.productos} etiquetaPeriodo={d.periodo.etiqueta} />
       </Box>
 
       <PedidosRecientes pedidos={d.pedidos} mensajeVacio={mensajeVacio} />

@@ -2,7 +2,7 @@ import { AuthError, ForbiddenError } from '../../domain/shared/errors.js'
 import { tienePermiso } from '../../domain/auth/permisos.js'
 
 // Valida el JWT y que la cuenta siga activa (sesiones.sesion la relee cada minuto).
-// req.usuario = { id, nombre, rol, email, permisos: { modulo: [acciones] } }
+// req.usuario = { id, nombre, rol, email, tipoPerfil: 'Empleado'|'Cliente'|null, idPerfil, permisos: { modulo: [acciones] } }
 export const requireAuth = (tokenService, sesiones) => async (req, _res, next) => {
   const [scheme, token] = (req.headers.authorization ?? '').split(' ')
   if (scheme !== 'Bearer' || !token) return next(new AuthError('Token requerido'))

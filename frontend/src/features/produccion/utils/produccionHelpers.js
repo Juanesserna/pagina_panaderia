@@ -1,7 +1,4 @@
-import { getEmpleadoPorReferencia, getCuentaEmpleadoSimulada } from '../../usuarios/services/empleadosSimulados'
 import { origenOptions } from '@features/produccion/constants/produccion.constants'
-
-export const PANADERO_ID = 2
 
 export const cap = (texto) => texto.charAt(0).toUpperCase() + texto.slice(1)
 
@@ -180,34 +177,18 @@ export const nombreOrigen = (orden) => origenOptions.find((o) => o.value === ord
 export const nombreGenerador = (orden) => orden.generadoPor?.nombre ?? 'Sin empleado'
 export const documentoGenerador = (orden) => orden.generadoPor?.documento ?? 'No aplica'
 
-// Las órdenes nuevas usan un ID estable. Las antiguas pueden guardar un documento.
-export const SIN_ENCARGADO = 'sin-asignar'
-const referenciaEmpleado = empleado => 'empleado:' + empleado.id
+// Encargado: un panadero con cuenta activa (lo valida el backend) o nadie
+export const SIN_ENCARGADO = ''
+export const nombreEncargado = (orden) => orden.encargado?.nombre ?? 'Sin asignar'
 
-export const nombreEncargado = (orden, empleados) =>
-  getEmpleadoPorReferencia(orden.encargado)?.nombre ??
-  empleados.find(e => e.documento === orden.encargado)?.nombre ??
-  (orden.encargado ? String(orden.encargado) : 'Sin asignar')
-
-export function esEncargadoDisponible(referencia) {
-  if (typeof referencia !== 'string' || !referencia.startsWith('empleado:')) return false
-  const empleado = getEmpleadoPorReferencia(referencia)
-  const cuenta = getCuentaEmpleadoSimulada(empleado)
-  return empleado?.estado === 'Activo' && cuenta?.estado === 'Activo' &&
-    cuenta.estadoRol === 'Activo' && cuenta.id_rol === PANADERO_ID
-}
-
-export const opcionesEncargado = (panaderos, empleados, encargadoActual) => {
-  const actual = getEmpleadoPorReferencia(encargadoActual) ?? empleados.find(e => e.documento === encargadoActual)
-  const opciones = panaderos.filter(e => e.id !== actual?.id && esEncargadoDisponible(referenciaEmpleado(e)))
-  return [
-    { value: SIN_ENCARGADO, label: 'Sin asignar' },
-    ...opciones.map(e => ({ value: referenciaEmpleado(e), label: e.nombre })),
-    ...(encargadoActual && encargadoActual !== SIN_ENCARGADO
-      ? [{ value: encargadoActual, label: actual?.nombre ?? String(encargadoActual) }]
-      : []),
-  ]
-}
+// Opciones del selector: "Sin asignar", los panaderos disponibles y, si ya no lo está, el actual
+export const opcionesEncargado = (encargados, actual) => [
+  { value: SIN_ENCARGADO, label: 'Sin asignar' },
+  ...encargados.map((e) => ({ value: String(e.id), label: e.nombre })),
+  ...(actual && !encargados.some((e) => e.id === actual.id)
+    ? [{ value: String(actual.id), label: `${actual.nombre} (no disponible)` }]
+    : []),
+]
 
 export const textoFechaFabricacion = (orden) => orden.fechaFabricacion || 'Por definir'
 

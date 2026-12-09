@@ -207,6 +207,55 @@ function pruebas(nombre, overrides, ponerStock, { skip } = {}) {
       await estado(otro.id, { estado: 'anulado', password: PASSWORD })
       assert.equal(await stock(pan), 10)
     })
+
+    test('Si la orden del pedido produce menos de lo pedido, se crea otra orden con lo que faltó', async () => {
+      const ped = (await nuevoPedido({ pagoUnico: true, items: [{ idProducto: pan.id, cantidad: 3 }] })).body
+      await api.put(`/api/pedidos/${ped.id}/comprobantes/1`, { imagen: PNG })
+      const primera = (await api.post(`/api/pedidos/${ped.id}/orden`)).body.orden
+
+      const r = await api.patch(`/api/produccion/ordenes/${primera.id}/productos/${pan.id}`, { estado: 'completado', cantidadProducida: 1 })
+      assert.equal(r.status, 200, r.body.message)
+      assert.equal(r.body.estado, 'completado')
+      assert.ok(r.body.ordenAdicional?.id, JSON.stringify(r.body.ordenAdicional))
+      const adicional = (await api.get(`/api/produccion/ordenes/${r.body.ordenAdicional.id}`)).body
+      assert.equal(adicional.idPedido, ped.id)
+      assert.deepEqual(adicional.items.map((i) => [i.idProducto, i.cantidadSolicitada]), [[pan.id, 2]])
+      assert.equal((await api.get(`/api/pedidos/${ped.id}`)).body.idOrden, adicional.id)
+      assert.equal((await api.post(`/api/pedidos/${ped.id}/orden`)).status, 409) // ya tiene una abierta
+
+      // La adicional produce lo que faltaba: no se crea otra y ya no hay nada que generar
+      const fin = await api.patch(`/api/produccion/ordenes/${adicional.id}/productos/${pan.id}`, { estado: 'completado', cantidadProducida: 2 })
+      assert.equal(fin.body.ordenAdicional, null)
+      const otra = await api.post(`/api/pedidos/${ped.id}/orden`)
+      assert.equal(otra.status, 409)
+      assert.match(otra.body.message, /Ya se produjo todo/)
+
+      // Avisos: las dos órdenes del pedido se crearon y terminaron
+      const avisos = (await api.get('/api/notificaciones')).body
+      const de = (idOrden) => avisos.filter((x) => x.idOrden === idOrden).map((x) => x.tipo).sort()
+      assert.deepEqual(de(primera.id), ['ORDEN_CREADA', 'ORDEN_TERMINADA'])
+      assert.deepEqual(de(adicional.id), ['ORDEN_CREADA', 'ORDEN_TERMINADA'])
+    })
+
+    test('Una orden manual (sin pedido) que produce menos no genera otra', async () => {
+      const manual = (await api.post('/api/produccion/ordenes', { items: [{ idProducto: pan.id, cantidad: 2 }] })).body
+      const r = await api.patch(`/api/produccion/ordenes/${manual.id}/productos/${pan.id}`, { estado: 'completado', cantidadProducida: 1 })
+      assert.equal(r.status, 200)
+      assert.equal(r.body.ordenAdicional, undefined)
+    })
+
+    test('Si no alcanzan los insumos para la orden adicional, se avisa y el pedido puede generarla después', async () => {
+      const panes = Math.floor((await stockInsumo(harina)) * 10) // 100 g por pan: usa toda la harina
+      const ped = (await nuevoPedido({ pagoUnico: true, items: [{ idProducto: pan.id, cantidad: panes }] })).body
+      await api.put(`/api/pedidos/${ped.id}/comprobantes/1`, { imagen: PNG })
+      const primera = (await api.post(`/api/pedidos/${ped.id}/orden`)).body.orden
+      const r = await api.patch(`/api/produccion/ordenes/${primera.id}/productos/${pan.id}`, { estado: 'completado', cantidadProducida: 0 })
+      assert.equal(r.status, 200)
+      assert.ok(r.body.ordenAdicional?.error)
+      assert.equal(r.body.ordenAdicional.id, undefined)
+      // Generarla a mano pide solo lo que falta (y tampoco alcanza todavía)
+      assert.equal((await api.post(`/api/pedidos/${ped.id}/orden`)).status, 409)
+    })
   })
 }
 

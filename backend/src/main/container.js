@@ -6,6 +6,10 @@ import { JwtTokenService } from '../infrastructure/auth/JwtTokenService.js'
 
 import { ClienteRepositoryInMemory, ClienteRepositoryPostgres } from '../infrastructure/clientes/ClienteRepositories.js'
 import { crearCasosClientes } from '../application/clientes/casosClientes.js'
+import { crearCasosMisPedidos } from '../application/ventas/casosMisPedidos.js'
+import { crearCasosDashboard } from '../application/dashboard/casosDashboard.js'
+import { crearCasosNotificaciones } from '../application/notificaciones/casosNotificaciones.js'
+import { NotificacionRepositoryInMemory, NotificacionRepositoryPostgres } from '../infrastructure/notificaciones/NotificacionRepositories.js'
 import { EmpleadoRepositoryInMemory, EmpleadoRepositoryPostgres } from '../infrastructure/empleados/EmpleadoRepositories.js'
 import { crearCasosEmpleados } from '../application/empleados/casosEmpleados.js'
 import { crearCasosCuentas } from '../application/auth/casosCuentas.js'
@@ -117,13 +121,23 @@ export async function buildContainer(overrides = {}) {
   // Órdenes de producción (fase 4.6). En memoria, los lotes y el stock viven en los repositorios de insumos y productos.
   const ordenRepository = overrides.ordenRepository ??
     (db ? new OrdenRepositoryPostgres({ db }) : new OrdenRepositoryInMemory({ insumoRepository, productoRepository }))
-  const produccion = overrides.produccion ??
-    crearCasosProduccion({ ordenRepository, productoRepository, usuarioRepository, catalogoRepository, reloj: overrides.reloj })
+  // Notificaciones (fase 5): las crean los módulos en el momento del evento y la revisión de inventario
+  const notificacionRepository = overrides.notificacionRepository ??
+    (db ? new NotificacionRepositoryPostgres({ db }) : new NotificacionRepositoryInMemory())
+  const notificaciones = overrides.notificaciones ?? crearCasosNotificaciones({
+    notificacionRepository, insumos, productoRepository, reloj: overrides.reloj, log: overrides.log,
+  })
+
+  const produccion = overrides.produccion ?? crearCasosProduccion({
+    ordenRepository, productoRepository, usuarioRepository, catalogoRepository, notificaciones, reloj: overrides.reloj,
+  })
 
   // Clientes, ventas y pedidos (fase 4.7). En memoria, el stock vive en el repositorio de productos.
   // Un pedido es una venta con canal "encargo": comparten repositorio.
   const clienteRepository = overrides.clienteRepository ??
     (db ? new ClienteRepositoryPostgres({ db }) : new ClienteRepositoryInMemory())
+  // En memoria, la cuenta de un cliente se vincula con este repositorio (en PostgreSQL, por tb_clientes.id_usuario)
+  if (usuarioRepository instanceof UsuarioRepositoryInMemory && !usuarioRepository.clientes) usuarioRepository.clientes = clienteRepository
   const clientes = overrides.clientes ?? crearCasosClientes({ clienteRepository })
 
   // Empleados (fase 4.8)
@@ -148,8 +162,16 @@ export async function buildContainer(overrides = {}) {
     ventaRepository, productoRepository, clienteRepository, usuarioRepository, almacenArchivos, produccion, reloj: overrides.reloj,
   })
 
+  // Tienda con sesión de cliente: checkout y Mis pedidos (fase 4.9c)
+  const misPedidos = overrides.misPedidos ?? crearCasosMisPedidos({
+    ventaRepository, productoRepository, usuarioRepository, almacenArchivos, notificaciones, reloj: overrides.reloj,
+  })
+
+  const dashboard = overrides.dashboard ?? crearCasosDashboard({ ventaRepository, compras, reloj: overrides.reloj })
+
   return {
     db,
+    dashboard,
     persistencia,
     catalogoRepository,
     categorias,
@@ -161,6 +183,9 @@ export async function buildContainer(overrides = {}) {
     usuarioRepository,
     productos,
     tienda,
+    misPedidos,
+    notificaciones,
+    notificacionRepository,
     clientes,
     clienteRepository,
     empleados,

@@ -36,7 +36,11 @@ export function crearCasosAuth({ usuarioRepository, tokenService, ahora = Date.n
     if (guardada && guardada.vence > ahora()) return guardada.sesion
     const u = await repo.buscarPorId(clave)
     const datos = puedeEntrar(u)
-      ? { id: u.id, nombre: u.nombre, rol: u.rol, email: u.email, permisos: await repo.permisosDeRol(u.idRol) }
+      ? {
+          id: u.id, nombre: u.nombre, rol: u.rol, email: u.email,
+          tipoPerfil: u.perfil?.tipo ?? null, idPerfil: u.perfil?.id ?? null, // quién es: empleado o cliente
+          permisos: await repo.permisosDeRol(u.idRol),
+        }
       : null
     cache.set(clave, { sesion: datos, vence: ahora() + SESION_MS })
     return datos
@@ -55,6 +59,7 @@ export function crearCasosAuth({ usuarioRepository, tokenService, ahora = Date.n
     rol: u.rol,
     estado: 'Activo',
     tipoPerfil: u.perfil?.tipo ?? null,
+    idPerfil: u.perfil?.id ?? null,
     tipoDocumento: u.perfil?.tipoDocumento ?? null,
     documento: u.perfil?.numeroDocumento ?? null,
     telefono: u.perfil?.telefono ?? null,

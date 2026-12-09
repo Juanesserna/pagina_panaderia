@@ -1,7 +1,6 @@
 // Empleados con la API (/empleados, solo Gerente). El backend revisa lo mismo que el formulario y además
 // que el documento no se repita; sus errores llegan como ErrorEmpleado con el campo que hay que marcar.
 // Forma en pantalla: { id, nombre, tipoDocumento, documento, telefono, estado: 'Activo' | 'Inactivo', id_usuario }
-// TEMPORAL (4.9): las reglas que dependen de las cuentas (último Gerente, sesión actual) llegan con el login real.
 import { http } from '@shared/api/http'
 import { normalizarNombre, validarCampo, validarNombrePersonal } from '../../auth/utils/authValidations.js'
 

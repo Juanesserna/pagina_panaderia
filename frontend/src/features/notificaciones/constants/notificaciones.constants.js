@@ -1,7 +1,6 @@
 import { ROUTES } from '@app/router/routes'
-import { DIAS_LOTE_POR_VENCER } from '@features/insumos/constants/insumos.constants'
 
-// Tipos de notificación (columna "tipo" de tb_notificaciones; serán los valores de su CHECK).
+// Tipos de notificación (columna "tipo" de tb_notificaciones, los valores de su CHECK).
 // El tipo dice QUÉ pasó; el módulo sale del registro al que apunta (id_insumo, id_producto, id_venta…),
 // así "Stock bajo" o "Agotado" sirven tanto para insumos como para productos.
 // Reglas acordadas:
@@ -41,10 +40,7 @@ export const MODULOS = [
   { campo: 'idCompra', nombre: 'Compras', ruta: ROUTES.COMPRAS },
 ]
 
-// Un lote avisa "por vencer" cuando le quedan menos de estos días (la misma regla que pinta el lote en amarillo)
-export const DIAS_AVISO_VENCIMIENTO = DIAS_LOTE_POR_VENCER
-
-// Cada cuánto se revisan el stock y los vencimientos mientras el panel está abierto
+// Cada cuánto se consultan las notificaciones mientras el panel está abierto
 export const INTERVALO_REVISION_MS = 60_000
 
 // Cuántas muestra la campana (las demás están en la página de notificaciones)

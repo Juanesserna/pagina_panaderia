@@ -34,9 +34,9 @@ const aOrdenUI = (o) => ({
   fechaFabricacion: fecha(o.fechaFabricacion),
   estado: o.estado,
   historial: o.historial.map((h) => ({ estado: h.estado, fechaEstado: fecha(h.fecha) })),
-  // TEMPORAL: el empleado que la generó llega con el login real (4.9) y el encargado con Empleados (4.8)
-  generadoPor: null,
-  encargado: null,
+  // Quien la generó ({ id, nombre, documento }; null en las automáticas) y el panadero a cargo ({ id, nombre } | null)
+  generadoPor: o.empleado ?? null,
+  encargado: o.encargado ?? null,
   ventaId: o.idPedido ? String(o.idPedido) : null,
 })
 
@@ -91,9 +91,13 @@ function cargarCatalogo() {
   return catalogoEnCamino
 }
 
-// Una orden cancelada libera al pedido: se puede generar otra.
-const ordenActivaDePedido = (idPedido, ordenes = almacen.obtener()) =>
-  ordenes.find((o) => o.ventaId === String(idPedido) && o.estado !== 'cancelado')
+// Órdenes no canceladas de un pedido, la más reciente primero. Un pedido puede tener varias: si una
+// orden produjo menos de lo pedido, al completarse el backend crea otra con lo que faltó.
+const ordenesDePedido = (idPedido, ordenes = almacen.obtener()) =>
+  ordenes.filter((o) => o.ventaId === String(idPedido) && o.estado !== 'cancelado').sort((a, b) => b.id - a.id)
+
+// La orden más reciente del pedido (una cancelada lo libera: se puede generar otra)
+const ordenActivaDePedido = (idPedido, ordenes = almacen.obtener()) => ordenesDePedido(idPedido, ordenes)[0]
 
 // Líneas de un pedido ({ nombre, cantidad }) como productos de una orden, sumando los repetidos.
 const itemsDesdePedido = (lineas) => {
@@ -118,16 +122,29 @@ export const ordenesService = {
   },
 
   ordenActivaDePedido,
+  ordenesDePedido,
 
-  crear: (items) => operar(() => http.post('/produccion/ordenes', { items: aLineas(items) })),
-  actualizar: (id, items) => operar(() => http.put(`/produccion/ordenes/${id}`, { items: aLineas(items) })),
-  cambiarEstadoProducto: (id, idProducto, estado, cantidadProducida) =>
-    operar(() =>
-      http.patch(`/produccion/ordenes/${id}/productos/${idProducto}`, {
+  // idEncargado: número, null (sin asignar) o undefined (al editar: no se cambia)
+  crear: (items, idEncargado = null) => operar(() => http.post('/produccion/ordenes', { items: aLineas(items), idEncargado })),
+  actualizar: (id, items, idEncargado) =>
+    operar(() => http.put(`/produccion/ordenes/${id}`, { items: aLineas(items), ...(idEncargado !== undefined && { idEncargado }) })),
+  // Panaderos con cuenta activa que pueden quedar a cargo: [{ id, nombre }]
+  encargados: () => http.get('/produccion/encargados'),
+  // Si con este producto se completa la orden de un pedido y se produjo menos de lo pedido, el backend crea
+  // otra orden con lo que faltó → ordenAdicional: { id, items } | { error, items } (sin orden) | null
+  async cambiarEstadoProducto(id, idProducto, estado, cantidadProducida) {
+    let ordenAdicional = null
+    const res = await operar(async () => {
+      const respuesta = await http.patch(`/produccion/ordenes/${id}/productos/${idProducto}`, {
         estado,
         ...(estado === 'completado' ? { cantidadProducida } : {}),
       })
-    ),
+      ordenAdicional = respuesta.ordenAdicional ?? null
+      return respuesta
+    })
+    if (ordenAdicional?.id) await cargarOrdenes()
+    return { ...res, ordenAdicional }
+  },
   cancelar: (id, password) => operar(() => http.post(`/produccion/ordenes/${id}/cancelar`, { password })),
   async eliminar(id, password) {
     const res = await operar(() => http.delete(`/produccion/ordenes/${id}`, { password }))

@@ -9,7 +9,7 @@ import { tienePermiso } from '../../domain/auth/permisos.js'
 const MINUTOS_ENLACE = 10
 
 export function crearComunVentas({
-  repo, productoRepository, usuarioRepository, almacenArchivos, reloj, nombre, canales, permisoAnular,
+  repo, productoRepository, usuarioRepository, almacenArchivos, reloj, nombre, canales, permisoAnular, estados,
 }) {
   const elNombre = (id) => `${nombre === 'venta' ? 'La' : 'El'} ${nombre} ${id}`
   const femenino = nombre === 'venta'
@@ -41,6 +41,10 @@ export function crearComunVentas({
 
   const idUsuario = (usuario) => (Number.isInteger(Number(usuario?.id)) ? Number(usuario.id) : null)
 
+  // Empleado de la sesión (quien registra la venta); null si quien la hace es un cliente
+  const empleadoDe = (usuario) =>
+    usuario?.tipoPerfil === 'Empleado' && usuario.idPerfil != null ? { id: usuario.idPerfil, nombre: usuario.nombre } : null
+
   // 400 (no 401): una contraseña mal escrita no debe cerrar la sesión
   const verificarPassword = async (usuario, password) => {
     if (!password) throw new ValidationError('Ingresa tu contraseña para confirmar.')
@@ -51,7 +55,7 @@ export function crearComunVentas({
   }
 
   const exigirTransicion = (venta, estado) => {
-    if (!esTransicionValida(venta.estado, estado)) {
+    if (!esTransicionValida(venta.estado, estado, estados)) {
       throw new ConflictError(`${elNombre(venta.id)} no puede pasar de "${venta.estado}" a "${estado}".`)
     }
   }
@@ -68,7 +72,7 @@ export function crearComunVentas({
     for (const linea of lineas) {
       const p = await productoRepository.buscarPorId(linea.idProducto)
       if (!p) throw new ValidationError(`El producto ${linea.idProducto} no existe.`)
-      if (p.estado !== 'ACTIVO') throw new ValidationError(`"${p.nombre}" está inactivo.`)
+      if (p.estado !== 'ACTIVO') throw new ValidationError(`"${p.nombre}" ya no está disponible.`)
       if (!p.esVendible || !(p.precio > 0)) throw new ValidationError(`"${p.nombre}" no está a la venta.`)
       resultado.push({ ...linea, precioUnitario: p.precio })
     }
@@ -114,7 +118,7 @@ export function crearComunVentas({
   }
 
   return {
-    conTotales, sinRutas, obtenerExistente, detalle, idUsuario, exigirTransicion, autorizarAnulacion,
+    conTotales, sinRutas, obtenerExistente, detalle, idUsuario, empleadoDe, exigirTransicion, autorizarAnulacion,
     conPrecios, catalogo, subirComprobante,
     listar: async () => (await repo.listar({ canales })).map((v) => sinRutas(conTotales(v))),
   }

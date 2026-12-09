@@ -51,6 +51,17 @@ export function useCambioEstado({ cambiarEstadoProducto, cancelarOrden, mostrarN
     setError(null)
   }
 
+  // La orden de un pedido terminó con menos de lo pedido: el backend generó (o no pudo generar) otra
+  const avisarOrdenAdicional = (adicional) => {
+    if (!adicional) return
+    const faltantes = adicional.items.map((i) => `${i.cantidad} × ${i.nombre}`).join(', ')
+    if (adicional.id) {
+      mostrarNotificacion('advertencia', 'Orden adicional generada', `Faltó producir ${faltantes}: se creó la orden ${adicional.id} para el pedido ${orden.ventaId}.`)
+    } else {
+      mostrarNotificacion('error', 'Falta producir parte del pedido', `Faltó ${faltantes}, pero no se pudo crear la orden adicional: ${adicional.error}`)
+    }
+  }
+
   const confirmar = async () => {
     setProcesando(true)
     setError(null)
@@ -61,6 +72,7 @@ export function useCambioEstado({ cambiarEstadoProducto, cancelarOrden, mostrarN
       if (res.ok) {
         const sujeto = item ? `${item.nombre} (${orden.id})` : `La orden ${orden.id}`
         mostrarNotificacion('exito', 'Estado actualizado', `${sujeto} pasó de "${estadoActual}" a "${estadoNuevo}"`)
+        avisarOrdenAdicional(res.ordenAdicional)
         setOrden(null)
         setPassword('')
       } else {

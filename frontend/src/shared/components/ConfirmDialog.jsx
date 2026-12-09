@@ -74,7 +74,7 @@ export default function ConfirmDialog({
     </Button>
   )
   return (
-    <Dialog open={open} fullWidth maxWidth={maxWidth} disableEscapeKeyDown
+    <Dialog open={open} fullWidth maxWidth={maxWidth}
       aria-labelledby={titleId} aria-describedby={description ? descriptionId : undefined}
       slotProps={{ paper: { sx: {
         borderRadius: 4, bgcolor: c.surface, color: c.text, backgroundImage: 'none',
