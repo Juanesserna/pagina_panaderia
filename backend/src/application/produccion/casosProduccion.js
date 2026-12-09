@@ -21,8 +21,9 @@ import {
 // fechaFabricacion, fechaEstado, historial: [{ estado, fecha }], items: [{ idProducto, nombre, unidad,
 // cantidadSolicitada, cantidadProducida, estado, fechaEstado }] }. Aquí se le suma el estado calculado.
 export function crearCasosProduccion({
-  ordenRepository: repo, productoRepository, usuarioRepository, catalogoRepository, reloj = () => new Date(),
+  ordenRepository: repo, productoRepository, usuarioRepository, catalogoRepository, notificaciones = null, reloj = () => new Date(),
 }) {
+  const cuantos = (orden) => `${orden.items.length} ${orden.items.length === 1 ? 'producto' : 'productos'}`
   const conEstado = (orden) => orden && { ...orden, estado: calcularEstadoOrden(orden.items, orden.historial) }
 
   // Encargados posibles: empleados activos con cuenta activa (con contraseña) y rol Panadero activo
@@ -99,7 +100,28 @@ export function crearCasosProduccion({
     if (esEstadoFinal(orden.estado)) throw new ConflictError(`La orden ${orden.id} ya está "${orden.estado}".`)
   }
 
-  return {
+  // Orden de un pedido que terminó produciendo menos de lo solicitado: se crea otra orden, ligada al
+  // mismo pedido y con el mismo encargado (si sigue disponible), con lo que faltó de cada producto.
+  // → { id } si se creó · { error } si no se pudo (p. ej. no alcanzan los insumos) · null si no faltó nada
+  async function ordenPorFaltantes(orden, usuario) {
+    const faltantes = orden.items
+      .map((i) => ({ idProducto: i.idProducto, nombre: i.nombre, cantidad: i.cantidadSolicitada - (i.cantidadProducida ?? 0) }))
+      .filter((i) => i.cantidad > 0)
+    if (faltantes.length === 0) return null
+    const lineas = faltantes.map(({ idProducto, cantidad }) => ({ idProducto, cantidad }))
+    const encargadoSigue = orden.encargado && (await encargados()).some((e) => e.id === orden.encargado.id)
+    try {
+      const nueva = await casos.crear(
+        { items: lineas, idEncargado: encargadoSigue ? orden.encargado.id : null }, { idPedido: orden.idPedido }, usuario
+      )
+      return { id: nueva.id, items: faltantes }
+    } catch (err) {
+      if (err instanceof ConflictError || err instanceof ValidationError) return { error: err.message, items: faltantes }
+      throw err
+    }
+  }
+
+  const casos = {
     listar: async () => (await repo.listar()).map(conEstado),
 
     obtener: async (id) => obtenerExistente(id),
@@ -134,7 +156,12 @@ export function crearCasosProduccion({
         empleado: await empleadoDe(usuario),
         encargado,
       })
-      return obtenerExistente(id)
+      const orden = await obtenerExistente(id)
+      // "Orden creada" solo avisa las de un pedido (las manuales las crea quien está en Producción)
+      if (idPedido) {
+        await notificaciones?.avisar({ tipo: 'ORDEN_CREADA', idOrden: orden.id, descripcion: `Orden ${orden.id} con ${cuantos(orden)} para el pedido ${idPedido}.` })
+      }
+      return orden
     },
 
     // Los productos completados no se quitan ni cambian; los demás se reemplazan y sus insumos se recalculan
@@ -186,7 +213,7 @@ export function crearCasosProduccion({
     },
 
     // Avanza un producto; al completarlo se registra lo producido y el stock del producto sube en esa cantidad
-    async cambiarEstadoProducto(id, idProducto, { estado, cantidadProducida }) {
+    async cambiarEstadoProducto(id, idProducto, { estado, cantidadProducida }, usuario = null) {
       const actual = await obtenerExistente(id)
       exigirAbierta(actual)
       const item = actual.items.find((i) => i.idProducto === Number(idProducto))
@@ -204,7 +231,14 @@ export function crearCasosProduccion({
         idProducto: item.idProducto, estado, cantidadProducida: producida,
         nuevoEstado: nuevoEstado !== actual.estado ? nuevoEstado : null, ahora: reloj(),
       })
-      return obtenerExistente(actual.id)
+      const orden = await obtenerExistente(actual.id)
+      if (orden.estado === 'completado' && actual.estado !== 'completado') {
+        await notificaciones?.avisar({ tipo: 'ORDEN_TERMINADA', idOrden: orden.id, descripcion: `La orden ${orden.id} terminó; sus productos están listos.` })
+      }
+      if (orden.idPedido && orden.estado === 'completado' && actual.estado !== 'completado') {
+        return { ...orden, ordenAdicional: await ordenPorFaltantes(orden, usuario) }
+      }
+      return orden
     },
 
     // Devuelve los insumos de los productos que no se completaron
@@ -255,12 +289,18 @@ export function crearCasosProduccion({
         return { orden: null, motivo: 'No hay productos automáticos que se puedan producir en esta franja.', omitidos, ...contexto }
       }
 
-      const res = await repo.crearAutomatica({ idHorario: franja.id, franja: franja.nombre, fechaFranja: fecha, fechaSolicitud: inicio, items })
+      // Se fecha cuando se genera (no al inicio de la franja): si el servidor la crea a mitad de franja,
+      // su fecha prevista no debe nacer vencida.
+      const ahora = reloj()
+      const fechaSolicitud = ahora > inicio ? ahora : inicio
+      const res = await repo.crearAutomatica({ idHorario: franja.id, franja: franja.nombre, fechaFranja: fecha, fechaSolicitud, items })
       omitidos.push(...res.omitidos)
       if (!res.id) {
         return { orden: null, motivo: res.motivo, omitidos, ...contexto }
       }
-      return { orden: await obtenerExistente(res.id), omitidos, ...contexto }
+      const orden = await obtenerExistente(res.id)
+      await notificaciones?.avisar({ tipo: 'ORDEN_CREADA', idOrden: orden.id, descripcion: `Se generó la orden automática ${orden.id} con ${cuantos(orden)}.` })
+      return { orden, omitidos, ...contexto }
     },
 
     // Solo órdenes manuales, pendientes y sin pedido; devuelve todos sus insumos
@@ -273,4 +313,5 @@ export function crearCasosProduccion({
       await repo.eliminar(actual.id)
     },
   }
+  return casos
 }

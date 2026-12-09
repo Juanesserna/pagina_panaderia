@@ -1,7 +1,6 @@
 // Funciones puras del dominio "dashboard": no usan React ni acceden a datos.
 import {
   AGRUPACION,
-  ESTADO_PEDIDO,
   MAX_DIAS_AGRUPACION_DIARIA,
   MAX_DIAS_AGRUPACION_SEMANAL,
   MS_DAY,
@@ -120,13 +119,3 @@ export const agruparSerie = (dias, modo) => {
   if (modo === AGRUPACION.SEMANA) return agruparPorSemana(dias)
   return agruparPorMes(dias)
 }
-
-export const sumarCompras = (serieAgrupada) => serieAgrupada.reduce((suma, item) => suma + item.compras, 0)
-
-// ---------- Pedidos ----------
-
-export const resumirPedidos = (pedidos) => ({
-  total: pedidos.length,
-  completados: pedidos.filter((p) => p.estado === ESTADO_PEDIDO.COMPLETADO).length,
-  enCurso: pedidos.filter((p) => p.estado === ESTADO_PEDIDO.PENDIENTE || p.estado === ESTADO_PEDIDO.EN_PROCESO).length,
-})

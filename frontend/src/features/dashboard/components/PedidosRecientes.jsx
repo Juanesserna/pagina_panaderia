@@ -3,6 +3,13 @@ import { DataTable, StatusBadge } from '@shared/ui'
 import { estadoPedidoVariant } from '../constants/dashboard.constants'
 import { capitalizar, formatearMoneda } from '../utils/dashboardHelpers'
 
+const pad = (n) => String(n).padStart(2, '0')
+// ISO → "09/12 18:05"
+const fechaHora = (iso) => {
+  const f = new Date(iso)
+  return `${pad(f.getDate())}/${pad(f.getMonth() + 1)} ${pad(f.getHours())}:${pad(f.getMinutes())}`
+}
+
 const columns = [
   {
     key: 'id',
@@ -30,7 +37,7 @@ const columns = [
       </StatusBadge>
     ),
   },
-  { key: 'hora', header: 'Hora', align: 'right', accessor: (r) => <Typography variant="body2">{r.hora}</Typography> },
+  { key: 'fecha', header: 'Fecha', align: 'right', accessor: (r) => <Typography variant="body2">{fechaHora(r.fecha)}</Typography> },
 ]
 
 export function PedidosRecientes({ pedidos, mensajeVacio }) {

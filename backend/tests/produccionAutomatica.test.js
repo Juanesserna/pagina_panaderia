@@ -114,7 +114,7 @@ function pruebas(nombre, overrides, { skip } = {}) {
       assert.equal(orden.fechaFranja, DIA)
       assert.equal(orden.idEmpleado, null)
       assert.equal(orden.estado, 'pendiente')
-      assert.equal(orden.fechaSolicitud, enColombia('06:00').toISOString())
+      assert.equal(orden.fechaSolicitud, enColombia('06:05').toISOString()) // cuando se generó, no al inicio de la franja
 
       const mios = orden.items.filter((i) => i.nombre.endsWith(sufijo))
       assert.deepEqual(mios.map((i) => [i.nombre, i.cantidadSolicitada]), [[n('Pan auto'), 10]])

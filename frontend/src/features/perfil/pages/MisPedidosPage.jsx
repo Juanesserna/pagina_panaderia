@@ -33,17 +33,9 @@ const obtenerProductosVenta = (venta) => venta.items ?? []
 // El backend admite imágenes de hasta 3 MB ya en base64 (≈ 2,2 MB del archivo)
 const MAX_IMAGEN_BYTES = 2_200_000
 
-// "Cancelado" ahora se muestra al cliente como "Rechazado" (el valor interno 'cancelado' no cambia,
+// "Cancelado" se muestra al cliente como "Rechazado" (el valor interno 'cancelado' no cambia,
 // para no romper estadoVariant ni la lógica que ya depende de ese valor).
-const ESTADOS_OCULTOS_EN_FILTRO = ['parcial', 'en_proceso', 'en-proceso', 'enproceso', 'proceso']
 const estadoLabel = (estado) => (estado === 'cancelado' ? 'Rechazado' : cap(estado))
-const esEstadoOcultoEnFiltro = (o) => {
-    const valor = (o.value ?? '').toString().toLowerCase()
-    const etiqueta = (o.label ?? '').toString().toLowerCase()
-    return ESTADOS_OCULTOS_EN_FILTRO.some((k) => valor.includes(k)) || etiqueta.includes('parcial') || etiqueta.includes('proceso')
-}
-// Estados disponibles para filtrar: se excluyen "pago parcial" y "en proceso"
-const estadoOptionsFiltro = estadoOptions.filter((o) => !esEstadoOcultoEnFiltro(o))
 
 const metodoOptions = [
     { value: 'efectivo', label: 'Efectivo' },
@@ -329,7 +321,7 @@ export default function MisPedidosPage() {
                                     <FilterLabel>Estado</FilterLabel>
                                     <Stack sx={{ flexWrap: 'wrap', gap: 1 }} direction="row">
                                         <FilterChip active={!estadoFilter} onClick={() => { setEstadoFilter(''); setPage(1) }} accent={dark} textOn="#FAF5EE">Todos</FilterChip>
-                                        {estadoOptionsFiltro.map((o) => (
+                                        {estadoOptions.map((o) => (
                                             <FilterChip key={o.value} active={estadoFilter === o.value} onClick={() => { setEstadoFilter(o.value); setPage(1) }} accent={dark} textOn="#FAF5EE">
                                                 {estadoLabel(o.value)}
                                             </FilterChip>

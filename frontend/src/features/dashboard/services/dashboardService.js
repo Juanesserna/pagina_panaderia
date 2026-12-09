@@ -1,30 +1,16 @@
-// Acceso a datos del módulo "dashboard".
-// HOY: simula una API con los datos de mocks/ (async).
-// MAÑANA: se cambia SOLO el cuerpo de estas funciones por fetch/axios; los hooks y las pantallas no cambian.
-import { generarSerieDiaria, kpisMock, pedidosRecientes, productosMasVendidos } from '../mocks/dashboardMockData'
-
-const clonar = (valor) => structuredClone(valor)
+// Acceso a datos del Dashboard contra /api/dashboard (fase 5). Todo se calcula en el backend.
+//   obtenerResumen({ start, end }) → { kpis, serie: [{ date, ventas, compras }], pedidosRecientes, masVendidos }
+import { http } from '@shared/api/http'
+import { toInputValue, fromInputValue } from '../utils/dashboardHelpers'
 
 export const dashboardService = {
-  async obtenerKpis() {
-    return clonar(kpisMock)
-  },
-
-  async obtenerPedidosRecientes() {
-    return clonar(pedidosRecientes)
-  },
-
-  async obtenerProductosMasVendidos() {
-    return clonar(productosMasVendidos)
-  },
-
-  // [{ date, ventas, compras }] un registro por día del rango
-  async obtenerSerieDiaria({ start, end }) {
-    return generarSerieDiaria(start, end)
+  async obtenerResumen({ start, end }) {
+    const r = await http.get(`/dashboard?desde=${toInputValue(start)}&hasta=${toInputValue(end)}`)
+    return { ...r, serie: r.serie.map((d) => ({ date: fromInputValue(d.fecha), ventas: d.ventas, compras: d.compras })) }
   },
 
   // params: { fechaInicio, fechaFin, modulos, formato }
-  // TODO: hoy solo simula la generación; con la API real devuelve/descarga el archivo.
+  // TODO: la exportación de reportes aún no existe en el backend; hoy solo se simula.
   async exportarReporte({ modulos }) {
     if (!modulos || modulos.length === 0) throw new Error('Selecciona al menos un módulo')
     return { ok: true }

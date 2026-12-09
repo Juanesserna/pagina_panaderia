@@ -9,7 +9,7 @@ import { tienePermiso } from '../../domain/auth/permisos.js'
 const MINUTOS_ENLACE = 10
 
 export function crearComunVentas({
-  repo, productoRepository, usuarioRepository, almacenArchivos, reloj, nombre, canales, permisoAnular,
+  repo, productoRepository, usuarioRepository, almacenArchivos, reloj, nombre, canales, permisoAnular, estados,
 }) {
   const elNombre = (id) => `${nombre === 'venta' ? 'La' : 'El'} ${nombre} ${id}`
   const femenino = nombre === 'venta'
@@ -55,7 +55,7 @@ export function crearComunVentas({
   }
 
   const exigirTransicion = (venta, estado) => {
-    if (!esTransicionValida(venta.estado, estado)) {
+    if (!esTransicionValida(venta.estado, estado, estados)) {
       throw new ConflictError(`${elNombre(venta.id)} no puede pasar de "${venta.estado}" a "${estado}".`)
     }
   }

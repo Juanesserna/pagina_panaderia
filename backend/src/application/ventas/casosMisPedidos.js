@@ -6,8 +6,10 @@ import { crearComunVentas } from './comunVentas.js'
 //  · Cada compra es una venta con canal "pagina", pago único por transferencia, sin empleado.
 //  · El precio lo pone el servidor y el stock se descuenta al crearla (si se anula, vuelve).
 //  · El cliente solo ve sus compras y sube un comprobante mientras la compra está pendiente.
+const pesos = (valor) => '$' + Number(valor).toLocaleString('es-CO')
+
 export function crearCasosMisPedidos({
-  ventaRepository: repo, productoRepository, usuarioRepository, almacenArchivos, reloj = () => new Date(),
+  ventaRepository: repo, productoRepository, usuarioRepository, almacenArchivos, notificaciones = null, reloj = () => new Date(),
 }) {
   const comun = crearComunVentas({
     repo, productoRepository, usuarioRepository, almacenArchivos, reloj,
@@ -52,7 +54,12 @@ export function crearCasosMisPedidos({
         fecha: reloj(), canal: CANALES.PAGINA, metodo: 'transferencia', pagoUnico: true, descontarStock: true,
         idCliente, empleado: null, idUsuario: comun.idUsuario(usuario), lineas,
       })
-      return comun.detalle(id)
+      const venta = await comun.detalle(id)
+      await notificaciones?.avisar({
+        tipo: 'NUEVA_VENTA', idVenta: venta.id,
+        descripcion: `${venta.cliente.nombre} hizo la compra ${venta.id} en la página por ${pesos(venta.total)}.`,
+      })
+      return venta
     },
 
     async subirComprobante(id, { imagen }, usuario) {
@@ -60,7 +67,12 @@ export function crearCasosMisPedidos({
       if (venta.estado !== 'pendiente') {
         throw new ConflictError('Solo puedes subir el comprobante mientras el pedido está pendiente.')
       }
-      return comun.subirComprobante(venta.id, 1, { imagen }, usuario)
+      const conComprobante = await comun.subirComprobante(venta.id, 1, { imagen }, usuario)
+      await notificaciones?.avisar({
+        tipo: 'COMPROBANTE_PAGO', idVenta: venta.id,
+        descripcion: `${venta.cliente.nombre} subió el comprobante de pago de la compra ${venta.id}.`,
+      })
+      return conComprobante
     },
   }
 }

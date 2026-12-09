@@ -125,7 +125,8 @@ export class OrdenRepositoryInMemory {
 
   async crear({ fechaSolicitud, fechaPrevista, items, idPedido = null, empleado = null, encargado = null }) {
     if (idPedido) {
-      const activa = this.ordenes.find((o) => o.idPedido === idPedido && ultimoEstado(o) !== 'cancelado')
+      // Un pedido tiene a lo sumo una orden abierta; las terminadas (completadas o canceladas) no cuentan
+      const activa = this.ordenes.find((o) => o.idPedido === idPedido && !['cancelado', 'completado'].includes(ultimoEstado(o)))
       if (activa) throw yaTieneOrden(idPedido, activa.id)
     }
     const orden = await this.nuevaOrden({ fechaSolicitud, fechaPrevista, items })
@@ -281,7 +282,7 @@ export class OrdenRepositoryPostgres {
         const { rows: activas } = await tx.query(
           `SELECT po.id_orden FROM tb_pedidos_ordenes po
            WHERE po.id_venta = $1 AND (SELECT h.estado FROM tb_historial h WHERE h.id_orden = po.id_orden
-                                       ORDER BY h.fecha_estado DESC, h.id_historial DESC LIMIT 1) <> 'cancelado'`,
+                                       ORDER BY h.fecha_estado DESC, h.id_historial DESC LIMIT 1) NOT IN ('cancelado', 'completado')`,
           [idPedido]
         )
         if (activas.length > 0) throw yaTieneOrden(idPedido, activas[0].id_orden)

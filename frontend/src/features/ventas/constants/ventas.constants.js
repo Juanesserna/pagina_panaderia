@@ -21,10 +21,9 @@ export const estadoDotColor = {
   anulado: 'error.main',
 }
 
+// Las ventas (panel y página) solo tienen estos tres estados; "pago parcial" y "en proceso" son de los pedidos
 export const estadoOptions = [
   { value: 'pendiente', label: 'Pendiente' },
-  { value: 'pago parcial', label: 'Pago parcial' },
-  { value: 'en proceso', label: 'En proceso' },
   { value: 'completado', label: 'Completado' },
   { value: 'anulado', label: 'Anulado' },
 ]

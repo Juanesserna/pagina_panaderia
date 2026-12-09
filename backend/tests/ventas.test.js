@@ -173,11 +173,13 @@ function pruebas(nombre, overrides, ponerStock, { skip } = {}) {
       assert.deepEqual(Object.keys(lista.comprobantes[0]).sort(), ['fecha', 'slot'])
     })
 
-    test('Estados: avanza; completada solo se anula', async () => {
-      assert.equal((await api.patch(`/api/ventas/${venta.id}/estado`, { estado: 'en proceso' })).status, 200)
+    test('Estados: solo pendiente, completada y anulada; completada solo se anula', async () => {
+      // "pago parcial" y "en proceso" son de los pedidos, no de las ventas
+      assert.equal((await api.patch(`/api/ventas/${venta.id}/estado`, { estado: 'en proceso' })).status, 409)
+      assert.equal((await api.patch(`/api/ventas/${venta.id}/estado`, { estado: 'pago parcial' })).status, 409)
       const r = await api.patch(`/api/ventas/${venta.id}/estado`, { estado: 'completado' })
       assert.equal(r.status, 200)
-      assert.deepEqual(r.body.historial.map((h) => h.estado), ['pendiente', 'en proceso', 'completado'])
+      assert.deepEqual(r.body.historial.map((h) => h.estado), ['pendiente', 'completado'])
       assert.equal((await api.patch(`/api/ventas/${venta.id}/estado`, { estado: 'en proceso' })).status, 409)
       assert.equal((await api.patch(`/api/ventas/${venta.id}/estado`, { estado: 'cerrado' })).status, 409)
     })

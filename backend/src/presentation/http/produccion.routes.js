@@ -11,6 +11,8 @@ import { MAX_PRODUCTOS_ORDEN } from '../../domain/produccion/Orden.js'
 //   POST   /ordenes                               { items: [{ idProducto, cantidad }], idEncargado? }
 //   PUT    /ordenes/:id                           { items, idEncargado? } (los completados se envían sin cambios)
 //   PATCH  /ordenes/:id/productos/:idProducto     { estado: 'en proceso'|'completado', cantidadProducida? }
+//          Si con eso termina una orden de pedido que produjo menos de lo pedido, la respuesta trae
+//          ordenAdicional: { id, items } (orden nueva con lo que faltó) o { error, items } (no se pudo crear)
 //   POST   /ordenes/:id/cancelar                  { password }
 //   DELETE /ordenes/:id                           { password }
 // Orden: { id, automatica, idEmpleado, idEncargado, empleado: { id, nombre, documento } | null (quien la creó),
@@ -68,7 +70,7 @@ export function produccionRouter(casos) {
 
   r.patch('/ordenes/:id/productos/:idProducto', puede('Producción', 'Cambiar estado'), validar(productoParam, 'params'), validar(estadoBody),
     wrap(async (req, res) => {
-      res.json(await casos.cambiarEstadoProducto(req.params.id, req.params.idProducto, req.body))
+      res.json(await casos.cambiarEstadoProducto(req.params.id, req.params.idProducto, req.body, req.usuario))
     }))
 
   r.post('/ordenes/:id/cancelar', puede('Producción', 'Editar'), validar(idParam, 'params'), validar(passwordBody), wrap(async (req, res) => {

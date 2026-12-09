@@ -1,12 +1,14 @@
 import { useState, useSyncExternalStore } from 'react'
 import { ordenesService } from '@features/produccion/services/ordenesService'
 import { pedidosService } from '../services/pedidosService'
-import { calcularResumenFinanciero, motivosBloqueoOrden, textoEntrega } from '../utils/pedidosHelpers'
+import { calcularResumenFinanciero, faltantesDelPedido, motivosBloqueoOrden, textoEntrega } from '../utils/pedidosHelpers'
 
 // Modal "Generar orden": planifica con los productos del pedido que se fabrican y crea la orden en el backend.
 // Los que no se fabrican (o no tienen receta) se informan como omitidos. Si la producción no alcanza
 // a terminar antes de la entrega, avisa pero deja generarla.
-export function useGenerarOrden({ ordenDePedido, mostrarNotificacion, puedeGenerar }) {
+// Si el pedido ya tuvo órdenes completadas, solo se planifica lo que falta por producir (igual que el backend);
+// mientras tenga una orden abierta, no se puede generar otra.
+export function useGenerarOrden({ mostrarNotificacion, puedeGenerar }) {
   const [pedido, setPedido] = useState(null)
   const [ahora, setAhora] = useState(null)
   const [procesando, setProcesando] = useState(false)
@@ -23,13 +25,18 @@ export function useGenerarOrden({ ordenDePedido, mostrarNotificacion, puedeGener
     if (!procesando) setPedido(null)
   }
 
-  const orden = pedido ? ordenDePedido(pedido.id) : undefined
+  const ordenes = useSyncExternalStore(ordenesService.suscribir, ordenesService.obtener)
+  const previas = pedido ? ordenesService.ordenesDePedido(pedido.id, ordenes) : []
+  const orden = previas.find((o) => o.estado !== 'completado')
+  const completadas = previas.filter((o) => o.estado === 'completado')
   const items = pedido?.items ?? []
-  const fabricables = items.filter((i) => recetas[i.nombre]?.length)
+  const fabricables = faltantesDelPedido(items.filter((i) => recetas[i.nombre]?.length), completadas)
   const omitidos = items.filter((i) => !recetas[i.nombre]?.length)
 
   const motivos = pedido ? motivosBloqueoOrden(pedido, puedeGenerar) : []
-  if (pedido && items.length > 0 && fabricables.length === 0) {
+  if (pedido && completadas.length > 0 && fabricables.length === 0) {
+    motivos.push('Ya se produjo todo lo del pedido.')
+  } else if (pedido && items.length > 0 && fabricables.length === 0) {
     motivos.push('Ningún producto del pedido se fabrica en la panadería (o no tiene receta).')
   }
 
@@ -60,6 +67,7 @@ export function useGenerarOrden({ ordenDePedido, mostrarNotificacion, puedeGener
     omitidos,
     tiempos: ordenesService.tiempos,
     resumen: calcularResumenFinanciero(pedido),
+    completadas,
     procesando,
     error,
     abrir,

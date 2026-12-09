@@ -4,14 +4,16 @@ import { ConflictError, ValidationError } from '../shared/errors.js'
 // Estados: pendiente → pago parcial → en proceso → completado. "anulado" es final; una venta
 // completada solo puede anularse. El stock del producto se descuenta al registrar la venta y vuelve al anularla.
 export const ESTADOS_VENTA = ['pendiente', 'pago parcial', 'en proceso', 'completado', 'anulado']
+// Ventas del panel y de la página: solo pendiente → completado, y anulado (los otros son de los pedidos)
+export const ESTADOS_VENTA_DIRECTA = ['pendiente', 'completado', 'anulado']
 export const ESTADO_ANULADO = 'anulado'
 export const METODOS_PAGO = ['efectivo', 'tarjeta', 'transferencia']
 export const CANALES = Object.freeze({ PAGINA: 'pagina', PRESENCIAL: 'presencial', ENCARGO: 'encargo' })
 export const MAX_LINEAS_VENTA = 50
 export const MAX_CANTIDAD_VENTA = 10_000
 
-export const esTransicionValida = (actual, nuevo) => {
-  if (!ESTADOS_VENTA.includes(nuevo) || actual === nuevo || actual === ESTADO_ANULADO) return false
+export const esTransicionValida = (actual, nuevo, estados = ESTADOS_VENTA) => {
+  if (!estados.includes(nuevo) || actual === nuevo || actual === ESTADO_ANULADO) return false
   if (actual === 'completado') return nuevo === ESTADO_ANULADO
   return true
 }
