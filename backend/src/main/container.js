@@ -14,6 +14,7 @@ import { AlmacenArchivosDisco, AlmacenArchivosMemoria, AlmacenArchivosSupabase }
 
 import { CrearProducto } from '../application/productos/CrearProducto.js'
 import { ListarProductos } from '../application/productos/ListarProductos.js'
+import { ListarCatalogoTienda } from '../application/productos/ListarCatalogoTienda.js'
 import { ObtenerProducto } from '../application/productos/ObtenerProducto.js'
 import { ActualizarProducto } from '../application/productos/ActualizarProducto.js'
 import { CambiarEstadoProducto } from '../application/productos/CambiarEstadoProducto.js'
@@ -106,6 +107,9 @@ export async function buildContainer(overrides = {}) {
     cambiarEstadoProducto: new CambiarEstadoProducto({ productoRepository }),
     eliminarProducto: new EliminarProducto({ productoRepository }),
   }
+  const tienda = overrides.tienda ?? {
+    listarCatalogoTienda: new ListarCatalogoTienda({ productoRepository }),
+  }
 
   // Órdenes de producción (fase 4.6). En memoria, los lotes y el stock viven en los repositorios de insumos y productos.
   const ordenRepository = overrides.ordenRepository ??
@@ -146,6 +150,7 @@ export async function buildContainer(overrides = {}) {
     tokenService,
     usuarioRepository,
     productos,
+    tienda,
     clientes,
     clienteRepository,
     empleados,

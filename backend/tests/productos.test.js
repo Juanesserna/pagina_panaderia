@@ -87,6 +87,38 @@ function pruebas(nombre, crear, { skip } = {}) {
       assert.equal((await request(app).get('/api/productos')).status, 401)
     })
 
+    test('Tienda: catálogo público sin sesión, solo lo que se puede comprar y sin datos internos', async () => {
+      const enVenta = (await crearProd({ nombre: n('Tienda en venta'), precio: 5000 })).body
+      const pocoStock = (await crearProd({ nombre: n('Tienda stock bajo'), precio: 5000, stockMinimo: 10 })).body
+      const agotado = (await crearProd({ nombre: n('Tienda agotado'), precio: 5000 })).body
+      const inactivo = (await crearProd({ nombre: n('Tienda inactivo'), precio: 5000 })).body
+      const reventa = (await crearProd({ nombre: n('Tienda reventa'), precio: 5000, requiereProduccion: false, tiempoProduccion: null })).body
+      const noVendible = await masa('Tienda masa')
+      await ponerStock(enVenta.id, 20)
+      await ponerStock(pocoStock.id, 3)
+      await ponerStock(inactivo.id, 20)
+      await ponerStock(reventa.id, 20)
+      await ponerStock(noVendible.id, 20)
+      assert.equal((await api.patch(`/api/productos/${inactivo.id}/estado`, { estado: 'INACTIVO' })).status, 200)
+
+      const r = await request(app).get('/api/tienda/productos')
+      assert.equal(r.status, 200)
+      const ids = r.body.map((p) => p.id)
+      assert.ok(ids.includes(enVenta.id))
+      assert.ok(ids.includes(pocoStock.id))
+      for (const fuera of [agotado, inactivo, reventa, noVendible]) assert.ok(!ids.includes(fuera.id), fuera.nombre)
+
+      const visto = r.body.find((p) => p.id === enVenta.id)
+      assert.deepEqual(Object.keys(visto).sort(), ['categoria', 'id', 'idCategoria', 'imagen', 'nombre', 'precio', 'unidadMedida'])
+      assert.equal(visto.precio, 5000)
+      assert.equal(visto.categoria, categoria.nombre)
+    })
+
+    test('Tienda: el resto de la API sigue pidiendo sesión', async () => {
+      assert.equal((await request(app).get('/api/tienda/otra')).status, 401)
+      assert.equal((await request(app).get(`/api/productos/1`)).status, 401)
+    })
+
     test('Crear: nace con stock 0 (Agotado), con categoría por id y su nombre', async () => {
       const r = await crearProd({ nombre: n('Pan Integral'), precio: 4000 })
       assert.equal(r.status, 201)
