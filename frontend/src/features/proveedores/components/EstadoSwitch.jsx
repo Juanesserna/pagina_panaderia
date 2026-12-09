@@ -52,6 +52,7 @@ export function EstadoSwitch({ activo, onChange, nombre }) {
       <PillSwitch
         checked={activo}
         onChange={onChange}
+        disabled={!onChange}
         slotProps={{ input: { 'aria-label': `Cambiar estado de ${nombre}` } }}
       />
       <Typography variant="subtitle2" sx={{ minWidth: 52, color: activo ? 'success.main' : 'text.secondary' }}>

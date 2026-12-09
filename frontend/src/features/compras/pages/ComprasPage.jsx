@@ -4,6 +4,7 @@ import { Pagination } from '@shared/ui'
 import { PAGE_SIZE, ESTADO } from '../constants/compras.constants'
 import { useCompras } from '../hooks/useCompras'
 import { NotificacionesContainer, useNotificaciones } from '@shared/notifications'
+import { usePuede } from '@features/auth/services/authService'
 import { exportarComprasExcel, exportarComprasPDF } from '../utils/comprasExport'
 import { CambiarEstadoModal } from '../components/CambiarEstadoModal'
 import { ComprasKpis } from '../components/ComprasKpis'
@@ -18,6 +19,7 @@ import { NuevaCompraModal } from '../components/NuevaCompraModal'
 // los datos en services/ y cada bloque visual en components/.
 export default function ComprasPage() {
   const c = useCompras()
+  const puedeCompras = usePuede('Compras')
   const { notificaciones, mostrarNotificacion: notificar, cerrarNotificacion } = useNotificaciones()
 
   const [mostrarFiltros, setMostrarFiltros] = useState(false)
@@ -103,7 +105,7 @@ export default function ComprasPage() {
         <ComprasToolbar
           busqueda={c.busqueda}
           onBusquedaChange={c.cambiarBusqueda}
-          onNueva={() => abrir('nueva')}
+          onNueva={puedeCompras('Crear') ? () => abrir('nueva') : undefined}
           onExportar={() => setExportarAbierto(true)}
           onToggleFiltros={() => setMostrarFiltros((v) => !v)}
           cantidadFiltros={c.cantidadFiltros}
@@ -129,7 +131,7 @@ export default function ComprasPage() {
           onOrdenar={c.alternarOrden}
           mensajeVacio={mensajeVacio}
           onVer={(compra) => abrir('ver', compra)}
-          onCambiarEstado={(compra) => abrir('estado', compra)}
+          onCambiarEstado={puedeCompras('Cambiar estado') ? (compra) => abrir('estado', compra) : undefined}
         />
 
         <Box sx={{ px: 2.5, borderTop: '1px solid', borderColor: 'divider' }}>

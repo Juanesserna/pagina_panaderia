@@ -138,17 +138,16 @@ export function LoginModal({
     executeAction(action)
   }
   const handleSubmit = (event) => {
-    return auth.handleSubmit(event, async ({ documentNumber, documentType }) => {
+    return auth.handleSubmit(event, async ({ documentNumber, documentType, email, password }) => {
       if (register && await buscarClientePorDocumento(documentNumber, documentType)) {
         // La vinculación pública requiere verificar la identidad en el backend.
         auth.setErrorDocumento('Ya existe un cliente con ese tipo y número de documento.')
         auth.setNotice('validacion')
         return
       }
-      // Flujo simulado existente.
-      // Pendiente de conexión con el backend.
+      // El login del panel es real (4.9a); el registro de clientes sigue simulado hasta la 4.9c.
       if (onSuccess) {
-        await onSuccess({ registro: register })
+        await onSuccess({ registro: register, email, password })
       } else {
         onClose()
       }

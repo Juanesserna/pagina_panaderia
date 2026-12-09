@@ -14,18 +14,20 @@ export default function EstadoProducto({ producto, onCambiarEstado }) {
           {producto.estado}
         </StatusBadge>
       </Box>
-      <IconButton
-        size="small"
-        title="Cambiar estado"
-        aria-label="Cambiar estado"
-        onClick={(e) => {
-          e.stopPropagation()
-          onCambiarEstado?.(producto)
-        }}
-        sx={{ color: 'text.secondary' }}
-      >
-        <IconToggleRight size={15} />
-      </IconButton>
+      {onCambiarEstado && (
+        <IconButton
+          size="small"
+          title="Cambiar estado"
+          aria-label="Cambiar estado"
+          onClick={(e) => {
+            e.stopPropagation()
+            onCambiarEstado(producto)
+          }}
+          sx={{ color: 'text.secondary' }}
+        >
+          <IconToggleRight size={15} />
+        </IconButton>
+      )}
     </Stack>
   )
 }

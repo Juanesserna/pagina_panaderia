@@ -2,10 +2,11 @@ import { Box, Stack, Typography, IconButton } from '@mui/material'
 import { IconEye, IconPencil, IconTrash, IconToggleRight } from '@tabler/icons-react'
 import { DataTable, Pagination, StatusBadge } from '@shared/ui'
 import { PAGE_SIZE, estadoVariant } from '@features/produccion/constants/produccion.constants'
-import { cap, documentoGenerador, esAdministrador, esEstadoFinal, motivoNoEliminable, nombreOrigen, textoFechaFabricacion } from '@features/produccion/utils/produccionHelpers'
+import { cap, documentoGenerador, esEstadoFinal, motivoNoEliminable, nombreOrigen, textoFechaFabricacion } from '@features/produccion/utils/produccionHelpers'
 import IndicadorRetraso from '@features/produccion/components/common/IndicadorRetraso'
 
-export default function OrdenesTable({ ordenes, usuario, ahora, page, total, onPageChange, sortKey, sortDir, onSort, onVerDetalle, onEditar, onEliminar, onCancelar }) {
+// Sin el permiso, el botón de la acción no se muestra (el handler llega undefined)
+export default function OrdenesTable({ ordenes, ahora, page, total, onPageChange, sortKey, sortDir, onSort, onVerDetalle, onEditar, onEliminar, onCancelar }) {
   const columns = [
     {
       key: 'id',
@@ -44,11 +45,7 @@ export default function OrdenesTable({ ordenes, usuario, ahora, page, total, onP
       key: 'estado',
       header: 'Estado',
       accessor: (r) => {
-        const motivoBloqueo = esEstadoFinal(r.estado)
-          ? 'Estado final, no editable'
-          : esAdministrador(usuario)
-            ? null
-            : 'Solo el administrador puede cancelar órdenes'
+        const motivoBloqueo = esEstadoFinal(r.estado) ? 'Estado final, no editable' : null
         return (
           <Stack direction="row" spacing={0.75} sx={{ alignItems: 'center' }}>
             <Stack spacing={0.5} sx={{ alignItems: 'flex-start' }}>
@@ -57,20 +54,22 @@ export default function OrdenesTable({ ordenes, usuario, ahora, page, total, onP
               </StatusBadge>
               <IndicadorRetraso orden={r} ahora={ahora} />
             </Stack>
-            <Box component="span" title={motivoBloqueo ?? 'Cambiar estado (cancelar orden)'}>
-              <IconButton
-                size="small"
-                aria-label="Cambiar estado"
-                disabled={Boolean(motivoBloqueo)}
-                onClick={(e) => {
-                  e.stopPropagation()
-                  onCancelar(r)
-                }}
-                sx={{ color: 'text.secondary' }}
-              >
-                <IconToggleRight size={16} />
-              </IconButton>
-            </Box>
+            {onCancelar && (
+              <Box component="span" title={motivoBloqueo ?? 'Cambiar estado (cancelar orden)'}>
+                <IconButton
+                  size="small"
+                  aria-label="Cambiar estado"
+                  disabled={Boolean(motivoBloqueo)}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    onCancelar(r)
+                  }}
+                  sx={{ color: 'text.secondary' }}
+                >
+                  <IconToggleRight size={16} />
+                </IconButton>
+              </Box>
+            )}
           </Stack>
         )
       },
@@ -81,9 +80,7 @@ export default function OrdenesTable({ ordenes, usuario, ahora, page, total, onP
       align: 'right',
       accessor: (r) => {
         const bloqueado = esEstadoFinal(r.estado)
-        const motivoBloqueo = esAdministrador(usuario)
-          ? motivoNoEliminable(r)
-          : 'Solo el administrador puede eliminar órdenes'
+        const motivoBloqueo = motivoNoEliminable(r)
         return (
           <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center', justifyContent: 'flex-end' }}>
             <IconButton
@@ -97,33 +94,37 @@ export default function OrdenesTable({ ordenes, usuario, ahora, page, total, onP
             >
               <IconEye size={15} />
             </IconButton>
-            <IconButton
-              size="small"
-              disabled={bloqueado}
-              title={bloqueado ? 'Esta orden ya no se puede editar' : 'Editar orden'}
-              onClick={(e) => {
-                e.stopPropagation()
-                onEditar(r)
-              }}
-              sx={{ color: 'text.secondary' }}
-            >
-              <IconPencil size={15} />
-            </IconButton>
-            {/* El title va en el span: un IconButton deshabilitado no muestra su tooltip */}
-            <Box component="span" title={motivoBloqueo ?? 'Eliminar orden'}>
+            {onEditar && (
               <IconButton
                 size="small"
-                aria-label="Eliminar orden"
-                disabled={Boolean(motivoBloqueo)}
+                disabled={bloqueado}
+                title={bloqueado ? 'Esta orden ya no se puede editar' : 'Editar orden'}
                 onClick={(e) => {
                   e.stopPropagation()
-                  onEliminar(r.id)
+                  onEditar(r)
                 }}
-                sx={{ color: 'error.main' }}
+                sx={{ color: 'text.secondary' }}
               >
-                <IconTrash size={15} />
+                <IconPencil size={15} />
               </IconButton>
-            </Box>
+            )}
+            {/* El title va en el span: un IconButton deshabilitado no muestra su tooltip */}
+            {onEliminar && (
+              <Box component="span" title={motivoBloqueo ?? 'Eliminar orden'}>
+                <IconButton
+                  size="small"
+                  aria-label="Eliminar orden"
+                  disabled={Boolean(motivoBloqueo)}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    onEliminar(r.id)
+                  }}
+                  sx={{ color: 'error.main' }}
+                >
+                  <IconTrash size={15} />
+                </IconButton>
+              </Box>
+            )}
           </Stack>
         )
       },

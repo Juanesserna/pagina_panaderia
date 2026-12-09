@@ -50,18 +50,20 @@ export function getPedidosColumns({ ordenDePedido, onCambiarEstado, onPagos, onV
             <StatusBadge variant={estadoVariant[r.estado]} dot>
               {cap(r.estado)}
             </StatusBadge>
-            <IconButton
-              size="small"
-              disabled={bloqueado}
-              title={bloqueado ? 'Un pedido anulado no se puede modificar' : 'Cambiar estado'}
-              onClick={(e) => {
-                e.stopPropagation()
-                onCambiarEstado(r)
-              }}
-              sx={{ color: bloqueado ? 'text.disabled' : 'text.secondary' }}
-            >
-              <IconToggleRight size={16} />
-            </IconButton>
+            {onCambiarEstado && (
+              <IconButton
+                size="small"
+                disabled={bloqueado}
+                title={bloqueado ? 'Un pedido anulado no se puede modificar' : 'Cambiar estado'}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  onCambiarEstado(r)
+                }}
+                sx={{ color: bloqueado ? 'text.disabled' : 'text.secondary' }}
+              >
+                <IconToggleRight size={16} />
+              </IconButton>
+            )}
           </Stack>
         )
       },
@@ -103,17 +105,19 @@ export function getPedidosColumns({ ordenDePedido, onCambiarEstado, onPagos, onV
                 <IconToolsKitchen2 size={16} />
               </IconButton>
             </Box>
-            <Button
-              variant="ghost"
-              size="sm"
-              leftIcon={<IconReceipt size={12} />}
-              onClick={(e) => {
-                e.stopPropagation()
-                onPagos(r)
-              }}
-            >
-              Abonos
-            </Button>
+            {onPagos && (
+              <Button
+                variant="ghost"
+                size="sm"
+                leftIcon={<IconReceipt size={12} />}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  onPagos(r)
+                }}
+              >
+                Abonos
+              </Button>
+            )}
             <Button
               variant="ghost"
               size="sm"

@@ -5,7 +5,8 @@ import { motivoBloqueoPago, obtenerNombreCliente } from '../../utils/pedidosHelp
 import FilterLabel from '../FilterLabel'
 import PagoSlotPedido from './PagoSlotPedido'
 
-export default function PagosPedidoModal({ pagos }) {
+// puedeRegistrar: permiso "Registrar abonos"; sin él, los abonos solo se consultan
+export default function PagosPedidoModal({ pagos, puedeRegistrar }) {
   const {
     abierto,
     pedido,
@@ -90,7 +91,7 @@ export default function PagosPedidoModal({ pagos }) {
                 montoPorPago={montoPorPago}
                 abono={comprobanteDeSlot(slot)}
                 bloqueado={pedido.estado === 'anulado' || subiendo || (slot === 2 && !comprobanteDeSlot(1))}
-                onSubir={solicitarComprobante}
+                onSubir={puedeRegistrar ? solicitarComprobante : undefined}
               />
             ))}
           </Box>

@@ -4,7 +4,7 @@ import helmet from 'helmet'
 import rateLimit from 'express-rate-limit'
 import { config } from './config.js'
 import { buildContainer } from './container.js'
-import { authRouter } from '../presentation/http/auth.routes.js'
+import { authRouter, miCuentaRouter } from '../presentation/http/auth.routes.js'
 import { ventasRouter } from '../presentation/http/ventas.routes.js'
 import { pedidosRouter } from '../presentation/http/pedidos.routes.js'
 import { productosRouter } from '../presentation/http/productos.routes.js'
@@ -40,11 +40,14 @@ export async function createApp(container) {
     res.status(ok ? 200 : 503).json({ status: ok ? 'ok' : 'error' })
   })
 
-  const limiteLogin = rateLimit({ windowMs: 15 * 60_000, limit: 10, skipSuccessfulRequests: true, standardHeaders: true, legacyHeaders: false })
-  app.use('/api/auth', limiteLogin, authRouter(c.auth))
+  // 10 intentos fallidos cada 15 minutos por IP: login y cambio de contraseña
+  const limiteIntentos = rateLimit({ windowMs: 15 * 60_000, limit: 10, skipSuccessfulRequests: true, standardHeaders: true, legacyHeaders: false })
+  app.use('/api/auth', authRouter(c.auth, { limiteIntentos }))
 
   app.use('/api', rateLimit({ windowMs: 60_000, limit: 300, standardHeaders: true, legacyHeaders: false }))
-  app.use('/api', requireAuth(c.tokenService)) // todo lo de abajo exige JWT
+  app.use('/api', requireAuth(c.tokenService, c.auth)) // todo lo de abajo exige JWT y una cuenta activa
+
+  app.use('/api/auth/me', miCuentaRouter(c.auth, { limiteIntentos }))
 
   app.get('/api/catalogos/unidades', async (_q, res, next) => c.catalogoRepository.unidades().then((d) => res.json(d), next))
   app.get('/api/catalogos/franjas', async (_q, res, next) => c.catalogoRepository.franjas().then((d) => res.json(d), next))

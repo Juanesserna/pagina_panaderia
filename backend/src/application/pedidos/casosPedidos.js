@@ -25,7 +25,7 @@ export function crearCasosPedidos({
 }) {
   const comun = crearComunVentas({
     repo, productoRepository, usuarioRepository, almacenArchivos, reloj,
-    nombre: 'pedido', canales: [CANALES.ENCARGO],
+    nombre: 'pedido', canales: [CANALES.ENCARGO], permisoAnular: ['Pedidos', 'Cambiar estado'],
   })
 
   // Órdenes del pedido que siguen abiertas (ni completadas ni canceladas)

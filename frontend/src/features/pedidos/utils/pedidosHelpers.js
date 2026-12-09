@@ -34,10 +34,6 @@ export const errorEntrega = (fecha, hora, ahora = Date.now()) => {
   return entrega.getTime() <= ahora ? 'La entrega debe ser posterior a este momento' : null
 }
 
-// ---------- Seguridad ----------
-
-export const esAdministrador = (usuario) => ['admin', 'gerente'].includes((usuario?.rol || '').toLowerCase())
-
 // Tarea 4: Bloqueo estricto si está Anulado
 export const esTransicionValida = (estadoActual, nuevoEstado) => {
   if (estadoActual === nuevoEstado) return true
@@ -124,10 +120,11 @@ export const motivoBloqueoPago = (pedido) => {
 export const estaCerrado = (pedido) => pedido.estado === 'anulado' || pedido.estado === 'completado'
 
 // Todos los motivos por los que no se puede generar la orden de producción de un pedido.
-export const motivosBloqueoOrden = (pedido, usuario) => {
+// puedeGenerar: permiso "Generar orden de producción" de la sesión
+export const motivosBloqueoOrden = (pedido, puedeGenerar) => {
   if (estaCerrado(pedido)) return [`El pedido está ${pedido.estado}.`]
   const motivos = []
-  if (!esAdministrador(usuario)) motivos.push('Solo el administrador puede generar órdenes de producción.')
+  if (!puedeGenerar) motivos.push('Tu rol no puede generar órdenes de producción.')
   if (!pedido.items?.length) motivos.push('El pedido no tiene productos detallados.')
   if (!textoEntrega(pedido)) motivos.push('El pedido no tiene fecha de entrega.')
   const pago = motivoBloqueoPago(pedido)
@@ -136,8 +133,9 @@ export const motivosBloqueoOrden = (pedido, usuario) => {
 }
 
 // Motivo por el que un estado no se puede elegir en el modal, o null.
-export const motivoBloqueoEstado = (pedido, estado, usuario) => {
+// puedeAnular: permiso "Cambiar estado" de Pedidos (anular pide además la contraseña)
+export const motivoBloqueoEstado = (pedido, estado, puedeAnular) => {
   if (estado === pedido.estado) return null
-  if (estado === 'anulado' && !esAdministrador(usuario)) return 'Solo el Administrador o Gerente puede anular pedidos'
+  if (estado === 'anulado' && !puedeAnular) return 'Tu rol no puede anular pedidos'
   return requierePagoMinimo(estado) ? motivoBloqueoPago(pedido) : null
 }

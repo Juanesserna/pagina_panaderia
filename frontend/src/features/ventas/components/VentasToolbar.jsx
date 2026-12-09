@@ -18,9 +18,11 @@ export default function VentasToolbar({
       </Typography>
       <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1.25 }}>
         <SearchInput placeholder="Buscar pedido o cliente…" value={search} onChange={(e) => onSearchChange(e.target.value)} />
-        <Button size="toolbar" leftIcon={<IconPlus size={13} />} onClick={onNuevaVenta}>
-          Nueva venta
-        </Button>
+        {onNuevaVenta && (
+          <Button size="toolbar" leftIcon={<IconPlus size={13} />} onClick={onNuevaVenta}>
+            Nueva venta
+          </Button>
+        )}
         <Button
           variant={filtrosActivos ? 'primary' : 'secondary'}
           size="toolbar"

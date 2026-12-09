@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import { z } from 'zod'
 import { validar } from './validar.js'
-import { requireRol } from './auth.middleware.js'
+import { puede } from './auth.middleware.js'
 import { ESTADOS_COMPRA, MAX_LINEAS } from '../../domain/compras/Compra.js'
 
 // API de compras. Una compra solo se registra o se anula: no se edita ni se elimina.
@@ -36,17 +36,18 @@ const estadoBody = z.object({ estado: z.literal(ESTADOS_COMPRA.ANULADA) }).stric
 
 export function comprasRouter(casos) {
   const r = Router()
+  const ver = puede('Compras', 'Buscar')
   const wrap = (fn) => (req, res, next) => fn(req, res).catch(next)
 
-  r.get('/', wrap(async (_req, res) => res.json(await casos.listar())))
+  r.get('/', ver, wrap(async (_req, res) => res.json(await casos.listar())))
 
-  r.get('/:id', validar(idParam, 'params'), wrap(async (req, res) => res.json(await casos.obtener(req.params.id))))
+  r.get('/:id', ver, validar(idParam, 'params'), wrap(async (req, res) => res.json(await casos.obtener(req.params.id))))
 
-  r.post('/', requireRol('admin'), validar(registrarBody), wrap(async (req, res) => {
+  r.post('/', puede('Compras', 'Crear'), validar(registrarBody), wrap(async (req, res) => {
     res.status(201).json(await casos.registrar(req.body))
   }))
 
-  r.patch('/:id/estado', requireRol('admin'), validar(idParam, 'params'), validar(estadoBody), wrap(async (req, res) => {
+  r.patch('/:id/estado', puede('Compras', 'Cambiar estado'), validar(idParam, 'params'), validar(estadoBody), wrap(async (req, res) => {
     res.json(await casos.anular(req.params.id))
   }))
 

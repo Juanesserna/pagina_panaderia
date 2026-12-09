@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import { z } from 'zod'
 import { validar } from './validar.js'
-import { requireRol } from './auth.middleware.js'
+import { puede, requirePermiso } from './auth.middleware.js'
 
 // API de clientes: pantalla de Clientes y formularios de Ventas y Pedidos.
 // Respuesta: { id, nombre, tipoDocumento, numeroDocumento, generico, idUsuario }
@@ -20,21 +20,23 @@ const datosBody = z.object({
 export function clientesRouter(casos) {
   const r = Router()
   const wrap = (fn) => (req, res, next) => fn(req, res).catch(next)
-  const gestiona = requireRol('admin', 'vendedor')
+  // Ventas y Pedidos buscan y crean clientes desde sus formularios
+  const busca = requirePermiso(['Clientes', 'Buscar'], ['Ventas', 'Crear venta'], ['Pedidos', 'Crear pedido'])
+  const crea = requirePermiso(['Clientes', 'Crear'], ['Ventas', 'Crear venta'], ['Pedidos', 'Crear pedido'])
 
   // Búsqueda para los formularios (el genérico va primero)
-  r.get('/', validar(buscarQuery, 'query'), wrap(async (req, res) => res.json(await casos.buscar(req.query))))
+  r.get('/', busca, validar(buscarQuery, 'query'), wrap(async (req, res) => res.json(await casos.buscar(req.query))))
 
   // Listado completo de la pantalla de Clientes (sin el genérico)
-  r.get('/listado', gestiona, wrap(async (_req, res) => res.json(await casos.listar())))
+  r.get('/listado', puede('Clientes', 'Buscar'), wrap(async (_req, res) => res.json(await casos.listar())))
 
-  r.get('/:id', validar(idParam, 'params'), wrap(async (req, res) => res.json(await casos.obtener(req.params.id))))
+  r.get('/:id', busca, validar(idParam, 'params'), wrap(async (req, res) => res.json(await casos.obtener(req.params.id))))
 
-  r.post('/', gestiona, validar(datosBody), wrap(async (req, res) => {
+  r.post('/', crea, validar(datosBody), wrap(async (req, res) => {
     res.status(201).json(await casos.crear(req.body))
   }))
 
-  r.put('/:id', gestiona, validar(idParam, 'params'), validar(datosBody), wrap(async (req, res) => {
+  r.put('/:id', puede('Clientes', 'Editar'), validar(idParam, 'params'), validar(datosBody), wrap(async (req, res) => {
     res.json(await casos.actualizar(req.params.id, req.body))
   }))
 

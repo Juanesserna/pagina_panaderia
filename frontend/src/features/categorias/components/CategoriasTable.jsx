@@ -133,9 +133,11 @@ export default function CategoriasTable({
                 <Typography variant="body1" color="text.secondary" sx={{ mb: 1 }}>
                   Aún no hay categorías
                 </Typography>
-                <Button size="small" variant="primary" onClick={onCrear}>
-                  Crear categoría
-                </Button>
+                {onCrear && (
+                  <Button size="small" variant="primary" onClick={onCrear}>
+                    Crear categoría
+                  </Button>
+                )}
               </TableCell>
             </TableRow>
           ) : estaVacio ? (

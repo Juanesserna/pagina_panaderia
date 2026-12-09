@@ -24,30 +24,10 @@ export class ApiError extends Error {
 export const guardarToken = (token) => localStorage.setItem(CLAVE_TOKEN, token)
 export const borrarToken = () => localStorage.removeItem(CLAVE_TOKEN)
 const leerToken = () => localStorage.getItem(CLAVE_TOKEN)
+export const hayToken = () => typeof localStorage !== 'undefined' && Boolean(leerToken())
 
-// SOLO DESARROLLO, TEMPORAL: el login del frontend todavía es simulado y no guarda token.
-// Mientras tanto se pide uno al backend con el usuario de prueba (SEED_ADMIN_* de backend/.env).
-// Se elimina cuando se conecte el login real (fase 4.9).
-const CREDENCIALES_DEV = { email: 'admin@alhorno.local', password: 'cambiar_en_local' }
-let tokenEnCamino = null
-function pedirTokenDev() {
-  if (!import.meta.env.DEV) return Promise.resolve(null)
-  tokenEnCamino ??= fetch(`${BASE}/auth/login`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(CREDENCIALES_DEV),
-  })
-    .then((r) => (r.ok ? r.json() : null))
-    .then((d) => {
-      if (d?.token) guardarToken(d.token)
-      return d?.token ?? null
-    })
-    .catch(() => null)
-    .finally(() => {
-      tokenEnCamino = null
-    })
-  return tokenEnCamino
-}
+// Se emite cuando el backend rechaza el token (vencido o cuenta desactivada): la sesión se cierra
+export const EVENTO_SESION_TERMINADA = 'alhorno-sesion-terminada'
 
 async function enviar(metodo, ruta, cuerpo) {
   const headers = { Accept: 'application/json' }
@@ -66,11 +46,12 @@ async function enviar(metodo, ruta, cuerpo) {
 }
 
 async function pedir(metodo, ruta, cuerpo) {
-  if (!leerToken()) await pedirTokenDev()
-  let res = await enviar(metodo, ruta, cuerpo)
-  if (res.status === 401 && import.meta.env.DEV) {
+  const res = await enviar(metodo, ruta, cuerpo)
+  // En el login, 401 es "correo o contraseña incorrectos" (mensaje del backend), no una sesión vencida
+  const esLogin = ruta === '/auth/login'
+  if (res.status === 401 && !esLogin && leerToken()) {
     borrarToken()
-    if (await pedirTokenDev()) res = await enviar(metodo, ruta, cuerpo)
+    window.dispatchEvent(new Event(EVENTO_SESION_TERMINADA))
   }
   if (res.status === 204) return null
 
@@ -79,8 +60,9 @@ async function pedir(metodo, ruta, cuerpo) {
     // Si son errores de validación, se muestra el primero (es el más útil para el usuario)
     const detalle = Array.isArray(datos?.details) ? datos.details[0]?.mensaje : null
     const mensaje =
-      res.status === 401 ? 'Tu sesión terminó. Vuelve a iniciar sesión.'
+      res.status === 401 && !esLogin ? 'Tu sesión terminó. Vuelve a iniciar sesión.'
         : res.status === 403 ? 'No tienes permiso para hacer esto.'
+          : res.status === 429 ? 'Demasiados intentos. Espera unos minutos e intenta de nuevo.'
           : res.status >= 500 ? 'Ocurrió un error en el servidor. Intenta de nuevo.'
             : detalle ?? datos?.message ?? 'No se pudo completar la acción.'
     throw new ApiError(mensaje, { status: res.status, code: datos?.code, details: datos?.details })

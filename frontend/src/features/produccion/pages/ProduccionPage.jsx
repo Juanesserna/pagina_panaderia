@@ -18,10 +18,12 @@ import { useRegistroSolicitado } from '@shared/hooks/useRegistroSolicitado'
 import OrdenFormModal from '@features/produccion/components/modals/OrdenFormModal'
 import CambiarEstadoModal from '@features/produccion/components/modals/CambiarEstadoModal'
 import EliminarOrdenModal from '@features/produccion/components/modals/EliminarOrdenModal'
+import { usePuede } from '@features/auth/services/authService'
 
 export default function ProduccionPage() {
-  const { ordenes, cargando, errorCarga, usuario, crearOrden, actualizarOrden, cambiarEstadoProducto, cancelarOrden, eliminarOrden } = useOrdenes()
+  const { ordenes, cargando, errorCarga, crearOrden, actualizarOrden, cambiarEstadoProducto, cancelarOrden, eliminarOrden } = useOrdenes()
   const { catalogo, idsProductos, recetas, tiempos, unidades } = useCatalogoProductos()
+  const puedeProduccion = usePuede('Producción')
   const ahora = useAhora()
   const { empleados } = useEmpleados()
   const filtros = useOrdenesFiltros(ordenes, ahora)
@@ -64,7 +66,7 @@ export default function ProduccionPage() {
         <ProduccionToolbar
           search={filtros.search}
           onSearchChange={filtros.setSearch}
-          onNuevaOrden={form.abrirNueva}
+          onNuevaOrden={puedeProduccion('Crear') ? form.abrirNueva : undefined}
           filtrosActivos={filtros.filtrosActivos}
           cantidadFiltrosActivos={filtros.cantidadFiltrosActivos}
           onToggleFiltros={() => setShowFiltros((v) => !v)}
@@ -78,7 +80,6 @@ export default function ProduccionPage() {
         )}
         <OrdenesTable
           ordenes={filtros.paginated}
-          usuario={usuario}
           ahora={ahora}
           page={filtros.page}
           total={filtros.total}
@@ -87,9 +88,9 @@ export default function ProduccionPage() {
           sortDir={filtros.sortDir}
           onSort={filtros.handleSort}
           onVerDetalle={handleVerDetalle}
-          onEditar={form.abrirEditar}
-          onEliminar={eliminacion.abrir}
-          onCancelar={cambio.abrirCancelacion}
+          onEditar={puedeProduccion('Editar') ? form.abrirEditar : undefined}
+          onEliminar={puedeProduccion('Eliminar') ? eliminacion.abrir : undefined}
+          onCancelar={puedeProduccion('Editar') ? cambio.abrirCancelacion : undefined}
         />
       </Box>
 
@@ -100,7 +101,7 @@ export default function ProduccionPage() {
         recetas={recetas}
         ahora={ahora}
         empleados={empleados}
-        onCambiarEstado={cambio.abrirProducto}
+        onCambiarEstado={puedeProduccion('Cambiar estado') ? cambio.abrirProducto : undefined}
       />
 
       <OrdenFormModal form={form} onConfirmar={handleConfirmarOrden} />

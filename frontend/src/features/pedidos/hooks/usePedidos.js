@@ -2,10 +2,6 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import { pedidosService } from '../services/pedidosService'
 import { esTransicionValida, motivoBloqueoPago, requierePagoMinimo } from '../utils/pedidosHelpers'
 
-// TEMPORAL: hasta el login real (4.9) el panel trabaja como administrador; el backend exige ese rol
-// para anular y generar órdenes.
-export const USUARIO = { rol: 'admin' }
-
 // Cada minuto se vuelve a pedir la lista: otras personas también registran pedidos.
 const INTERVALO_RECARGA_MS = 60_000
 

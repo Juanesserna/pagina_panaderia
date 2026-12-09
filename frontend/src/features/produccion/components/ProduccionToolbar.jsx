@@ -20,9 +20,11 @@ export default function ProduccionToolbar({
       <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1.25 }}>
         <SearchInput placeholder="Buscar orden, NIT o producto…" value={search} onChange={(e) => onSearchChange(e.target.value)} />
 
-        <Button size="toolbar" leftIcon={<IconPlus size={13} />} onClick={onNuevaOrden}>
-          Nueva orden
-        </Button>
+        {onNuevaOrden && (
+          <Button size="toolbar" leftIcon={<IconPlus size={13} />} onClick={onNuevaOrden}>
+            Nueva orden
+          </Button>
+        )}
 
         <Button
           variant={filtrosActivos ? 'primary' : 'secondary'}

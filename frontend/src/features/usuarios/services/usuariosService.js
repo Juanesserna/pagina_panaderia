@@ -11,7 +11,10 @@ import {
 } from '../../roles/services/rolesService'
 
 import { normalizarCorreo, validarCampo } from '../../auth/utils/authValidations.js'
-import { getIdCuentaSesion, getRevisionSesion, ID_SESION_SIMULADA, notificarCambioSesion } from '../../auth/services/authService.js'
+import { getIdCuentaSesion, notificarCambioSesion } from '../../auth/services/authService.js'
+
+// TEMPORAL (4.9b): la pantalla Usuarios sigue simulada y protege a la cuenta 1 como si fuera la de la sesión
+const ID_SESION_SIMULADA = 1
 
 import {
   fetchClientes,
@@ -26,8 +29,6 @@ import {
   getEmpleadoPorCuenta,
   tieneCuentaEmpleado,
   vincularUsuarioEmpleado,
-  actualizarTelefonoEmpleado,
-  validarTelefonoEmpleado,
 } from './empleadosSimulados'
 
 const operacionesCuenta = new Set()
@@ -370,42 +371,6 @@ export async function fetchUsuarios() {
   )
 }
 
-function obtenerCuentaSesion() {
-  const id = getIdCuentaSesion()
-  if (id == null) throw new ErrorUsuario('Inicia sesión en el panel para consultar tu perfil.')
-  const usuario = buscarUsuario(id)
-  if (usuario?.estado !== 'Activo') throw new ErrorUsuario('La cuenta de la sesión no está activa o no existe.')
-
-  const cliente = getClientePorCuenta(id)
-  const empleado = getEmpleadoPorCuenta(id)
-  if (Boolean(cliente) === Boolean(empleado) ||
-    (cliente && tieneCuentaEmpleado(id)) || (empleado && tieneCuentaCliente(id))) {
-    throw new ErrorUsuario('La cuenta no tiene una asociación de perfil válida.')
-  }
-
-  const cuenta = mapearUsuario(usuario, cliente ? [cliente] : [], empleado ? [empleado] : [])
-  if (cuenta.estadoRol !== 'Activo' || !esRolCompatible(cuenta.id_rol, cuenta.tipoPerfil)) {
-    throw new ErrorUsuario('El rol de la cuenta no está activo o es incompatible con el perfil.')
-  }
-  if (cuenta.bloqueoPerfil) throw new ErrorUsuario(cuenta.bloqueoPerfil)
-  return cuenta
-}
-
-export function obtenerPrivilegiosCuentaSesion() {
-  try {
-    const cuenta = obtenerCuentaSesion()
-    return cuenta.tipoPerfil === 'Empleado' ? getPrivilegiosPorId(cuenta.id_rol) : {}
-  } catch (error) {
-    if (error instanceof ErrorUsuario) return {}
-    throw error
-  }
-}
-
-export async function getUsuarioActual() {
-  await delay(300)
-  return obtenerCuentaSesion()
-}
-
 // Crea una cuenta vinculada con un perfil existente.
 // El administrador no establece la contraseña del usuario.
 export async function createUsuario(data) {
@@ -505,43 +470,6 @@ async function guardarUsuario(id, data) {
 
 export function updateUsuario(id, data) {
   return conOperacionCuenta(id, idCuenta => guardarUsuario(idCuenta, data))
-}
-
-// Se actualizan exclusivamente los datos de contacto de la cuenta de sesión.
-export function updatePerfil(data) {
-  const id = getIdCuentaSesion()
-  if (id == null) throw new ErrorUsuario('Inicia sesión en el panel para editar tu perfil.')
-  const revision = getRevisionSesion()
-  return conOperacionCuenta(id, async () => {
-    await delay(300)
-    if (getRevisionSesion() !== revision) throw new ErrorUsuario('La sesión cambió. Vuelve a abrir tu perfil.')
-    const cuenta = obtenerCuentaSesion()
-    const campos = cuenta.tipoPerfil === 'Empleado' ? ['email', 'telefono'] : ['email']
-    if (!data || typeof data !== 'object' || Array.isArray(data) ||
-      Object.keys(data).some(campo => !campos.includes(campo))) {
-      throw new ErrorUsuario('La solicitud contiene datos inválidos o campos protegidos.')
-    }
-
-    const email = Object.hasOwn(data, 'email') ? normalizarEmail(data.email) : cuenta.email
-    const errorEmail = validarEmailUsuario(email, cuenta.id)
-    if (errorEmail) throw new ErrorUsuario(errorEmail, 'email')
-
-    const cambiaTelefono = Object.hasOwn(data, 'telefono') &&
-      String(data.telefono ?? '').trim() !== cuenta.telefono
-    if (cambiaTelefono) {
-      const errorTelefono = validarTelefonoEmpleado(data.telefono)
-      if (errorTelefono) throw new ErrorUsuario(errorTelefono, 'telefono')
-    }
-    if (email === cuenta.email && !cambiaTelefono) throw new ErrorUsuario('No hay cambios para guardar.')
-
-    // Ambas escrituras locales se completan sin ceder el control entre ellas.
-    if (cambiaTelefono) actualizarTelefonoEmpleado(cuenta.id_empleado, data.telefono)
-    if (email !== cuenta.email) buscarUsuario(id).email = email
-
-    const actualizado = obtenerCuentaSesion()
-    notificarCambioSesion()
-    return actualizado
-  })
 }
 
 export function cuentaTieneRolCliente(id) {
@@ -665,25 +593,4 @@ export function erroresCambioPassword({ actual, nueva, confirmar }) {
     nueva: errorNueva || (actual === nueva ? 'La nueva contraseña debe ser diferente a la actual.' : ''),
     confirmar: validarCampo('confirmPassword', { confirmPassword: confirmar, password: nueva }, 'register'),
   }
-}
-
-export function cambiarPassword(datos) {
-  const id = getIdCuentaSesion()
-  if (id == null) throw new ErrorUsuario('Inicia sesión en el panel para comprobar los requisitos de contraseña.')
-  const revision = getRevisionSesion()
-  return conOperacionCuenta(id, async () => {
-    await delay(600)
-    if (getRevisionSesion() !== revision) throw new ErrorUsuario('La sesión cambió. Vuelve a abrir tu perfil.')
-    obtenerCuentaSesion()
-    const campos = ['actual', 'nueva', 'confirmar']
-    if (!datos || typeof datos !== 'object' || Array.isArray(datos) ||
-      Object.keys(datos).some(campo => !campos.includes(campo)) ||
-      campos.some(campo => typeof datos[campo] !== 'string')) {
-      throw new ErrorUsuario('Debes completar los tres campos de contraseña sin incluir otros datos.')
-    }
-
-    const error = Object.entries(erroresCambioPassword(datos)).find(([, mensaje]) => mensaje)
-    if (error) throw new ErrorUsuario(error[1], error[0])
-    return { simulado: true }
-  })
 }

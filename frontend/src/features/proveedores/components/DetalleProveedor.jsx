@@ -46,9 +46,11 @@ export function DetalleProveedor({ open, proveedor, onEditar, onCerrar }) {
           <Button variant="ghost" size="sm" onClick={onCerrar}>
             Cerrar
           </Button>
-          <Button variant="primary" size="sm" onClick={onEditar}>
-            Editar proveedor
-          </Button>
+          {onEditar && (
+            <Button variant="primary" size="sm" onClick={onEditar}>
+              Editar proveedor
+            </Button>
+          )}
         </Stack>
       </Box>
     </Modal>

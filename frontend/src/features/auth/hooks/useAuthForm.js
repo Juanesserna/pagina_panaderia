@@ -224,9 +224,10 @@ export default function useAuthForm({
       await action(getPayload())
 
       return true
-    } catch {
+    } catch (error) {
+      // Mensaje del backend (p. ej. "Correo o contraseña incorrectos.") o uno genérico
       setNotice(
-        'No se pudo completar la operación. Inténtalo nuevamente.'
+        error?.message || 'No se pudo completar la operación. Inténtalo nuevamente.'
       )
 
       return false

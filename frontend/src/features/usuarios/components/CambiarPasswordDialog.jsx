@@ -1,6 +1,6 @@
 import { excedeLimitePassword, ERROR_LIMITE_PASSWORD } from '../../auth/utils/authValidations'
 import { validarNavegacion } from '../../../shared/utils/validarNavegacion.js'
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import {
   Box,
   Button,
@@ -83,7 +83,18 @@ const inputSx = {
   },
 }
 
-export default function CambiarPasswordDialog({
+// Al abrir o cerrar, el formulario se monta de nuevo: las contraseñas escritas no se conservan
+export default function CambiarPasswordDialog(props) {
+  const [version, setVersion] = useState(0)
+  const [abiertoAntes, setAbiertoAntes] = useState(props.open)
+  if (props.open !== abiertoAntes) {
+    setAbiertoAntes(props.open)
+    setVersion((v) => v + 1)
+  }
+  return <FormularioCambiarPassword key={version} {...props} />
+}
+
+function FormularioCambiarPassword({
   open,
   onClose,
   onSubmit,
@@ -108,15 +119,6 @@ export default function CambiarPasswordDialog({
   for (const campo of Object.keys(limitesPassword)) {
     if (limitesPassword[campo]) errores[campo] = limitesPassword[campo]
   }
-
-  // Limpia las contraseñas al abrir o cerrar el formulario.
-  useEffect(() => {
-    setLimitesPassword({})
-    setForm({ ...EMPTY_FORM })
-    setMostrar({ ...EMPTY_MOSTRAR })
-    setTocados({})
-    setConfirmacion(null)
-  }, [open])
 
   const marcarCampo = (campo) => {
     setTocados((prev) => ({
@@ -198,7 +200,7 @@ export default function CambiarPasswordDialog({
       }
     } catch (error) {
       onError?.(
-        error instanceof ErrorUsuario ? error.message : 'No se pudieron comprobar los requisitos de contraseña.'
+        error instanceof ErrorUsuario ? error.message : 'No se pudo cambiar la contraseña.'
       )
     } finally {
       enviando.current = false
@@ -258,13 +260,13 @@ export default function CambiarPasswordDialog({
   const esLimpiar = confirmacion === 'limpiar'
 
   const tituloConfirmacion = esGuardar
-    ? '¿Comprobar la nueva contraseña?'
+    ? '¿Cambiar tu contraseña?'
     : esLimpiar
       ? '¿Limpiar el formulario?'
       : '¿Salir sin guardar?'
 
   const descripcionConfirmacion = esGuardar
-    ? 'En esta demostración solo se comprueba que la nueva contraseña cumpla los requisitos. Tu contraseña seguirá siendo la misma.'
+    ? 'Desde ahora iniciarás sesión con la nueva contraseña.'
     : esLimpiar
       ? 'Se eliminarán los datos ingresados en el formulario.'
       : 'Los datos ingresados se perderán.'
@@ -487,7 +489,7 @@ export default function CambiarPasswordDialog({
           title={tituloConfirmacion}
           description={descripcionConfirmacion}
           variant={esGuardar ? 'save' : esLimpiar ? 'clear' : 'discard'}
-          confirmText={esGuardar ? 'Comprobar requisitos' : esLimpiar ? 'Limpiar' : 'Salir sin guardar'}
+          confirmText={esGuardar ? 'Cambiar contraseña' : esLimpiar ? 'Limpiar' : 'Salir sin guardar'}
           primaryAction={esGuardar ? 'confirm' : 'cancel'}
           loading={ocupado}
         />

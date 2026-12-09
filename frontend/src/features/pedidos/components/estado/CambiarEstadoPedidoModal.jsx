@@ -6,7 +6,7 @@ import { obtenerNombreCliente, motivoBloqueoEstado, opcionesEstadoParaFila, cap 
 export default function CambiarEstadoPedidoModal({
   abierto,
   pedido,
-  usuario,
+  puedeAnular,
   ordenActiva,
   estadoSeleccionado,
   onSeleccionar,
@@ -151,7 +151,7 @@ export default function CambiarEstadoPedidoModal({
 
             {opciones.map((o) => {
               const activo = estadoSeleccionado === o.value
-              const bloqueo = motivoBloqueoEstado(pedido, o.value, usuario)
+              const bloqueo = motivoBloqueoEstado(pedido, o.value, puedeAnular)
               return (
                 <Box
                   key={o.value}

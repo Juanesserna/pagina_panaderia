@@ -1,4 +1,5 @@
 import { MENSAJE_VALIDACION } from '@shared/notifications/mensajesValidacion'
+import { usePuede } from '@features/auth/services/authService'
 import { useState } from 'react'
 import { Alert, Box, Button, Paper } from '@mui/material'
 import { Users, UserCheck, UserRound } from 'lucide-react'
@@ -17,6 +18,7 @@ import {
 } from '@shared/notifications'
 
 export default function ClientesPage() {
+  const puedeClientes = usePuede('Clientes')
   const {
     clientes,
     estadisticas,
@@ -121,7 +123,7 @@ export default function ClientesPage() {
         <ClientesToolbar
           search={search}
           onSearchChange={setSearch}
-          onNuevoCliente={() => { if (!loading && !submitting && !error) setFormDialog({ mode: 'create' }) }}
+          onNuevoCliente={puedeClientes('Crear') ? () => { if (!loading && !submitting && !error) setFormDialog({ mode: 'create' }) } : undefined}
           creacionBloqueada={loading || submitting || Boolean(error)}
           filtersOpen={filtersOpen}
           onToggleFilters={() => setFiltersOpen(prev => !prev)}
@@ -139,9 +141,9 @@ export default function ClientesPage() {
           submitting={submitting}
           hayFiltrosActivos={hayFiltrosActivos}
           onVer={setClienteDetalle}
-          onEditar={cliente => {
+          onEditar={puedeClientes('Editar') ? cliente => {
             if (!esClienteGenerico(cliente) && !submitting) setFormDialog({ mode: 'edit', cliente })
-          }}
+          } : undefined}
         />}
 
         {!error && <Box

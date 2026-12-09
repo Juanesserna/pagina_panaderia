@@ -49,9 +49,11 @@ export default function CatalogoCategorias({
             value={valorBusqueda}
             onChange={onBuscar}
           />
-          <Button size="toolbar" leftIcon={<IconPlus size={16} />} onClick={onNuevoClick}>
-            Nueva categoría
-          </Button>
+          {onNuevoClick && (
+            <Button size="toolbar" leftIcon={<IconPlus size={16} />} onClick={onNuevoClick}>
+              Nueva categoría
+            </Button>
+          )}
           <Button
             variant="secondary"
             size="toolbar"

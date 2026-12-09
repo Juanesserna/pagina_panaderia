@@ -84,14 +84,16 @@ export default function ClientesToolbar({
             onChange={e => onSearchChange(e.target.value)}
           />
 
-          <Button
-            size="toolbar"
-            leftIcon={<Plus size={16} />}
-            onClick={onNuevoCliente}
-            disabled={creacionBloqueada}
-          >
-            Crear cliente
-          </Button>
+          {onNuevoCliente && (
+            <Button
+              size="toolbar"
+              leftIcon={<Plus size={16} />}
+              onClick={onNuevoCliente}
+              disabled={creacionBloqueada}
+            >
+              Crear cliente
+            </Button>
+          )}
 
           <Button
             size="toolbar"

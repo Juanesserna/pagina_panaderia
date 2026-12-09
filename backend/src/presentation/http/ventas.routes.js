@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import { z } from 'zod'
 import { validar } from './validar.js'
-import { requireRol } from './auth.middleware.js'
+import { puede } from './auth.middleware.js'
 import { MAX_LINEAS_VENTA } from '../../domain/ventas/Venta.js'
 
 // API de ventas del panel (presenciales y de la página).
@@ -29,25 +29,25 @@ const comprobanteBody = z.object({ imagen: z.string().max(3_000_000) }).strict()
 export function ventasRouter(casos) {
   const r = Router()
   const wrap = (fn) => (req, res, next) => fn(req, res).catch(next)
-  const vende = requireRol('admin', 'vendedor')
+  const ver = puede('Ventas', 'Buscar')
 
-  r.get('/', wrap(async (_req, res) => res.json(await casos.listar())))
+  r.get('/', ver, wrap(async (_req, res) => res.json(await casos.listar())))
 
-  r.get('/catalogo', wrap(async (_req, res) => res.json(await casos.catalogo())))
+  r.get('/catalogo', puede('Ventas', 'Crear venta'), wrap(async (_req, res) => res.json(await casos.catalogo())))
 
-  r.get('/:id', validar(idParam, 'params'), wrap(async (req, res) => res.json(await casos.obtener(req.params.id))))
+  r.get('/:id', ver, validar(idParam, 'params'), wrap(async (req, res) => res.json(await casos.obtener(req.params.id))))
 
-  r.post('/', vende, validar(crearBody), wrap(async (req, res) => {
+  r.post('/', puede('Ventas', 'Crear venta'), validar(crearBody), wrap(async (req, res) => {
     res.status(201).json(await casos.crear(req.body, req.usuario))
   }))
 
-  // Anular exige rol admin y su contraseña (lo revisa el caso de uso)
-  r.patch('/:id/estado', vende, validar(idParam, 'params'), validar(estadoBody), wrap(async (req, res) => {
+  // Anular exige además el permiso "Anular venta" y la contraseña (lo revisa el caso de uso)
+  r.patch('/:id/estado', puede('Ventas', 'Cambiar estado'), validar(idParam, 'params'), validar(estadoBody), wrap(async (req, res) => {
     res.json(await casos.cambiarEstado(req.params.id, req.body, req.usuario))
   }))
 
   // Imagen como data URL (PNG, JPG o WEBP, máximo 2 MB)
-  r.put('/:id/comprobantes/:slot', vende, validar(comprobanteParams, 'params'), validar(comprobanteBody), wrap(async (req, res) => {
+  r.put('/:id/comprobantes/:slot', puede('Ventas', 'Registrar captura de pago'), validar(comprobanteParams, 'params'), validar(comprobanteBody), wrap(async (req, res) => {
     res.json(await casos.subirComprobante(req.params.id, req.params.slot, req.body, req.usuario))
   }))
 

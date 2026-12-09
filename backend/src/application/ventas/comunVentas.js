@@ -2,13 +2,14 @@ import bcrypt from 'bcryptjs'
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../../domain/shared/errors.js'
 import { ESTADO_ANULADO, calcularTotales, esTransicionValida, pagosPermitidos } from '../../domain/ventas/Venta.js'
 import { leerImagenComprobante } from '../../domain/ventas/Comprobante.js'
+import { tienePermiso } from '../../domain/auth/permisos.js'
 
 // Piezas comunes de Ventas y Pedidos (los dos viven en tb_ventas y usan el mismo repositorio).
 // `nombre`: 'venta' o 'pedido', para los mensajes. `canales`: los que maneja ese módulo.
 const MINUTOS_ENLACE = 10
 
 export function crearComunVentas({
-  repo, productoRepository, usuarioRepository, almacenArchivos, reloj, nombre, canales,
+  repo, productoRepository, usuarioRepository, almacenArchivos, reloj, nombre, canales, permisoAnular,
 }) {
   const elNombre = (id) => `${nombre === 'venta' ? 'La' : 'El'} ${nombre} ${id}`
   const femenino = nombre === 'venta'
@@ -42,7 +43,7 @@ export function crearComunVentas({
 
   // 400 (no 401): una contraseña mal escrita no debe cerrar la sesión
   const verificarPassword = async (usuario, password) => {
-    if (!password) throw new ValidationError('Ingresa tu contraseña de administrador.')
+    if (!password) throw new ValidationError('Ingresa tu contraseña para confirmar.')
     const cuenta = (await usuarioRepository.buscarPorId(usuario?.id)) ?? (await usuarioRepository.buscarPorId(Number(usuario?.id)))
     if (!cuenta || !(await bcrypt.compare(password, cuenta.passwordHash))) {
       throw new ValidationError('La contraseña no es correcta.')
@@ -55,9 +56,9 @@ export function crearComunVentas({
     }
   }
 
-  // Solo el administrador anula, con su contraseña
+  // Anula quien tenga el permiso (por defecto, el Gerente), con su contraseña
   const autorizarAnulacion = async (usuario, password) => {
-    if (usuario?.rol !== 'admin') throw new ForbiddenError(`Solo el administrador puede anular ${nombre}s.`)
+    if (!tienePermiso(usuario?.permisos, ...permisoAnular)) throw new ForbiddenError(`No tienes permiso para anular ${nombre}s.`)
     await verificarPassword(usuario, password)
   }
 

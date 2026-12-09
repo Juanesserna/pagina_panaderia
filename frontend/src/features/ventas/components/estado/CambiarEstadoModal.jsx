@@ -17,6 +17,7 @@ export default function CambiarEstadoModal({
   onRegresarASeleccion,
   onCerrar,
   onConfirmar,
+  puedeAnular = false,
 }) {
   if (!venta) return null
 
@@ -109,7 +110,8 @@ export default function CambiarEstadoModal({
           </Box>
         ) : (
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.25 }}>
-            {opcionesEstadoParaFila(venta.estado).map((o) => {
+            {/* Anular solo aparece con el permiso "Anular venta" */}
+            {opcionesEstadoParaFila(venta.estado).filter((o) => o.value !== 'anulado' || puedeAnular).map((o) => {
               const activo = estadoSeleccionado === o.value
               return (
                 <Box

@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import { z } from 'zod'
 import { validar } from './validar.js'
-import { requireRol } from './auth.middleware.js'
+import { puede } from './auth.middleware.js'
 import { MAX_LINEAS_VENTA } from '../../domain/ventas/Venta.js'
 
 // API de pedidos (ventas con canal "encargo").
@@ -28,31 +28,31 @@ const comprobanteBody = z.object({ imagen: z.string().max(3_000_000) }).strict()
 export function pedidosRouter(casos) {
   const r = Router()
   const wrap = (fn) => (req, res, next) => fn(req, res).catch(next)
-  // El Vendedor solo consulta pedidos: crearlos, cambiarles el estado y subir comprobantes es del Gerente
-  const gestiona = requireRol('admin')
+  // El Vendedor solo consulta pedidos: crearlos, cambiarles el estado y registrar abonos es del Gerente
+  const ver = puede('Pedidos', 'Buscar')
 
-  r.get('/', wrap(async (_req, res) => res.json(await casos.listar())))
+  r.get('/', ver, wrap(async (_req, res) => res.json(await casos.listar())))
 
-  r.get('/catalogo', wrap(async (_req, res) => res.json(await casos.catalogo())))
+  r.get('/catalogo', puede('Pedidos', 'Crear pedido'), wrap(async (_req, res) => res.json(await casos.catalogo())))
 
-  r.get('/:id', validar(idParam, 'params'), wrap(async (req, res) => res.json(await casos.obtener(req.params.id))))
+  r.get('/:id', ver, validar(idParam, 'params'), wrap(async (req, res) => res.json(await casos.obtener(req.params.id))))
 
-  r.post('/', gestiona, validar(crearBody), wrap(async (req, res) => {
+  r.post('/', puede('Pedidos', 'Crear pedido'), validar(crearBody), wrap(async (req, res) => {
     res.status(201).json(await casos.crear(req.body, req.usuario))
   }))
 
-  // Anular exige rol admin y su contraseña (lo revisa el caso de uso)
-  r.patch('/:id/estado', gestiona, validar(idParam, 'params'), validar(estadoBody), wrap(async (req, res) => {
+  // Anular exige además la contraseña (lo revisa el caso de uso)
+  r.patch('/:id/estado', puede('Pedidos', 'Cambiar estado'), validar(idParam, 'params'), validar(estadoBody), wrap(async (req, res) => {
     res.json(await casos.cambiarEstado(req.params.id, req.body, req.usuario))
   }))
 
   // Imagen como data URL (PNG, JPG o WEBP, máximo 2 MB)
-  r.put('/:id/comprobantes/:slot', gestiona, validar(comprobanteParams, 'params'), validar(comprobanteBody), wrap(async (req, res) => {
+  r.put('/:id/comprobantes/:slot', puede('Pedidos', 'Registrar abonos'), validar(comprobanteParams, 'params'), validar(comprobanteBody), wrap(async (req, res) => {
     res.json(await casos.subirComprobante(req.params.id, req.params.slot, req.body, req.usuario))
   }))
 
   // Orden de producción del pedido → { orden, omitidos: [{ idProducto, nombre, motivo }], pedido }
-  r.post('/:id/orden', gestiona, validar(idParam, 'params'), wrap(async (req, res) => {
+  r.post('/:id/orden', puede('Pedidos', 'Generar orden de producción'), validar(idParam, 'params'), wrap(async (req, res) => {
     res.status(201).json(await casos.generarOrden(req.params.id))
   }))
 

@@ -1,4 +1,5 @@
 import { MENSAJE_VALIDACION } from '@shared/notifications/mensajesValidacion'
+import { usePuede } from '@features/auth/services/authService'
 import { useState } from 'react'
 import { Box, Paper, Alert, Button } from '@mui/material'
 import { Users, UserCheck, UserRound } from 'lucide-react'
@@ -18,6 +19,7 @@ import {
 } from '@shared/notifications'
 
 export default function EmpleadosPage() {
+  const puedeEmpleados = usePuede('Empleados')
   const {
     empleadosPaginados,
     totalEmpleados,
@@ -153,7 +155,7 @@ export default function EmpleadosPage() {
         <EmpleadosToolbar
           search={search}
           onSearchChange={setSearch}
-          onNuevoEmpleado={() => abrirFormulario('create')}
+          onNuevoEmpleado={puedeEmpleados('Crear') ? () => abrirFormulario('create') : undefined}
           filtersOpen={filtersOpen}
           onToggleFilters={() =>
             setFiltersOpen(prev => !prev)
@@ -172,9 +174,9 @@ export default function EmpleadosPage() {
           submitting={submitting}
           onView={setEmpleadoDetalle}
           hayFiltrosActivos={hayFiltrosActivos}
-          onCambiarEstado={empleado => { setErrorEstado(''); setEmpleadoEstado(empleado) }}
-          onEdit={empleado =>
-            abrirFormulario('edit', empleado)
+          onCambiarEstado={puedeEmpleados('Cambiar estado') ? empleado => { setErrorEstado(''); setEmpleadoEstado(empleado) } : undefined}
+          onEdit={puedeEmpleados('Editar') ? empleado =>
+            abrirFormulario('edit', empleado) : undefined
           }
         />}
 

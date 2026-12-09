@@ -4,6 +4,7 @@ import { alpha } from '@mui/material/styles'
 import { IconPlus, IconFilter } from '@tabler/icons-react'
 import { Button, Pagination, SearchInput } from '@shared/ui'
 import { NotificacionesContainer, useNotificaciones } from '@shared/notifications'
+import { usePuede } from '@features/auth/services/authService'
 import { useProveedores } from '../hooks/useProveedores'
 import { ProveedoresKpis } from '../components/ProveedoresKpis'
 import { ProveedoresTable } from '../components/ProveedoresTable'
@@ -13,6 +14,7 @@ import { DetalleProveedor } from '../components/DetalleProveedor'
 import { EliminarProveedorDialog, CambiarEstadoProveedorDialog } from '../components/ProveedorDialogos'
 
 export function ProveedoresPage() {
+  const puedeModulo = usePuede('Proveedores')
   const { notificaciones, mostrarNotificacion } = useNotificaciones()
 
   const {
@@ -70,16 +72,18 @@ export function ProveedoresPage() {
                 setPage(1)
               }}
             />
-            <Button
-              size="toolbar"
-              leftIcon={<IconPlus size={13} />}
-              onClick={() => {
-                setSeleccionado(null)
-                setVista('crear')
-              }}
-            >
-              Nuevo proveedor
-            </Button>
+            {puedeModulo('Crear') && (
+              <Button
+                size="toolbar"
+                leftIcon={<IconPlus size={13} />}
+                onClick={() => {
+                  setSeleccionado(null)
+                  setVista('crear')
+                }}
+              >
+                Nuevo proveedor
+              </Button>
+            )}
             <Button
               variant={hayFiltros ? 'primary' : 'secondary'}
               size="toolbar"
@@ -139,18 +143,18 @@ export function ProveedoresPage() {
               setSeleccionado(r)
               setVista('detalle')
             }}
-            onEditar={(r) => {
+            onEditar={puedeModulo('Editar') ? (r) => {
               setSeleccionado(r)
               setVista('editar')
-            }}
-            onCambiarEstado={(r) => {
+            } : undefined}
+            onCambiarEstado={puedeModulo('Cambiar estado') ? (r) => {
               setProveedorAccion(r)
               setModalEstado(true)
-            }}
-            onEliminar={(r) => {
+            } : undefined}
+            onEliminar={puedeModulo('Eliminar') ? (r) => {
               setProveedorAccion(r)
               setModalEliminar(true)
-            }}
+            } : undefined}
           />
         )}
 
@@ -170,7 +174,7 @@ export function ProveedoresPage() {
       <DetalleProveedor
         open={vista === 'detalle'}
         proveedor={seleccionado}
-        onEditar={() => setVista('editar')}
+        onEditar={puedeModulo('Editar') ? () => setVista('editar') : undefined}
         onCerrar={() => setVista('lista')}
       />
 

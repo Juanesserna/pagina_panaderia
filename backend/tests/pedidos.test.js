@@ -7,7 +7,6 @@ import './setupEnv.js'
 import test, { describe } from 'node:test'
 import assert from 'node:assert/strict'
 import request from 'supertest'
-import jwt from 'jsonwebtoken'
 import { createApp } from '../src/main/app.js'
 import { buildContainer } from '../src/main/container.js'
 import { crearDb, crearPool } from '../src/infrastructure/database/db.js'
@@ -15,6 +14,7 @@ import { leerConfig } from '../src/main/config.js'
 import { hoyColombia } from '../src/domain/compras/Compra.js'
 import { AlmacenArchivosMemoria } from '../src/infrastructure/archivos/AlmacenArchivos.js'
 import { sufijoDePersona } from './nombres.js'
+import { borrarCuentas, sesionDe } from './cuentas.js'
 
 const sufijo = String(Date.now()).slice(-7)
 const persona = sufijoDePersona(sufijo)
@@ -26,13 +26,11 @@ const enDias = (dias) => {
   const [y, m, d] = hoyColombia().split('-').map(Number)
   return new Date(Date.UTC(y, m - 1, d + dias)).toISOString().slice(0, 10)
 }
-const tokenDe = (rol) => jwt.sign({ nombre: 'Prueba', rol }, process.env.JWT_SECRET, {
-  algorithm: 'HS256', subject: '999', issuer: 'al-horno', audience: 'al-horno-web', expiresIn: '5m',
-})
 
 function pruebas(nombre, overrides, ponerStock, { skip } = {}) {
   describe(nombre, { skip }, () => {
     let app
+    let sesion
     let api
     let container
     let harina
@@ -54,6 +52,9 @@ function pruebas(nombre, overrides, ponerStock, { skip } = {}) {
     test.before(async () => {
       container = await buildContainer({ ...overrides(), almacenArchivos: new AlmacenArchivosMemoria() })
       app = await createApp(container)
+      sesion = {
+        vendedor: await sesionDe(app, container, 'Vendedor', persona, sufijo),
+      }
       const login = await request(app).post('/api/auth/login').send({ email: process.env.SEED_ADMIN_EMAIL, password: PASSWORD })
       const auth = { Authorization: `Bearer ${login.body.token}` }
       api = {
@@ -99,7 +100,7 @@ function pruebas(nombre, overrides, ponerStock, { skip } = {}) {
     })
 
     test('El Vendedor solo consulta: ve la lista, pero crear → 403', async () => {
-      const vendedor = { Authorization: `Bearer ${tokenDe('vendedor')}` }
+      const vendedor = sesion.vendedor
       assert.equal((await request(app).get('/api/pedidos').set(vendedor)).status, 200)
       const r = await request(app).post('/api/pedidos').set(vendedor).send({
         idCliente: cliente.id, metodo: 'transferencia', pagoUnico: true, fechaEntrega: enHoras(48),
@@ -144,7 +145,7 @@ function pruebas(nombre, overrides, ponerStock, { skip } = {}) {
     })
 
     test('Generar orden: solo admin; incluye lo que se produce y omite lo demás; una sola activa', async () => {
-      const vendedor = await request(app).post(`/api/pedidos/${pedido.id}/orden`).set('Authorization', `Bearer ${tokenDe('vendedor')}`)
+      const vendedor = await request(app).post(`/api/pedidos/${pedido.id}/orden`).set(sesion.vendedor)
       assert.equal(vendedor.status, 403)
 
       const r = await api.post(`/api/pedidos/${pedido.id}/orden`)
@@ -177,7 +178,7 @@ function pruebas(nombre, overrides, ponerStock, { skip } = {}) {
 
     test('Anular: admin con contraseña; devuelve el stock y cancela la orden abierta (insumos de vuelta)', async () => {
       const vendedor = await request(app).patch(`/api/pedidos/${pedido.id}/estado`)
-        .set('Authorization', `Bearer ${tokenDe('vendedor')}`).send({ estado: 'anulado', password: PASSWORD })
+        .set(sesion.vendedor).send({ estado: 'anulado', password: PASSWORD })
       assert.equal(vendedor.status, 403)
       assert.equal((await estado(pedido.id, { estado: 'anulado', password: 'mala-clave' })).status, 400)
 
@@ -240,5 +241,6 @@ test.after(async () => {
   await db.consulta('DELETE FROM tb_insumo WHERE nombre LIKE $1', [patron])
   await db.consulta('DELETE FROM tb_proveedor WHERE nombre_empresa LIKE $1', [patron])
   await db.consulta('DELETE FROM tb_clientes WHERE nombre LIKE $1', [`% ${persona}`])
+  await borrarCuentas(db, persona)
   await db.cerrar()
 })

@@ -7,13 +7,13 @@ import './setupEnv.js'
 import test, { describe } from 'node:test'
 import assert from 'node:assert/strict'
 import request from 'supertest'
-import jwt from 'jsonwebtoken'
 import { createApp } from '../src/main/app.js'
 import { buildContainer } from '../src/main/container.js'
 import { crearDb, crearPool } from '../src/infrastructure/database/db.js'
 import { leerConfig } from '../src/main/config.js'
 import { AlmacenArchivosMemoria } from '../src/infrastructure/archivos/AlmacenArchivos.js'
 import { sufijoDePersona } from './nombres.js'
+import { borrarCuentas, sesionDe } from './cuentas.js'
 
 const sufijo = String(Date.now()).slice(-7)
 const persona = sufijoDePersona(sufijo)
@@ -23,13 +23,11 @@ const PASSWORD = process.env.SEED_ADMIN_PASSWORD
 const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
 const FALSO = `data:image/png;base64,${Buffer.from('<script>alert(1)</script>').toString('base64')}`
 
-const tokenDe = (rol) => jwt.sign({ nombre: 'Prueba', rol }, process.env.JWT_SECRET, {
-  algorithm: 'HS256', subject: '999', issuer: 'al-horno', audience: 'al-horno-web', expiresIn: '5m',
-})
 
 function pruebas(nombre, overrides, ponerStock, { skip } = {}) {
   describe(nombre, { skip }, () => {
     let app
+    let sesion
     let api
     let container
     let pan
@@ -43,6 +41,10 @@ function pruebas(nombre, overrides, ponerStock, { skip } = {}) {
     test.before(async () => {
       container = await buildContainer({ ...overrides(), almacenArchivos: new AlmacenArchivosMemoria() })
       app = await createApp(container)
+      sesion = {
+        vendedor: await sesionDe(app, container, 'Vendedor', persona, sufijo),
+        cliente: await sesionDe(app, container, 'Cliente', persona, sufijo),
+      }
       const login = await request(app).post('/api/auth/login').send({ email: process.env.SEED_ADMIN_EMAIL, password: PASSWORD })
       const auth = { Authorization: `Bearer ${login.body.token}` }
       api = {
@@ -182,7 +184,7 @@ function pruebas(nombre, overrides, ponerStock, { skip } = {}) {
 
     test('Anular: solo admin con su contraseña; devuelve el stock y queda final', async () => {
       const vendedor = await request(app).patch(`/api/ventas/${venta.id}/estado`)
-        .set('Authorization', `Bearer ${tokenDe('vendedor')}`).send({ estado: 'anulado', password: PASSWORD })
+        .set(sesion.vendedor).send({ estado: 'anulado', password: PASSWORD })
       assert.equal(vendedor.status, 403)
       assert.equal((await api.patch(`/api/ventas/${venta.id}/estado`, { estado: 'anulado' })).status, 400)
       assert.equal((await api.patch(`/api/ventas/${venta.id}/estado`, { estado: 'anulado', password: 'mala-clave' })).status, 400)
@@ -200,7 +202,7 @@ function pruebas(nombre, overrides, ponerStock, { skip } = {}) {
     })
 
     test('Un cliente (rol cliente) no registra ventas → 403; venta inexistente → 404', async () => {
-      const r = await request(app).post('/api/ventas').set('Authorization', `Bearer ${tokenDe('cliente')}`)
+      const r = await request(app).post('/api/ventas').set(sesion.cliente)
         .send({ metodo: 'efectivo', items: [{ idProducto: pan.id, cantidad: 1 }] })
       assert.equal(r.status, 403)
       assert.equal((await api.get('/api/ventas/999999')).status, 404)
@@ -235,5 +237,6 @@ test.after(async () => {
   )
   await db.consulta('DELETE FROM tb_producto WHERE nombre LIKE $1', [patron])
   await db.consulta('DELETE FROM tb_clientes WHERE nombre LIKE $1', [`% ${persona}`])
+  await borrarCuentas(db, persona)
   await db.cerrar()
 })

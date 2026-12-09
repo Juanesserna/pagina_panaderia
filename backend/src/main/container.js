@@ -1,7 +1,7 @@
 // Composition root: único lugar donde se conectan implementaciones concretas con casos de uso.
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { InMemoryUsuarioRepository } from '../infrastructure/auth/InMemoryUsuarioRepository.js'
+import { UsuarioRepositoryInMemory, UsuarioRepositoryPostgres } from '../infrastructure/auth/UsuarioRepositories.js'
 import { JwtTokenService } from '../infrastructure/auth/JwtTokenService.js'
 
 import { ClienteRepositoryInMemory, ClienteRepositoryPostgres } from '../infrastructure/clientes/ClienteRepositories.js'
@@ -21,7 +21,7 @@ import { EliminarProducto } from '../application/productos/EliminarProducto.js'
 
 import { crearCasosPedidos } from '../application/pedidos/casosPedidos.js'
 
-import { Login } from '../application/auth/Login.js'
+import { crearCasosAuth } from '../application/auth/casosAuth.js'
 import { config } from './config.js'
 import { crearDb, crearPool } from '../infrastructure/database/db.js'
 import { CategoriaRepositoryInMemory } from '../infrastructure/categorias/CategoriaRepositoryInMemory.js'
@@ -88,13 +88,11 @@ export async function buildContainer(overrides = {}) {
     expiresIn: config.JWT_EXPIRES_IN,
   })
 
-  const usuarioRepository = overrides.usuarioRepository ?? await InMemoryUsuarioRepository.conAdminSemilla({
-    email: config.SEED_ADMIN_EMAIL,
-    password: config.SEED_ADMIN_PASSWORD,
-  })
-
-  const login = overrides.login ?? new Login({ usuarioRepository, tokenService })
-  const auth = overrides.auth ?? { login }
+  // Cuentas (fase 4.9a). Sin base: un Gerente en memoria con SEED_ADMIN_* (pruebas y desarrollo).
+  const usuarioRepository = overrides.usuarioRepository ?? (db
+    ? new UsuarioRepositoryPostgres({ db })
+    : await UsuarioRepositoryInMemory.conAdminSemilla({ email: config.SEED_ADMIN_EMAIL, password: config.SEED_ADMIN_PASSWORD }))
+  const auth = overrides.auth ?? crearCasosAuth({ usuarioRepository, tokenService, ahora: overrides.relojSesion })
 
   // Productos y fichas técnicas (fase 4.5)
   const productoRepository = overrides.productoRepository ??
